@@ -265,8 +265,8 @@
     "alerts": {
       "demurrage": "Panjenengan saged enggal kena biaya demurrage",
       "demurrageDesc": "UTxO ingkang nyepeng token kedah gadhah ERG ingkang cekap kangge nutupi biaya demurrage, utawi panjenengan resiko ical. Konsolidasi aset panjenengan kangge ngindhari punika.",
-      "fragmentation": "Dompet panjenengan katingal pecah-pecah",
-      "fragmentationDesc": "Coba optimalaken dompet panjenengan kangge kinerja lan efisiensi ingkang langkung sae.",
+      "fragmentation": "Dompet panjenengan pecah-pecah",
+      "fragmentationDesc": "Dana panjenengan kasebar ing kathah UTxO, ingkang ndamel dompet panjenengan langkung alon saha saged ngalang-alangi panjenengan ngirim. Optimalaken dompet panjenengan kangge nggabungaken lan ningkataken kinerjanipun.",
       "backup": "Dompet sampeyan durung digawe serep",
       "backupDesc": "Gawe serep frasa pemulihan sampeyan saiki. Iki siji-sijine cara kanggo mulihake dompet sampeyan yen sampeyan kelangan akses menyang piranti iki.",
       "backupNow": "Gawe serep saiki"

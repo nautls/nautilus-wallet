@@ -7,6 +7,7 @@ import {
   IDbAddress,
   IDbAsset,
   IDbDAppConnection,
+  IDbWalletHealth,
   IDbWalletSync,
   ILegacyDbWallet
 } from "@/types/database";
@@ -19,6 +20,7 @@ class NautilusDb extends Dexie {
   connectedDApps!: Table<IDbDAppConnection, string>;
   assetInfo!: Table<IAssetInfo, string>;
   walletSync!: Table<IDbWalletSync, number>;
+  walletHealth!: Table<IDbWalletHealth, number>;
 
   constructor() {
     super("nautilusDb");
@@ -91,7 +93,7 @@ class NautilusDb extends Dexie {
       await table.bulkAdd(connections.map((c) => ({ ...c, origin: legacyHostToOrigin(c.origin) })));
     });
 
-    this.version(10).stores({ utxos: null });
+    this.version(10).stores({ utxos: null, walletHealth: "&walletId" });
   }
 }
 

@@ -12,8 +12,8 @@ import {
   getBalances,
   getHeaders,
   getHeight,
+  getBoxSummary,
   getSpendableBoxes,
-  hasBoxesCreatedBefore,
   isSupportedRelayVersion,
   submitTransaction
 } from "./hergmesService";
@@ -374,24 +374,33 @@ describe("getAddressBalances", () => {
   });
 });
 
-describe("hasBoxesCreatedBefore", () => {
-  const page = (items: unknown[]) =>
-    json({ asOf: { height: 1000, headerId: "c".repeat(64) }, items, nextCursor: null });
+describe("getBoxSummary", () => {
+  const spendable = (items: unknown[], total = items.length) =>
+    json({ asOf: { height: 1000 }, items, truncated: total > items.length, total });
 
-  it("should find an address whose first box was created at the height or before", async () => {
-    reply("GET /v1/addresses/addr1/boxes", page([]));
-    reply("GET /v1/addresses/addr2/boxes", page([{ ...BOX, inclusionHeight: 101 }]));
+  it("counts every address's boxes, including those the relay cut", async () => {
+    reply("GET /v1/addresses/addr1/boxes/spendable", spendable([BOX], 1500));
+    reply("GET /v1/addresses/addr2/boxes/spendable", spendable([]));
 
-    expect(await hasBoxesCreatedBefore(100, ["addr1", "addr2"])).toBe(true);
-    expect(await hasBoxesCreatedBefore(99, ["addr1", "addr2"])).toBe(false);
+    expect((await getBoxSummary(["addr1", "addr2"])).count).toBe(1500);
   });
 
-  it("should read one box per address", async () => {
-    reply("GET /v1/addresses/addr1/boxes", page([]));
+  it("finds the oldest box by creation height, not inclusion order", async () => {
+    reply(
+      "GET /v1/addresses/addr1/boxes/spendable",
+      spendable([
+        { ...BOX, creationHeight: 90, inclusionHeight: 100 },
+        { ...BOX, creationHeight: 40, inclusionHeight: 101 }
+      ])
+    );
+    reply("GET /v1/addresses/addr2/boxes/spendable", spendable([{ ...BOX, creationHeight: 60 }]));
 
-    await hasBoxesCreatedBefore(100, ["addr1"]);
+    expect(await getBoxSummary(["addr1", "addr2"])).toEqual({ count: 3, oldestHeight: 40 });
+  });
 
-    const [input] = mocks.fetch.mock.calls[0];
-    expect(new URL(String(input)).searchParams.get("limit")).toBe("1");
+  it("has no oldest box when there are none", async () => {
+    reply("GET /v1/addresses/addr1/boxes/spendable", spendable([]));
+
+    expect(await getBoxSummary(["addr1"])).toEqual({ count: 0 });
   });
 });

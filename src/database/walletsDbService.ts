@@ -428,6 +428,7 @@ class WalletsDbService {
       dbContext.assets.where({ walletId }).delete(),
       dbContext.connectedDApps.where({ walletId }).delete(),
       dbContext.walletSync.delete(walletId),
+      dbContext.walletHealth.delete(walletId),
       withLock(async () => {
         await storage.local.remove([walletKey(walletId), secretKey(walletId)]);
         await dbContext.wallets.delete(walletId);

@@ -300,6 +300,25 @@ test.describe("assets alerts", () => {
     await expect(popup.page.getByText("You may soon incur demurrage")).toBeVisible();
   });
 
+  test("reads the boxes for the alerts only once a week", async ({ chain, popup }) => {
+    const address = await addressOf(WALLET_A, 0);
+    chain.fund(address, { nanoErgs: 1_000_000_000n, creationHeight: chain.height - 800_000 });
+    await popup.importWallet(WALLET_A);
+    await expect(popup.page.getByText("You may soon incur demurrage")).toBeVisible();
+    await popup.importWallet(WALLET_B);
+
+    await popup.switchWallet(WALLET_A.name);
+    await expect(popup.page.getByText("You may soon incur demurrage")).toBeVisible();
+    await popup.goto();
+    await expect(popup.page.getByText("You may soon incur demurrage")).toBeVisible();
+    await popup.page.waitForTimeout(500); // a check would have started by now
+
+    const reads = chain.operations.filter(
+      (x) => x.name === `GET /v1/addresses/${address}/boxes/spendable`
+    );
+    expect(reads).toHaveLength(1);
+  });
+
   test("keeps token rows in place when an alert goes away", async ({ chain, popup }) => {
     chain.fund(await addressOf(WALLET_A, 0), {
       nanoErgs: 1_000_000_000n,
@@ -342,6 +361,36 @@ test.describe("assets alerts", () => {
 
     await expect(popup.page.getByText("You may soon incur demurrage")).toBeVisible();
     await expect(popup.page.getByRole("button", { name: "Consolidate" })).toHaveCount(0);
+  });
+
+  test("warns about a fragmented wallet", async ({ chain, popup }) => {
+    const address = await addressOf(WALLET_A, 0);
+    for (let i = 0; i < 100; i++) chain.fund(address, { nanoErgs: 10_000_000n });
+    await popup.importWallet(WALLET_A);
+
+    await expect(popup.page.getByText("Your wallet is fragmented")).toBeVisible();
+    await popup.page.getByRole("button", { name: "Optimize" }).click();
+    await expect(popup.page).toHaveURL(/#\/dapps\/wallet-optimization$/);
+  });
+
+  test("warns about fragmentation once the relay refuses the wallet's boxes", async ({
+    chain,
+    popup
+  }) => {
+    chain.fund(await addressOf(WALLET_A, 0), { nanoErgs: 1_000_000_000n });
+    await popup.importWallet(WALLET_A);
+    const page = popup.page;
+    await expect(page.getByText("Your wallet is fragmented")).toHaveCount(0);
+
+    chain.boxesError = "too_many_boxes";
+    await popup.navigate("send");
+    await expect(page.locator("[data-relay-status]").first()).toHaveAttribute(
+      "data-health",
+      "error"
+    );
+    await popup.navigate("assets");
+
+    await expect(page.getByText("Your wallet is fragmented")).toBeVisible();
   });
 });
 

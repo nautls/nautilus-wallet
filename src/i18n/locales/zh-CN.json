@@ -265,8 +265,8 @@
     "alerts": {
       "demurrage": "您可能很快会产生滞纳费用",
       "demurrageDesc": "持有代币的 UTxO 必须有足够的 ERG 来支付滞纳费用，否则您有可能失去它们。合并您的资产以避免此问题。",
-      "fragmentation": "您的钱包看起来很分散",
-      "fragmentationDesc": "考虑优化钱包以提高性能和效率。",
+      "fragmentation": "您的钱包已碎片化",
+      "fragmentationDesc": "您的资金分散在大量 UTxO 中，这会拖慢钱包，甚至可能导致无法发送。优化钱包以合并它们并提升性能。",
       "backup": "您的钱包尚未备份",
       "backupDesc": "请立即备份您的恢复短语。如果您无法访问此设备，这是恢复钱包的唯一方法。",
       "backupNow": "立即备份"

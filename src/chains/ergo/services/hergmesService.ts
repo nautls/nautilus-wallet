@@ -224,21 +224,27 @@ export async function getAddressBalances(addresses: string[]): Promise<AddressBa
   return balances;
 }
 
+export type BoxSummary = { count: number; oldestHeight?: number };
+
 /**
- * Whether any of the addresses holds a confirmed box created at `height` or before. Only each
- * address's first box is read: boxes come in inclusion order, so it is the oldest one or close.
+ * How many boxes the addresses can spend now, and the oldest one's creation height, in one read
+ * per address. An address with more boxes than the relay returns is still counted in full.
  */
-export async function hasBoxesCreatedBefore(height: number, addresses: string[]): Promise<boolean> {
+export async function getBoxSummary(addresses: string[]): Promise<BoxSummary> {
   const relay = await rest();
-  let found = false;
+  const summary: BoxSummary = { count: 0 };
 
   await forEachAddress(addresses, async (address) => {
-    if (found) return;
-    const { items } = await relay.boxes({ address }, { limit: 1 });
-    if (items.some((box) => box.creationHeight <= height)) found = true;
+    const { items, total } = await relay.spendable(address);
+    summary.count += total;
+    for (const { creationHeight } of items) {
+      if (summary.oldestHeight === undefined || creationHeight < summary.oldestHeight) {
+        summary.oldestHeight = creationHeight;
+      }
+    }
   });
 
-  return found;
+  return summary;
 }
 
 function mapAssets(assets: WireAssets): Balances {

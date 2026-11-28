@@ -5,20 +5,23 @@ import { WalletType } from "@/types/internal";
 
 type ChangeListener = (changes: Record<string, unknown>, area: string) => void;
 
-const { local, session, legacyWallets, syncRows, storageApi, alarmsSet } = vi.hoisted(() => {
-  const alarmsSet = new Map<string, number>();
-  const local = new Map<string, unknown>();
-  const session = new Map<string, unknown>();
-  const legacyWallets = new Map<number, unknown>();
-  const syncRows = new Map<number, unknown>();
-  const storageApi = {
-    getKeysSupported: true,
-    getCalls: [] as (string | string[] | null)[],
-    setCalls: [] as string[][],
-    listeners: new Set<ChangeListener>()
-  };
-  return { local, session, legacyWallets, syncRows, storageApi, alarmsSet };
-});
+const { local, session, legacyWallets, syncRows, healthRows, storageApi, alarmsSet } = vi.hoisted(
+  () => {
+    const alarmsSet = new Map<string, number>();
+    const local = new Map<string, unknown>();
+    const session = new Map<string, unknown>();
+    const legacyWallets = new Map<number, unknown>();
+    const syncRows = new Map<number, unknown>();
+    const healthRows = new Map<number, unknown>();
+    const storageApi = {
+      getKeysSupported: true,
+      getCalls: [] as (string | string[] | null)[],
+      setCalls: [] as string[][],
+      listeners: new Set<ChangeListener>()
+    };
+    return { local, session, legacyWallets, syncRows, healthRows, storageApi, alarmsSet };
+  }
+);
 
 vi.mock("webextension-polyfill", () => {
   const clone = <T>(v: T): T => structuredClone(v);
@@ -103,7 +106,8 @@ vi.mock("@/database/dbContext", () => {
       addresses: table(),
       assets: table(),
       connectedDApps: table(),
-      walletSync: { delete: async (id: number) => void syncRows.delete(id) }
+      walletSync: { delete: async (id: number) => void syncRows.delete(id) },
+      walletHealth: { delete: async (id: number) => void healthRows.delete(id) }
     }
   };
 });
@@ -161,6 +165,7 @@ describe("walletsDbService", () => {
     storageApi.setCalls = [];
     storageApi.listeners.clear();
     syncRows.clear();
+    healthRows.clear();
   });
 
   it("refuses to write without the Web Locks API", async () => {
@@ -1312,9 +1317,10 @@ describe("walletsDbService", () => {
     expect(legacyWallets.has(1)).toBe(false);
   });
 
-  it("deletes from both storages, along with its sync state", async () => {
+  it("deletes from both storages, along with its sync state and health", async () => {
     legacyWallets.set(1, legacyWallet(1));
     syncRows.set(1, { walletId: 1, lastSynced: 1000 });
+    healthRows.set(1, { walletId: 1, boxCount: 0, tooManyBoxes: false, checkedAt: 1000 });
     const service = await freshService();
 
     await service.delete(1);
@@ -1322,6 +1328,7 @@ describe("walletsDbService", () => {
     expect(await service.getAll()).toEqual([]);
     expect(legacyWallets.has(1)).toBe(false);
     expect(syncRows.has(1)).toBe(false);
+    expect(healthRows.has(1)).toBe(false);
   });
 
   describe("change listener", () => {
