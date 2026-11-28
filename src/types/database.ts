@@ -48,6 +48,17 @@ export interface IDbWalletSync {
   lastSynced: number;
 }
 
+/** What the wallet's spendable boxes last looked like, for its fragmentation and demurrage alerts. */
+export interface IDbWalletHealth {
+  walletId: number;
+  boxCount: number;
+  oldestBoxHeight?: number;
+  /** The relay refused to follow an address's boxes for having too many. */
+  tooManyBoxes: boolean;
+  /** When all the boxes were last read. */
+  checkedAt: number;
+}
+
 export interface IDbAddress {
   type: AddressType;
   state: AddressState;

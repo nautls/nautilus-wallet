@@ -299,8 +299,8 @@
     "alerts": {
       "demurrage": "Vous pourriez bientôt encourir des frais de dépréciation",
       "demurrageDesc": "Les UTxO contenant des jetons doivent avoir suffisamment d'ERG pour couvrir les frais de dépréciation, sinon vous risquez de les perdre. Consolidez vos actifs pour éviter cela.",
-      "fragmentation": "Votre portefeuille semble fragmenté",
-      "fragmentationDesc": "Envisagez d'optimiser votre portefeuille pour améliorer les performances et l'efficacité.",
+      "fragmentation": "Votre portefeuille est fragmenté",
+      "fragmentationDesc": "Vos fonds sont répartis sur de nombreux UTxO, ce qui ralentit votre portefeuille et peut vous empêcher d'envoyer. Optimisez votre portefeuille pour les regrouper et améliorer ses performances.",
       "backup": "Votre portefeuille n'est pas sauvegardé",
       "backupDesc": "Sauvegardez dès maintenant votre phrase de récupération. C'est le seul moyen de restaurer votre portefeuille si vous perdez l'accès à cet appareil.",
       "backupNow": "Sauvegarder maintenant"

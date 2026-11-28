@@ -299,8 +299,8 @@
     "alerts": {
       "demurrage": "Bald kann Demurrage anfallen",
       "demurrageDesc": "UTxOs mit Token müssen genügend ERG enthalten, um die Demurrage-Gebühr zu decken, sonst riskierst du, sie zu verlieren. Konsolidiere deine Assets, um das zu vermeiden.",
-      "fragmentation": "Deine Wallet wirkt fragmentiert",
-      "fragmentationDesc": "Erwäge, deine Wallet zu optimieren, um Leistung und Effizienz zu verbessern.",
+      "fragmentation": "Deine Wallet ist fragmentiert",
+      "fragmentationDesc": "Dein Guthaben ist auf viele UTxOs verteilt. Das verlangsamt deine Wallet und kann dich am Senden hindern. Optimiere deine Wallet, um sie zusammenzuführen und ihre Leistung zu verbessern.",
       "backup": "Deine Wallet ist nicht gesichert",
       "backupDesc": "Sichere jetzt deine Wiederherstellungsphrase. Nur so kannst du deine Wallet wiederherstellen, wenn du den Zugriff auf dieses Gerät verlierst.",
       "backupNow": "Jetzt sichern"

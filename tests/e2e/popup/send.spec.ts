@@ -90,6 +90,10 @@ test.describe("send", () => {
     };
 
     chain.relayLagMs = 1_000;
+    const spendableReads = () =>
+      chain.operations.filter((x) => x.name.endsWith("/boxes/spendable")).length;
+    // the wallet's health check reads each funded address once
+    await expect.poll(spendableReads).toBe(2);
 
     // more than either funded box holds, so the first tx spends them both
     await send("11");
@@ -102,7 +106,7 @@ test.describe("send", () => {
 
     // built from the boxes followed over the socket, not read over REST
     expect(chain.followsBoxes(await addressOf(WALLET_A, 0))).toBe(true);
-    expect(chain.operations.some((x) => x.name.endsWith("/boxes/spendable"))).toBe(false);
+    expect(spendableReads()).toBe(2);
   });
 
   test("sends tokens", async ({ popup, chain }) => {
