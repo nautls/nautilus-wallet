@@ -3,7 +3,7 @@ import type { Box } from "@fleet-sdk/common";
 import { ErgoAddress } from "@fleet-sdk/core";
 import type { BoxView, Key, SubscriptionState } from "@hergmes/sdk";
 import { createPinia, setActivePinia } from "pinia";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { ERG_TOKEN_ID } from "@/constants/ergo";
 import { useBoxesStore } from "./boxesStore";
 
@@ -96,6 +96,7 @@ beforeEach(() => {
   mocks.wallet = reactive({
     id: 1,
     loading: false,
+    recordHealth: vi.fn(),
     settings: { defaultChangeIndex: 0 },
     addresses: [A0, A1].map((a, index) => ({
       script: a.encode(),
@@ -206,5 +207,55 @@ describe("spendable", () => {
     relay.push(A1, { spendable: [b1] });
 
     expect(await store.spendable()).toEqual({ all: [b0, b1], confirmed: [b0], unconfirmed: [b1] });
+  });
+});
+
+describe("health", () => {
+  const recordHealth = () => (mocks.wallet as { recordHealth: Mock }).recordHealth;
+
+  it("reports the count and oldest of the followed boxes once ready", async () => {
+    const store = useBoxesStore();
+    store.follow();
+    await nextTick();
+    relay.push(A0, { spendable: [box("0", A0, 300), box("1", A0, 200)] });
+    expect(recordHealth()).not.toHaveBeenCalled();
+
+    relay.push(A1, { spendable: [box("2", A1, 250)] });
+    await nextTick();
+    expect(recordHealth()).toHaveBeenLastCalledWith(1, {
+      boxCount: 3,
+      oldestBoxHeight: 200,
+      tooManyBoxes: false,
+      checkedAt: expect.any(Number)
+    });
+  });
+
+  it("reports an address the relay refuses for having too many boxes", async () => {
+    const store = useBoxesStore();
+    store.follow();
+    await nextTick();
+    relay.push(A0, {});
+
+    const error = { code: "too_many_boxes", message: "too_many_boxes" };
+    relay.set(A1, { phase: "rejected", boxes: undefined, error });
+    await nextTick();
+    expect(recordHealth()).toHaveBeenLastCalledWith(1, { tooManyBoxes: true });
+  });
+
+  it("doesn't report a count while some addresses are past the subscription cap", async () => {
+    const wallet = mocks.wallet as { addresses: unknown[] };
+    wallet.addresses = Array.from({ length: 181 }, (_, index) => ({
+      script: ErgoAddress.fromPublicKey("02" + index.toString(16).padStart(64, "0")).encode(),
+      index,
+      assets: [{ tokenId: ERG_TOKEN_ID }]
+    }));
+    const store = useBoxesStore();
+    store.follow();
+    await nextTick();
+    for (const state of relay.states.keys()) relay.push(ErgoAddress.decode(state), {});
+    await nextTick();
+
+    expect(store.status).toBe("ready");
+    expect(recordHealth()).not.toHaveBeenCalled();
   });
 });

@@ -299,8 +299,8 @@
     "alerts": {
       "demurrage": "You may soon incur demurrage",
       "demurrageDesc": "UTxOs holding tokens must have sufficient ERG to cover demurrage fee, or you risk losing them. Consolidate your assets to avoid this.",
-      "fragmentation": "Your wallet looks fragmented",
-      "fragmentationDesc": "Consider optimizing your wallet for improved performance and efficiency.",
+      "fragmentation": "Your wallet is fragmented",
+      "fragmentationDesc": "Your funds are spread across many UTxOs, which slows the wallet down and can keep you from sending. Optimize your wallet to merge them and improve its performance.",
       "backup": "Your wallet isn't backed up",
       "backupDesc": "Back up your recovery phrase now. It's the only way to restore your wallet if you lose access to this device.",
       "backupNow": "Back up now"

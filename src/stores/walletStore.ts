@@ -1,24 +1,30 @@
 import { computed, ref, shallowRef, toRaw, watch } from "vue";
 import { acceptHMRUpdate, defineStore } from "pinia";
 import type BigNumber from "bignumber.js";
-import { groupBy, isEqual, maxBy } from "es-toolkit";
+import { groupBy, isEqual, maxBy, uniq } from "es-toolkit";
 import type { Assets, Relay, Subscription } from "@hergmes/sdk";
 import { useRouter } from "vue-router";
 import HdKey, { IndexedAddress } from "@/chains/ergo/hdKey";
 import {
   AddressBalance,
   getAddressBalances,
-  hasBoxesCreatedBefore
+  getBoxSummary
 } from "@/chains/ergo/services/hergmesService";
 import { log } from "@/common/logger";
 import { hdKeyPool } from "@/common/objectPool";
 import { patchArray } from "@/common/reactivity";
-import { CHUNK_DERIVE_LENGTH, ERG_TOKEN_ID, HEALTHY_BLOCKS_AGE } from "@/constants/ergo";
+import {
+  CHUNK_DERIVE_LENGTH,
+  ERG_TOKEN_ID,
+  HEALTHY_BLOCKS_AGE,
+  HEALTHY_UTXO_COUNT
+} from "@/constants/ergo";
 import { addressesDbService } from "@/database/addressesDbService";
 import { assetsDbService } from "@/database/assetsDbService";
+import { walletHealthDbService } from "@/database/walletHealthDbService";
 import { walletSyncDbService } from "@/database/walletSyncDbService";
 import { assetIconMap } from "@/mappers/assetIconMap";
-import { IDbAddress, IDbAsset } from "@/types/database";
+import { IDbAddress, IDbAsset, IDbWalletHealth } from "@/types/database";
 import {
   AddressState,
   AddressType,
@@ -29,7 +35,11 @@ import {
   WalletType
 } from "@/types/internal";
 import { bn, decimalize, sumBy } from "../common/bigNumber";
-import { MIN_SYNC_INTERVAL } from "../constants/intervals";
+import {
+  HEALTH_CHECK_INTERVAL,
+  HEALTH_REFRESH_INTERVAL,
+  MIN_SYNC_INTERVAL
+} from "../constants/intervals";
 import { useAppStore } from "./appStore";
 import { useAssetsStore } from "./assetsStore";
 import { useChainStore } from "./chainStore";
@@ -92,7 +102,7 @@ const usePrivateStateStore = defineStore("_wallet", () => {
     publicKey: ref(""),
     chainCode: ref(""),
     lastSynced: ref(0),
-    hasOldUtxos: ref(false),
+    health: shallowRef<IDbWalletHealth>(),
     addresses,
     assets,
     patchAddresses,
@@ -262,10 +272,16 @@ export const useWalletStore = defineStore("wallet", () => {
     return summary.sort(rankAssets);
   }
 
-  const health = computed(() => ({
-    utxoCount: 0, // see: https://github.com/nautls/nautilus-wallet/issues/176
-    hasOldUtxos: privateState.hasOldUtxos
-  }));
+  const health = computed(() => {
+    const stored = privateState.health;
+    const oldest = stored?.oldestBoxHeight;
+
+    return {
+      fragmented: !!stored && (stored.tooManyBoxes || stored.boxCount >= HEALTHY_UTXO_COUNT),
+      hasOldUtxos:
+        oldest !== undefined && chain.height > 0 && chain.height - oldest >= HEALTHY_BLOCKS_AGE
+    };
+  });
 
   /**
    * Returns all addresses with their assets, sorted by index
@@ -322,7 +338,7 @@ export const useWalletStore = defineStore("wallet", () => {
       privateState.type = wlt.type;
       privateState.publicKey = wlt.publicKey;
       privateState.chainCode = wlt.chainCode;
-      privateState.hasOldUtxos = false;
+      privateState.health = undefined;
       name.value = wlt.name;
       settings.value = { ...wlt.settings }; // a copy, so edits aren't applied to the stored list
 
@@ -334,6 +350,11 @@ export const useWalletStore = defineStore("wallet", () => {
       const dbAddresses = await addressesDbService.getByWalletId(walletId);
       privateState.addresses = dbAddresses;
       privateState.lastSynced = await walletSyncDbService.getLastSynced(walletId);
+      // without its health the wallet still works, only its alerts wait for the next check
+      privateState.health = await walletHealthDbService.getByWalletId(walletId).catch((e) => {
+        log.error("Failed to read the wallet's health", e);
+        return undefined;
+      });
 
       appStore.settings.lastOpenedWalletId = walletId;
 
@@ -341,9 +362,6 @@ export const useWalletStore = defineStore("wallet", () => {
         privateState.publicKey,
         HdKey.fromPublicKey({ publicKey: wlt.publicKey, chainCode: wlt.chainCode })
       );
-
-      // a sync checks for old boxes once done, but one this recent is skipped
-      if (!syncDue()) checkOldUtxos();
 
       if (syncInBackground) {
         sync().catch((e) => log.error("Failed to sync wallet", e));
@@ -405,34 +423,65 @@ export const useWalletStore = defineStore("wallet", () => {
     await addressesDbService.put(dbObj);
   }
 
-  let checkOldUtxosOnHeight = false;
-  watch(
-    () => chain.height,
-    (height) => {
-      if (!height || !checkOldUtxosOnHeight) return;
-      checkOldUtxosOnHeight = false;
-      checkOldUtxos();
-    }
-  );
+  /**
+   * Stores what the wallet's boxes look like now. A report that changes nothing is stored only
+   * once in a while, as the followed boxes report on every block.
+   */
+  function recordHealth(walletId: number, report: Partial<Omit<IDbWalletHealth, "walletId">>) {
+    if (walletId !== privateState.id || privateState.loading) return;
 
-  async function checkOldUtxos() {
-    if (!chain.height) {
-      checkOldUtxosOnHeight = true;
+    const current = privateState.health;
+    const next = {
+      boxCount: 0,
+      tooManyBoxes: false,
+      checkedAt: 0,
+      ...current,
+      ...report,
+      walletId
+    };
+    const unchanged = isEqual({ ...current, checkedAt: 0 }, { ...next, checkedAt: 0 });
+    if (current && unchanged && next.checkedAt - current.checkedAt < HEALTH_REFRESH_INTERVAL) {
       return;
     }
 
-    const walletId = privateState.id;
-    // every box holds ERG, so only these addresses have confirmed boxes
-    const holders = privateState.assets
-      .filter((x) => x.tokenId === ERG_TOKEN_ID && x.confirmedAmount !== "0")
-      .map((x) => x.address);
+    privateState.health = next;
+    walletHealthDbService.put(next).catch((e) => log.error("Failed to store health", e));
+  }
 
-    try {
-      const hasOld = await hasBoxesCreatedBefore(chain.height - HEALTHY_BLOCKS_AGE, holders);
-      if (walletId === privateState.id) privateState.hasOldUtxos = hasOld;
-    } catch (e) {
-      log.error("Failed to check for old boxes", e);
-    }
+  let checkingHealth = false;
+
+  /**
+   * Reads all the wallet's boxes over REST when they weren't read for a while, to tell how many
+   * there are and how old the oldest is. Waits for a sync, which finds the addresses holding ERG.
+   */
+  function checkHealth() {
+    if (checkingHealth || privateState.loading || privateState.syncing) return;
+    if (!privateState.lastSynced) return;
+    if (Date.now() - (privateState.health?.checkedAt ?? 0) < HEALTH_CHECK_INTERVAL) return;
+
+    const walletId = privateState.id;
+    const loadId = loadCount;
+    const holders = uniq(
+      privateState.assets.filter((x) => x.tokenId === ERG_TOKEN_ID).map((x) => x.address)
+    );
+
+    checkingHealth = true;
+    getBoxSummary(holders)
+      .then(({ count, oldestHeight }) => {
+        if (walletId !== privateState.id || loadId !== loadCount) return;
+        recordHealth(walletId, {
+          boxCount: count,
+          oldestBoxHeight: oldestHeight,
+          tooManyBoxes: false,
+          checkedAt: Date.now()
+        });
+      })
+      .catch((e) => log.error("Failed to check the wallet's health", e))
+      .finally(() => {
+        checkingHealth = false;
+        // the wallet may have changed while this one was checked
+        if (walletId !== privateState.id || loadId !== loadCount) checkHealth();
+      });
   }
 
   // #region relay subscriptions
@@ -664,8 +713,6 @@ export const useWalletStore = defineStore("wallet", () => {
           .catch((e) => log.error("Failed to load metadata", e));
       }
       await saved;
-
-      if (isCurrent()) checkOldUtxos();
     } finally {
       if (isCurrent()) setSyncing(false);
     }
@@ -703,7 +750,9 @@ export const useWalletStore = defineStore("wallet", () => {
     artworkBalance,
     load,
     resync,
-    deriveNewAddress
+    deriveNewAddress,
+    recordHealth,
+    checkHealth
   };
 });
 

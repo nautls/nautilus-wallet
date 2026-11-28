@@ -33,11 +33,12 @@ class WalletSyncDbService {
    * connections are kept, as they are user-granted permissions rather than chain data.
    */
   public async clear(walletId: number): Promise<void> {
-    const { addresses, assets, walletSync } = dbContext;
-    await dbContext.transaction("rw", [addresses, assets, walletSync], async () => {
+    const { addresses, assets, walletSync, walletHealth } = dbContext;
+    await dbContext.transaction("rw", [addresses, assets, walletSync, walletHealth], async () => {
       await addresses.where({ walletId }).delete();
       await assets.where({ walletId }).delete();
       await walletSync.delete(walletId);
+      await walletHealth.delete(walletId);
     });
   }
 }

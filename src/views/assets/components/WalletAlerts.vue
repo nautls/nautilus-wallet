@@ -10,7 +10,6 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { MnemonicBackupDialog } from "@/components/wallet";
 import { useProgrammaticDialog } from "@/composables/useProgrammaticDialog";
-import { HEALTHY_UTXO_COUNT } from "@/constants/ergo";
 import { RECENT_WALLET_INTERVAL } from "@/constants/intervals";
 import { walletsDbService } from "@/database/walletsDbService";
 import { AddressState } from "@/types/internal";
@@ -44,6 +43,12 @@ const backupAlertVariant = computed(() =>
 const canOptimize = computed(() => wallet.type !== "readonly");
 
 const goToOptimizationDapp = () => router.push({ name: "wallet-optimization" });
+
+watch(
+  [() => wallet.id, () => wallet.loading, () => wallet.syncing, () => wallet.synced],
+  () => wallet.checkHealth(),
+  { immediate: true }
+);
 
 const hasMaster = ref<boolean>();
 let masterCheckId = 0;
@@ -127,7 +132,7 @@ function openUrl(url: string) {
     </div>
   </Alert>
 
-  <Alert v-else-if="wallet.health.utxoCount > HEALTHY_UTXO_COUNT">
+  <Alert v-else-if="wallet.health.fragmented">
     <AlertTitle>{{ t("wallet.alerts.fragmentation") }}</AlertTitle>
 
     <AlertDescription>

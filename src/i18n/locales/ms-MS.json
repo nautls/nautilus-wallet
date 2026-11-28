@@ -299,8 +299,8 @@
     "alerts": {
       "demurrage": "Anda mungkin akan dikenakan demurrage tidak lama lagi",
       "demurrageDesc": "UTxOs yang memegang token mesti mempunyai ERG yang mencukupi untuk menampung bayaran demurrage, atau anda berisiko kehilangannya. Gabungkan aset anda untuk mengelakkan ini.",
-      "fragmentation": "Dompet anda kelihatan berpecah-pecah",
-      "fragmentationDesc": "Pertimbangkan untuk mengoptimumkan dompet anda untuk prestasi dan kecekapan yang lebih baik.",
+      "fragmentation": "Dompet anda berpecah-pecah",
+      "fragmentationDesc": "Dana anda tersebar di banyak UTxO, yang melambatkan dompet anda dan boleh menghalang anda daripada menghantar. Optimumkan dompet anda untuk menggabungkannya dan meningkatkan prestasi.",
       "backup": "Dompet anda belum disandarkan",
       "backupDesc": "Sandarkan frasa pemulihan anda sekarang. Ini satu-satunya cara untuk memulihkan dompet anda jika anda kehilangan akses kepada peranti ini.",
       "backupNow": "Sandarkan sekarang"

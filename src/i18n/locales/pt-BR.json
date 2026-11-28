@@ -299,8 +299,8 @@
     "alerts": {
       "demurrage": "Você está prestes a ser cobrado por sobrestadia",
       "demurrageDesc": "UTxOs com tokens devem conter ERG suficiente para cobrir a taxa de sobrestadia, ou você corre o risco de perdê-los. Consolide seus ativos para evitar isso.",
-      "fragmentation": "Sua carteira parece fragmentada",
-      "fragmentationDesc": "Considere otimizar sua carteira para melhorar o desempenho e a eficiência.",
+      "fragmentation": "Sua carteira está fragmentada",
+      "fragmentationDesc": "Seus fundos estão espalhados em muitos UTxOs, o que deixa sua carteira mais lenta e pode impedir você de enviar. Otimize sua carteira para juntá-los e melhorar o desempenho.",
       "backup": "Sua carteira não tem backup",
       "backupDesc": "Faça o backup da sua frase de recuperação agora. É a única forma de restaurar sua carteira se você perder o acesso a este dispositivo.",
       "backupNow": "Fazer backup agora"

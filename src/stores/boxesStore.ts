@@ -1,6 +1,7 @@
 import { computed, ref, shallowRef, watch } from "vue";
 import type { Amount, Box } from "@fleet-sdk/common";
 import type { Relay, Subscription, SubscriptionError } from "@hergmes/sdk";
+import { minBy } from "es-toolkit";
 import { acceptHMRUpdate, defineStore } from "pinia";
 import { getSpendableBoxes, NO_RELAY_MESSAGE } from "@/chains/ergo/services/hergmesService";
 import { ERG_TOKEN_ID } from "@/constants/ergo";
@@ -107,6 +108,24 @@ export const useBoxesStore = defineStore("boxes", () => {
     if (states.value.some((s) => !s?.boxes)) return "loading";
     if (states.value.some((s) => s?.phase !== "live")) return "reconnecting";
     return "ready";
+  });
+
+  // whenever the boxes are followed, they tell the wallet's health without another read
+  watch([status, version], () => {
+    if (status.value === "error" && error.value?.code === "too_many_boxes") {
+      wallet.recordHealth(wallet.id, { tooManyBoxes: true });
+      return;
+    }
+
+    // past the cap, the rest of the boxes are read over REST only to build a tx
+    if (status.value !== "ready" || holders.value.read.length > 0) return;
+    const boxes = states.value.flatMap((s) => s?.boxes?.spendable ?? []);
+    wallet.recordHealth(wallet.id, {
+      boxCount: boxes.length,
+      oldestBoxHeight: minBy(boxes, (b) => b.creationHeight)?.creationHeight,
+      tooManyBoxes: false,
+      checkedAt: Date.now()
+    });
   });
 
   /** Starts following the current wallet's boxes, so they are ready by the time a tx is built. */
