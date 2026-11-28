@@ -85,6 +85,19 @@
     }
   },
   "header": {
+    "copyAddress": "Salin alamat",
+    "relay": {
+      "connected": "Disambungkan ke relay",
+      "loading": "Menyambung ke relay",
+      "reconnecting": "Menyambung semula ke relay. Baki mungkin tidak terkini.",
+      "waiting": "Relay sedang sibuk dan meminta untuk mencuba lagi kemudian. Baki mungkin tidak terkini.",
+      "noRelay": "Tiada pelayan relay ditetapkan. Tetapkan satu dalam {link}.",
+      "outdated": "Relay menjalankan versi {version}, tetapi versi Nautilus ini memerlukan {required} atau lebih baharu. Sesetengah ciri mungkin tidak berfungsi. Pilih relay lain dalam {link}.",
+      "tooManyBoxes": "Dompet ini mempunyai terlalu banyak box untuk diikuti oleh relay. Gabungkannya dengan {link}.",
+      "optimizer": "Pengoptimum Dompet",
+      "settings": "tetapan",
+      "refused": "Relay tidak dapat mengikuti dompet ini. Baki mungkin tidak terkini."
+    },
     "nav": {
       "assets": "Aset",
       "history": "Sejarah",
@@ -111,9 +124,21 @@
     "balanceHidden": "Baki disembunyikan",
     "amountHidden": "Jumlah disembunyikan",
     "loadingBalance": "Memuatkan baki",
+    "balanceChanged": "Baki berubah sebanyak {amount}",
     "noConversionRate": "Tiada kadar penukaran",
     "add": "Tambah aset",
     "noAssetsFound": "Tiada aset ditemui.",
+    "pending": {
+      "includes": "Termasuk {amount} menunggu",
+      "includesAsset": "Termasuk {amount} {asset} menunggu",
+      "includesHidden": "Termasuk dana yang menunggu",
+      "unpriced": "Sesetengah aset sedang menunggu",
+      "amount": "{amount} menunggu",
+      "badge": "Menunggu",
+      "title": "Dana menunggu",
+      "description": "Sebahagian baki anda datang daripada transaksi masuk yang belum disahkan oleh rangkaian. Sehingga satu blok mengesahkannya, pengirim masih boleh membatalkan atau menggantikannya, dan dana tersebut akan keluar daripada baki anda.",
+      "advice": "Tunggu sehingga transaksi disahkan sebelum menganggap bayaran telah diterima."
+    },
     "tabs": {
       "tokens": "Token",
       "collectibles": "Barang koleksi"
@@ -163,8 +188,16 @@
     "history": {
       "txTitle": "Transaksi {txId}",
       "txState": "Menunggu | {count} pengesahan | {count} pengesahan",
+      "received": "Diterima",
+      "sent": "Dihantar",
+      "mixed": "Dihantar dan diterima",
+      "noChange": "Tiada perubahan baki",
       "empty": "Anda belum mempunyai sejarah transaksi lagi.",
-      "nextPage": "Muat lebih banyak transaksi"
+      "nextPage": "Muat lebih banyak transaksi",
+      "noRelay": "Tiada pelayan relay ditetapkan, jadi sejarah transaksi anda tidak dapat dimuatkan.",
+      "loadError": "Sesetengah transaksi tidak dapat dimuatkan.",
+      "cancelNotice": "Ini menggantikan transaksi {txId} dengan menghantar dananya kembali kepada anda pada yuran yang lebih tinggi. Jika transaksi asal disahkan dahulu, transaksi itu yang akan dilaksanakan.",
+      "cancelsChained": "Ini membatalkan {count} transaksi menunggu yang membelanjakan output transaksi ini: {txIds}."
     },
     "send": {
       "recipient": "Penerima",
@@ -214,6 +247,7 @@
     "createWalletPassword": "Cipta kata laluan dompet",
     "masterPasswordRequired": "Masukkan kata laluan induk anda",
     "wrongMasterPassword": "Kata laluan induk salah",
+    "wrongWalletPassword": "Kata laluan \"{name}\" salah",
     "walletPassword": "Kata laluan dompet",
     "walletPasswordRequired": "Masukkan kata laluan dompet",
     "useMasterPassword": "Gunakan kata laluan induk",
@@ -354,7 +388,12 @@
       "scamTokensBlacklist": "Token penipuan",
       "network": "Rangkaian",
       "networkDesc": "Pilih pelayan yang disambungkan oleh Nautilus.",
+      "relayServer": "Pelayan relay",
+      "requiredRelay": "Masukkan URL pelayan relay",
+      "unreachableRelay": "Masukkan URL pelayan relay yang boleh dicapai",
       "wrongServerNetwork": "Pelayan mestilah berada pada rangkaian yang sama dengan dompet",
+      "unsupportedRelayVersion": "Masukkan pelayan relay yang menjalankan versi {version} atau lebih baharu",
+      "relayStarting": "Relay ini masih dimulakan, jadi ia mungkin tidak menjawab sehingga selesai.",
       "explorerUrl": "URL Penjelajah",
       "requiredExplorer": "Masukkan URL penjelajah",
       "ipfsGateway": "Gerbang IPFS",

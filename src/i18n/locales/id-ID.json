@@ -85,6 +85,19 @@
     }
   },
   "header": {
+    "copyAddress": "Salin alamat",
+    "relay": {
+      "connected": "Terhubung ke relay",
+      "loading": "Menghubungkan ke relay",
+      "reconnecting": "Menghubungkan ulang ke relay. Saldo mungkin tidak terbaru.",
+      "waiting": "Relay sedang sibuk dan meminta untuk mencoba lagi nanti. Saldo mungkin tidak terbaru.",
+      "noRelay": "Server relay belum diatur. Atur di {link}.",
+      "outdated": "Relay menjalankan versi {version}, tetapi versi Nautilus ini memerlukan {required} atau yang lebih baru. Beberapa fitur mungkin tidak berfungsi. Pilih relay lain di {link}.",
+      "tooManyBoxes": "Dompet ini memiliki terlalu banyak box untuk diikuti relay. Konsolidasikan dengan {link}.",
+      "optimizer": "Pengoptimal Dompet",
+      "settings": "pengaturan",
+      "refused": "Relay tidak dapat mengikuti dompet ini. Saldo mungkin tidak terbaru."
+    },
     "nav": {
       "assets": "Aset",
       "history": "Riwayat",
@@ -111,9 +124,21 @@
     "balanceHidden": "Saldo disembunyikan",
     "amountHidden": "Jumlah disembunyikan",
     "loadingBalance": "Memuat saldo",
+    "balanceChanged": "Saldo berubah sebesar {amount}",
     "noConversionRate": "Tidak ada tingkat konversi",
     "add": "Tambahkan aset",
     "noAssetsFound": "Tidak ada aset ditemukan.",
+    "pending": {
+      "includes": "Termasuk {amount} tertunda",
+      "includesAsset": "Termasuk {amount} {asset} tertunda",
+      "includesHidden": "Termasuk dana tertunda",
+      "unpriced": "Beberapa aset tertunda",
+      "amount": "{amount} tertunda",
+      "badge": "Tertunda",
+      "title": "Dana tertunda",
+      "description": "Sebagian saldo Anda berasal dari transaksi masuk yang belum dikonfirmasi jaringan. Sampai sebuah blok mengonfirmasinya, pengirim masih dapat membatalkan atau menggantinya, dan dana tersebut akan keluar dari saldo Anda.",
+      "advice": "Tunggu hingga transaksi dikonfirmasi sebelum menganggap pembayaran sudah diterima."
+    },
     "tabs": {
       "tokens": "Token",
       "collectibles": "Barang koleksi"
@@ -163,8 +188,16 @@
     "history": {
       "txTitle": "Transaksi {txId}",
       "txState": "Tertunda | {count} konfirmasi | {count} konfirmasi",
+      "received": "Diterima",
+      "sent": "Dikirim",
+      "mixed": "Dikirim dan diterima",
+      "noChange": "Tidak ada perubahan saldo",
       "empty": "Anda belum memiliki riwayat transaksi.",
-      "nextPage": "Muat lebih banyak transaksi"
+      "nextPage": "Muat lebih banyak transaksi",
+      "noRelay": "Server relay belum diatur, sehingga riwayat transaksi Anda tidak dapat dimuat.",
+      "loadError": "Beberapa transaksi tidak dapat dimuat.",
+      "cancelNotice": "Ini menggantikan transaksi {txId} dengan mengirim dananya kembali kepada Anda dengan biaya yang lebih tinggi. Jika transaksi aslinya dikonfirmasi lebih dulu, transaksi itulah yang dijalankan.",
+      "cancelsChained": "Ini membatalkan {count} transaksi tertunda yang membelanjakan output transaksi ini: {txIds}."
     },
     "send": {
       "recipient": "Penerima",
@@ -214,6 +247,7 @@
     "createWalletPassword": "Buat kata sandi dompet",
     "masterPasswordRequired": "Masukkan kata sandi utama Anda",
     "wrongMasterPassword": "Kata sandi utama salah",
+    "wrongWalletPassword": "Kata sandi \"{name}\" salah",
     "walletPassword": "Kata sandi dompet",
     "walletPasswordRequired": "Masukkan kata sandi dompet",
     "useMasterPassword": "Gunakan kata sandi utama",
@@ -354,7 +388,12 @@
       "scamTokensBlacklist": "Token penipu",
       "network": "Jaringan",
       "networkDesc": "Pilih server yang digunakan Nautilus.",
+      "relayServer": "Server relay",
+      "requiredRelay": "Masukkan URL server relay",
+      "unreachableRelay": "Masukkan URL server relay yang dapat dijangkau",
       "wrongServerNetwork": "Server harus berada di jaringan yang sama dengan dompet",
+      "unsupportedRelayVersion": "Masukkan server relay yang menjalankan versi {version} atau yang lebih baru",
+      "relayStarting": "Relay ini masih dalam proses memulai, jadi mungkin tidak merespons sampai selesai.",
       "explorerUrl": "Penjelajah URL",
       "requiredExplorer": "Masukkan URL penjelajah",
       "ipfsGateway": "Gerbang IPFS",

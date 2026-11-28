@@ -26,7 +26,11 @@
       "size": "{count} {size}",
       "utxoCount": "Cacahipun UTxO",
       "oldestUtxo": "UTxO paling sepuh",
-      "walletHealth": "Kesehatan dompet"
+      "walletHealth": "Kesehatan dompet",
+      "countLimit": "Sehat ing sangandhapipun {count}",
+      "ageLimit": "Sehat ing sangandhapipun {count} taun",
+      "overYears": "Langkung saking {count} taun",
+      "restFallback": "Dompet punika gadhah box kathah sanget ngantos relay mboten saged ngetut, dados namung cacah ingkang aman ingkang dipunmuat kangge konsolidasi. Optimalaken ngantos relay saged ngetut malih."
     },
     "nativeTokens": {
       "title": "Token Native",
