@@ -85,6 +85,19 @@
     }
   },
   "header": {
+    "copyAddress": "Copier l'adresse",
+    "relay": {
+      "connected": "Connecté au relais",
+      "loading": "Connexion au relais",
+      "reconnecting": "Reconnexion au relais. Les soldes peuvent ne pas être à jour.",
+      "waiting": "Le relais est occupé et demande de réessayer plus tard. Les soldes peuvent ne pas être à jour.",
+      "noRelay": "Aucun serveur relais n'est défini. Définissez-en un dans les {link}.",
+      "outdated": "Le relais utilise la version {version}, mais cette version de Nautilus nécessite la version {required} ou ultérieure. Certaines fonctionnalités peuvent ne pas fonctionner. Choisissez un autre relais dans les {link}.",
+      "tooManyBoxes": "Ce portefeuille contient trop de boîtes pour que le relais puisse le suivre. Consolidez-les avec l'{link}.",
+      "optimizer": "Optimiseur de portefeuille",
+      "settings": "paramètres",
+      "refused": "Le relais ne peut pas suivre ce portefeuille. Les soldes peuvent ne pas être à jour."
+    },
     "nav": {
       "assets": "Actifs",
       "history": "Historique",
@@ -111,9 +124,21 @@
     "balanceHidden": "Solde masqué",
     "amountHidden": "Montant masqué",
     "loadingBalance": "Chargement du solde",
+    "balanceChanged": "Solde modifié de {amount}",
     "noConversionRate": "Aucun taux de conversion",
     "add": "Ajouter un actif",
     "noAssetsFound": "Aucun actif trouvé.",
+    "pending": {
+      "includes": "Dont {amount} en attente",
+      "includesAsset": "Dont {amount} {asset} en attente",
+      "includesHidden": "Inclut des fonds en attente",
+      "unpriced": "Certains actifs sont en attente",
+      "amount": "{amount} en attente",
+      "badge": "En attente",
+      "title": "Fonds en attente",
+      "description": "Une partie de votre solde provient de transactions entrantes que le réseau n'a pas encore confirmées. Tant qu'un bloc ne les a pas confirmées, l'expéditeur peut encore les annuler ou les remplacer, et ces fonds quitteraient alors votre solde.",
+      "advice": "Attendez que la transaction soit confirmée avant de considérer un paiement comme reçu."
+    },
     "tabs": {
       "tokens": "Jetons",
       "collectibles": "Objets de collection"
@@ -163,8 +188,16 @@
     "history": {
       "txTitle": "Transaction {txId}",
       "txState": "En attente | {count} confirmation | {count} confirmations",
+      "received": "Reçu",
+      "sent": "Envoyé",
+      "mixed": "Envoyé et reçu",
+      "noChange": "Aucune variation de solde",
       "empty": "Vous n'avez pas encore d'historique de transactions.",
-      "nextPage": "Charger plus de transactions"
+      "nextPage": "Charger plus de transactions",
+      "noRelay": "Aucun serveur relais n'est défini, votre historique de transactions ne peut donc pas être chargé.",
+      "loadError": "Certaines transactions n'ont pas pu être chargées.",
+      "cancelNotice": "Ceci remplace la transaction {txId} en vous renvoyant ses fonds avec des frais plus élevés. Si l'originale est confirmée en premier, c'est elle qui sera exécutée.",
+      "cancelsChained": "Ceci annule la transaction en attente {txIds}, qui dépense les sorties de cette transaction. | Ceci annule {count} transactions en attente qui dépensent les sorties de cette transaction : {txIds}."
     },
     "send": {
       "recipient": "Destinataire",
@@ -214,6 +247,7 @@
     "createWalletPassword": "Créer le mot de passe du portefeuille",
     "masterPasswordRequired": "Saisissez votre mot de passe principal",
     "wrongMasterPassword": "Le mot de passe principal est incorrect",
+    "wrongWalletPassword": "Le mot de passe de « {name} » est incorrect",
     "walletPassword": "Mot de passe du portefeuille",
     "walletPasswordRequired": "Saisissez un mot de passe pour le portefeuille",
     "useMasterPassword": "Utiliser le mot de passe principal",
@@ -243,7 +277,7 @@
     },
     "emptyProof": "Le prouveur n'a renvoyé aucune donnée signée.",
     "enterYourWalletPassword": "Saisissez le mot de passe de votre portefeuille",
-    "wrongPassword": "Mot de passe incorrect",
+    "wrongPassword": "Le mot de passe est incorrect",
     "xPubKey": "Clé publique étendue",
     "xPubKeyDesc": "Les clés publiques étendues permettent de consulter l'historique des transactions et de générer de nouvelles adresses, mais elles ne peuvent pas dépenser ou déplacer des fonds.",
     "xPrivKey": "Clé privée étendue",
@@ -354,7 +388,12 @@
       "scamTokensBlacklist": "Jetons frauduleux",
       "network": "Réseau",
       "networkDesc": "Choisissez les serveurs auxquels Nautilus se connecte.",
+      "relayServer": "Serveur relais",
+      "requiredRelay": "Saisissez l'URL d'un serveur relais",
+      "unreachableRelay": "Saisissez l'URL d'un serveur relais accessible",
       "wrongServerNetwork": "Le serveur doit être sur le même réseau que le portefeuille",
+      "unsupportedRelayVersion": "Saisissez un serveur relais utilisant la version {version} ou ultérieure",
+      "relayStarting": "Ce relais est encore en cours de démarrage et peut ne pas répondre avant d'avoir terminé.",
       "explorerUrl": "URL de l'explorateur",
       "requiredExplorer": "Saisissez l'URL d'un explorateur",
       "ipfsGateway": "Passerelle IPFS",

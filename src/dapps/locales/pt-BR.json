@@ -26,7 +26,11 @@
       "size": "{count} {size}",
       "utxoCount": "Quantidade de UTxOs",
       "oldestUtxo": "UTxO mais antigo",
-      "walletHealth": "Saúde da carteira"
+      "walletHealth": "Saúde da carteira",
+      "countLimit": "Saudável abaixo de {count}",
+      "ageLimit": "Saudável abaixo de {count} ano | Saudável abaixo de {count} anos",
+      "overYears": "Mais de {count} ano | Mais de {count} anos",
+      "restFallback": "Esta carteira tem caixas demais para o relay acompanhar, então apenas uma quantidade segura é carregada para consolidação. Otimize até que o relay consiga acompanhá-la novamente."
     },
     "nativeTokens": {
       "title": "Tokens Nativos",

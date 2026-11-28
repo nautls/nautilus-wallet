@@ -26,7 +26,11 @@
       "size": "{count} {size}",
       "utxoCount": "Kiraan UTxO",
       "oldestUtxo": "UTxO tertua",
-      "walletHealth": "Kesihatan dompet"
+      "walletHealth": "Kesihatan dompet",
+      "countLimit": "Sihat di bawah {count}",
+      "ageLimit": "Sihat di bawah {count} tahun",
+      "overYears": "Lebih {count} tahun",
+      "restFallback": "Dompet ini mempunyai terlalu banyak box untuk diikuti oleh relay, jadi hanya jumlah yang selamat dimuatkan untuk penggabungan. Optimumkan sehingga relay dapat mengikutinya semula."
     },
     "nativeTokens": {
       "title": "Token Asli",

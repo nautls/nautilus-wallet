@@ -85,6 +85,19 @@
     }
   },
   "header": {
+    "copyAddress": "复制地址",
+    "relay": {
+      "connected": "已连接到中继",
+      "loading": "正在连接中继",
+      "reconnecting": "正在重新连接中继。余额可能不是最新的。",
+      "waiting": "中继繁忙，要求稍后重试。余额可能不是最新的。",
+      "noRelay": "未设置中继服务器。请在{link}中设置。",
+      "outdated": "中继运行的版本为 {version}，但此版本的 Nautilus 需要 {required} 或更高版本。部分功能可能无法使用。请在{link}中选择其他中继。",
+      "tooManyBoxes": "此钱包的 box 过多，中继无法跟踪。请使用{link}合并它们。",
+      "optimizer": "钱包优化器",
+      "settings": "设置",
+      "refused": "中继无法跟踪此钱包。余额可能不是最新的。"
+    },
     "nav": {
       "assets": "资产",
       "history": "历史",
@@ -111,9 +124,21 @@
     "balanceHidden": "余额已隐藏",
     "amountHidden": "金额已隐藏",
     "loadingBalance": "正在加载余额",
+    "balanceChanged": "余额变动 {amount}",
     "noConversionRate": "无兑换率",
     "add": "添加资产",
     "noAssetsFound": "未找到资产。",
+    "pending": {
+      "includes": "含 {amount} 待确认",
+      "includesAsset": "含 {amount} {asset} 待确认",
+      "includesHidden": "含待确认资金",
+      "unpriced": "部分资产待确认",
+      "amount": "{amount} 待确认",
+      "badge": "待确认",
+      "title": "待确认资金",
+      "description": "您的部分余额来自网络尚未确认的转入交易。在区块确认之前，发送方仍可取消或替换这些交易，届时这些资金将从您的余额中扣除。",
+      "advice": "请等待交易确认后，再将付款视为已收到。"
+    },
     "tabs": {
       "tokens": "代币",
       "collectibles": "收藏品"
@@ -163,8 +188,16 @@
     "history": {
       "txTitle": "交易 {txId}",
       "txState": "待处理 | {count} 次确认 | {count} 次确认",
+      "received": "已收到",
+      "sent": "已发送",
+      "mixed": "已发送和收到",
+      "noChange": "余额无变化",
       "empty": "您尚无交易历史。",
-      "nextPage": "加载更多交易"
+      "nextPage": "加载更多交易",
+      "noRelay": "未设置中继服务器，因此无法加载交易历史。",
+      "loadError": "部分交易无法加载。",
+      "cancelNotice": "此操作将以更高的手续费把交易 {txId} 的资金退回给您，从而替换该交易。如果原交易先被确认，则原交易生效。",
+      "cancelsChained": "此操作将取消 {count} 笔花费此交易输出的待处理交易：{txIds}。"
     },
     "send": {
       "recipient": "接收者",
@@ -214,6 +247,7 @@
     "createWalletPassword": "创建钱包密码",
     "masterPasswordRequired": "请输入您的主密码",
     "wrongMasterPassword": "主密码不正确",
+    "wrongWalletPassword": "“{name}”的密码不正确",
     "walletPassword": "钱包密码",
     "walletPasswordRequired": "请输入钱包密码",
     "useMasterPassword": "使用主密码",
@@ -354,7 +388,12 @@
       "scamTokensBlacklist": "骗局代币",
       "network": "网络",
       "networkDesc": "选择 Nautilus 连接的服务器。",
+      "relayServer": "中继服务器",
+      "requiredRelay": "请输入中继服务器 URL",
+      "unreachableRelay": "请输入可访问的中继服务器 URL",
       "wrongServerNetwork": "服务器必须与钱包位于同一网络",
+      "unsupportedRelayVersion": "请输入运行 {version} 或更高版本的中继服务器",
+      "relayStarting": "此中继仍在启动中，完成前可能无法响应。",
       "explorerUrl": "浏览器 URL",
       "requiredExplorer": "请输入浏览器 URL",
       "ipfsGateway": "IPFS 网关",
