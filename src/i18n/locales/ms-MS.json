@@ -85,6 +85,19 @@
     }
   },
   "header": {
+    "copyAddress": "Salin alamat",
+    "relay": {
+      "connected": "Disambungkan ke relay",
+      "loading": "Menyambung ke relay",
+      "reconnecting": "Menyambung semula ke relay. Baki mungkin tidak terkini.",
+      "waiting": "Relay sedang sibuk dan meminta untuk mencuba lagi kemudian. Baki mungkin tidak terkini.",
+      "noRelay": "Tiada pelayan relay ditetapkan. Tetapkan satu dalam {link}.",
+      "outdated": "Relay menjalankan versi {version}, tetapi versi Nautilus ini memerlukan {required} atau lebih baharu. Sesetengah ciri mungkin tidak berfungsi. Pilih relay lain dalam {link}.",
+      "tooManyBoxes": "Dompet ini mempunyai terlalu banyak box untuk diikuti oleh relay. Gabungkannya dengan {link}.",
+      "optimizer": "Pengoptimum Dompet",
+      "settings": "tetapan",
+      "refused": "Relay tidak dapat mengikuti dompet ini. Baki mungkin tidak terkini."
+    },
     "nav": {
       "assets": "Aset",
       "history": "Sejarah",
@@ -111,9 +124,21 @@
     "balanceHidden": "Baki disembunyikan",
     "amountHidden": "Jumlah disembunyikan",
     "loadingBalance": "Memuatkan baki",
+    "balanceChanged": "Baki berubah sebanyak {amount}",
     "noConversionRate": "Tiada kadar penukaran",
     "add": "Tambah aset",
     "noAssetsFound": "Tiada aset ditemui.",
+    "pending": {
+      "includes": "Termasuk {amount} menunggu",
+      "includesAsset": "Termasuk {amount} {asset} menunggu",
+      "includesHidden": "Termasuk dana yang menunggu",
+      "unpriced": "Sesetengah aset sedang menunggu",
+      "amount": "{amount} menunggu",
+      "badge": "Menunggu",
+      "title": "Dana menunggu",
+      "description": "Sebahagian baki anda datang daripada transaksi masuk yang belum disahkan oleh rangkaian. Sehingga satu blok mengesahkannya, pengirim masih boleh membatalkan atau menggantikannya, dan dana tersebut akan keluar daripada baki anda.",
+      "advice": "Tunggu sehingga transaksi disahkan sebelum menganggap bayaran telah diterima."
+    },
     "tabs": {
       "tokens": "Token",
       "collectibles": "Barang koleksi"
@@ -163,8 +188,16 @@
     "history": {
       "txTitle": "Transaksi {txId}",
       "txState": "Menunggu | {count} pengesahan | {count} pengesahan",
+      "received": "Diterima",
+      "sent": "Dihantar",
+      "mixed": "Dihantar dan diterima",
+      "noChange": "Tiada perubahan baki",
       "empty": "Anda belum mempunyai sejarah transaksi lagi.",
-      "nextPage": "Muat lebih banyak transaksi"
+      "nextPage": "Muat lebih banyak transaksi",
+      "noRelay": "Tiada pelayan relay ditetapkan, jadi sejarah transaksi anda tidak dapat dimuatkan.",
+      "loadError": "Sesetengah transaksi tidak dapat dimuatkan.",
+      "cancelNotice": "Ini menggantikan transaksi {txId} dengan menghantar dananya kembali kepada anda pada yuran yang lebih tinggi. Jika transaksi asal disahkan dahulu, transaksi itu yang akan dilaksanakan.",
+      "cancelsChained": "Ini membatalkan {count} transaksi menunggu yang membelanjakan output transaksi ini: {txIds}."
     },
     "send": {
       "recipient": "Penerima",
@@ -203,7 +236,6 @@
       "reviewTxDesc": "Semak transaksi sebelum menandatanganinya.",
       "buildError": "Pembinaan transaksi gagal",
       "success": "Transaksi dihantar",
-      "successDesc": "Transaksi anda telah berjaya ditandatangani dan dihantar.",
       "signError": "Penandatanganan transaksi gagal"
     }
   },
@@ -215,6 +247,7 @@
     "createWalletPassword": "Cipta kata laluan dompet",
     "masterPasswordRequired": "Masukkan kata laluan induk anda",
     "wrongMasterPassword": "Kata laluan induk salah",
+    "wrongWalletPassword": "Kata laluan \"{name}\" salah",
     "walletPassword": "Kata laluan dompet",
     "walletPasswordRequired": "Masukkan kata laluan dompet",
     "useMasterPassword": "Gunakan kata laluan induk",
@@ -234,9 +267,6 @@
     "namedWalletPassword": "Kata laluan \"{name}\"",
     "enterMasterPassword": "Masukkan kata laluan induk anda",
     "enterWalletPassword": "Masukkan kata laluan \"{name}\"",
-    "wrongMasterPasswordTitle": "Kata laluan induk salah",
-    "wrongWalletPasswordTitle": "Kata laluan \"{name}\" salah",
-    "wrongPasswordHint": "Semak kesilapan ejaan dan Caps Lock, kemudian cuba lagi.",
     "passwordTooGuessable": "Pilih kata laluan yang lebih kukuh, tanpa perkataan biasa atau corak seperti 123456",
     "passwordStrength": {
       "title": "Kekuatan kata laluan",
@@ -358,18 +388,16 @@
       "scamTokensBlacklist": "Token penipuan",
       "network": "Rangkaian",
       "networkDesc": "Pilih pelayan yang disambungkan oleh Nautilus.",
-      "gqlServer": "Pelayan GraphQL",
-      "requiredGql": "Masukkan URL pelayan GraphQL",
+      "relayServer": "Pelayan relay",
+      "requiredRelay": "Masukkan URL pelayan relay",
+      "unreachableRelay": "Masukkan URL pelayan relay yang boleh dicapai",
       "wrongServerNetwork": "Pelayan mestilah berada pada rangkaian yang sama dengan dompet",
-      "unsupportedServerVersion": "Pelayan mestilah menjalankan versi {version} atau lebih baharu",
+      "unsupportedRelayVersion": "Masukkan pelayan relay yang menjalankan versi {version} atau lebih baharu",
+      "relayStarting": "Relay ini masih dimulakan, jadi ia mungkin tidak menjawab sehingga selesai.",
       "explorerUrl": "URL Penjelajah",
       "requiredExplorer": "Masukkan URL penjelajah",
       "ipfsGateway": "Gerbang IPFS",
       "requiredIpfs": "Masukkan URL gerbang IPFS",
-      "experimental": "Eksperimen",
-      "experimentalDesc": "Ciri-ciri di bawah bahagian ini ditandakan sebagai eksperimen, yang bermaksud ia tidak stabil. Gunakannya dengan berhati-hati, kerana ia mungkin mengandungi pepijat atau menjalani perubahan ketara. Ia adalah kerja yang sedang berjalan, jadi jangkakan beberapa kesulitan.",
-      "zeroConf": "Dayakan 0-conf",
-      "zeroConfDesc": "0-conf, singkatan untuk sifar-pengesahan, membolehkan anda membelanjakan aset tanpa menunggu pengesahan. Ia pantas tetapi membawa risiko digandakan sehingga disahkan oleh blockchain.",
       "advanced": "Lanjutan",
       "advancedDesc": "Tetapan yang tidak perlu diubah oleh kebanyakan orang.",
       "ledger": "Sambungan Ledger",

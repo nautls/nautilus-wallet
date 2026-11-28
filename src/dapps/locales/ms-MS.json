@@ -24,11 +24,13 @@
       "description": "Gunakan alat ini untuk menggabungkan UTxOs anda, meningkatkan prestasi dan mengelakkan bayaran {demurrage}.",
       "demurrage": "demurrage",
       "size": "{count} {size}",
-      "bytes": "bait",
       "utxoCount": "Kiraan UTxO",
       "oldestUtxo": "UTxO tertua",
-      "walletSize": "Saiz dompet",
-      "walletHealth": "Kesihatan dompet"
+      "walletHealth": "Kesihatan dompet",
+      "countLimit": "Sihat di bawah {count}",
+      "ageLimit": "Sihat di bawah {count} tahun",
+      "overYears": "Lebih {count} tahun",
+      "restFallback": "Dompet ini mempunyai terlalu banyak box untuk diikuti oleh relay, jadi hanya jumlah yang selamat dimuatkan untuk penggabungan. Optimumkan sehingga relay dapat mengikutinya semula."
     },
     "nativeTokens": {
       "title": "Token Asli",

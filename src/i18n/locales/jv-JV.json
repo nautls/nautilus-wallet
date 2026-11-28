@@ -85,6 +85,19 @@
     }
   },
   "header": {
+    "copyAddress": "Salin alamat",
+    "relay": {
+      "connected": "Sampun kasambung dhateng relay",
+      "loading": "Nembe nyambung dhateng relay",
+      "reconnecting": "Nembe nyambung malih dhateng relay. Saldo saged mboten paling anyar.",
+      "waiting": "Relay nembe sibuk lan nyuwun supados dicobi malih mangke. Saldo saged mboten paling anyar.",
+      "noRelay": "Dereng wonten server relay ingkang dipuntetepaken. Tetepaken ing {link}.",
+      "outdated": "Relay ngagem versi {version}, nanging versi Nautilus punika mbetahaken {required} utawi ingkang langkung enggal. Sawetawis fitur saged mboten lumampah. Pilih relay sanès ing {link}.",
+      "tooManyBoxes": "Dompet punika gadhah box kathah sanget ngantos relay mboten saged ngetut. Konsolidasi kanthi {link}.",
+      "optimizer": "Optimalisasi Dompet",
+      "settings": "setelan",
+      "refused": "Relay mboten saged ngetut dompet punika. Saldo saged mboten paling anyar."
+    },
     "nav": {
       "assets": "Aset",
       "history": "Riwayat",
@@ -111,9 +124,21 @@
     "balanceHidden": "Duwit dipun dhelikaken",
     "amountHidden": "Jumlah dipun dhelikaken",
     "loadingBalance": "Nembe ngemot duwit",
+    "balanceChanged": "Saldo ewah {amount}",
     "noConversionRate": "Mboten wonten kurs konversi",
     "add": "Tambah aset",
     "noAssetsFound": "Mboten wonten aset kapanggihaken.",
+    "pending": {
+      "includes": "Kalebet {amount} pending",
+      "includesAsset": "Kalebet {amount} {asset} pending",
+      "includesHidden": "Kalebet dana pending",
+      "unpriced": "Sawetawis aset taksih pending",
+      "amount": "{amount} pending",
+      "badge": "Pending",
+      "title": "Dana pending",
+      "description": "Sawetawis saldo panjenengan asalipun saking transaksi mlebet ingkang dereng dipunkonfirmasi jaringan. Sadèrèngipun blok ngonfirmasi, pangirim taksih saged mbatalaken utawi nggantos, lan dana punika badhe medal saking saldo panjenengan.",
+      "advice": "Entosi ngantos transaksi dipunkonfirmasi sadèrèngipun nganggep pembayaran sampun dipuntampi."
+    },
     "tabs": {
       "tokens": "Token",
       "collectibles": "Barang koleksi"
@@ -163,8 +188,16 @@
     "history": {
       "txTitle": "Transaksi {txId}",
       "txState": "Pending | {count} konfirmasi | {count} konfirmasi",
+      "received": "Dipuntampi",
+      "sent": "Dipunkintun",
+      "mixed": "Dipunkintun lan dipuntampi",
+      "noChange": "Mboten wonten ewahipun saldo",
       "empty": "Panjenengan dereng gadhah riwayat transaksi.",
-      "nextPage": "Muat langkung kathah transaksi"
+      "nextPage": "Muat langkung kathah transaksi",
+      "noRelay": "Dereng wonten server relay ingkang dipuntetepaken, dados riwayat transaksi panjenengan mboten saged dipunmuat.",
+      "loadError": "Sawetawis transaksi mboten saged dipunmuat.",
+      "cancelNotice": "Punika nggantos transaksi {txId} kanthi ngintunaken danaipun wangsul dhateng panjenengan kanthi biaya ingkang langkung inggil. Menawi transaksi asli dipunkonfirmasi rumiyin, transaksi punika ingkang lumampah.",
+      "cancelsChained": "Punika mbatalaken {count} transaksi pending ingkang ngginakaken output transaksi punika: {txIds}."
     },
     "send": {
       "recipient": "Panampi",
@@ -203,7 +236,6 @@
       "reviewTxDesc": "Review transaksi sadurunge nggunakake tanda tangan.",
       "buildError": "Nggawe transaksi gagal",
       "success": "Transaksi sampun kakirim",
-      "successDesc": "Transaksi panjenengan sampun kasil ditandhani lan dikirim.",
       "signError": "Tanda tangan transaksi gagal"
     }
   },
@@ -215,6 +247,7 @@
     "createWalletPassword": "Gawe sandi dompet",
     "masterPasswordRequired": "Mangga lebetaken sandi utama panjenengan",
     "wrongMasterPassword": "Sandi utama salah",
+    "wrongWalletPassword": "Sandi \"{name}\" salah",
     "walletPassword": "Sandi dompet",
     "walletPasswordRequired": "Mangga lebetaken sandi dompet",
     "useMasterPassword": "Nganggo sandi utama",
@@ -234,9 +267,6 @@
     "namedWalletPassword": "Sandi \"{name}\"",
     "enterMasterPassword": "Mangga lebetaken sandi utama panjenengan",
     "enterWalletPassword": "Mangga lebetaken sandi \"{name}\"",
-    "wrongMasterPasswordTitle": "Sandi utama salah",
-    "wrongWalletPasswordTitle": "Sandi \"{name}\" salah",
-    "wrongPasswordHint": "Priksa salah ketik lan Caps Lock, banjur coba maneh.",
     "passwordTooGuessable": "Pilih sandi ingkang langkung kiyat, tanpa tembung umum utawi pola kados 123456",
     "passwordStrength": {
       "title": "Kekuwatan sandi",
@@ -358,18 +388,16 @@
       "scamTokensBlacklist": "Token penipuan",
       "network": "Jaringan",
       "networkDesc": "Pilih server sing disambungake karo Nautilus.",
-      "gqlServer": "Server GraphQL",
-      "requiredGql": "Mangga lebetaken URL server GraphQL",
+      "relayServer": "Server relay",
+      "requiredRelay": "Mangga lebetaken URL server relay",
+      "unreachableRelay": "Mangga lebetaken URL server relay ingkang saged dipungayuh",
       "wrongServerNetwork": "Server kedah wonten ing jaringan ingkang sami kaliyan dompet",
-      "unsupportedServerVersion": "Server kedah ngginakaken versi {version} utawi ingkang langkung enggal",
+      "unsupportedRelayVersion": "Mangga lebetaken server relay ingkang ngagem versi {version} utawi ingkang langkung enggal",
+      "relayStarting": "Relay punika taksih nembe dipunwiwiti, dados saged mboten mangsuli ngantos rampung.",
       "explorerUrl": "URL Penjelajah",
       "requiredExplorer": "Mangga lebetaken URL penjelajah",
       "ipfsGateway": "Gateway IPFS",
       "requiredIpfs": "Mangga lebetaken URL gateway IPFS",
-      "experimental": "Eksperimental",
-      "experimentalDesc": "Fitur ing ngandhap bagean punika dipun tandhani minangka eksperimental, ingkang tegesipun mboten stabil. Gunakaken kanthi ngati-ati, amargi saged ngandhut bug utawi ngalami owah-owahan signifikan. Punika minangka proyek ingkang taksih dipungarap, dados mugi mboten kaget menawi wonten kekirangan.",
-      "zeroConf": "Aktifaken 0-conf",
-      "zeroConfDesc": "0-conf, cekakan saking zero-confirmations, ngidini panjenengan ngginakaken aset tanpa ngentosi konfirmasi. Punika cepet nanging gadhah resiko dipunbelanjakaken kaping pindho ngantos dikonfirmasi dening blockchain.",
       "advanced": "Lanjutan",
       "advancedDesc": "Setelan sing ora perlu diowahi dening akeh wong.",
       "ledger": "Sambungan Ledger",

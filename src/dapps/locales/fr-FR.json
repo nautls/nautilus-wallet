@@ -24,11 +24,13 @@
       "description": "Utilisez cet outil pour fusionner vos UTxO, améliorer les performances et éviter les frais de {demurrage}.",
       "demurrage": "dépréciation",
       "size": "{count} {size}",
-      "bytes": "octets",
       "utxoCount": "Nombre d'UTxO",
       "oldestUtxo": "Le plus ancien UTxO",
-      "walletSize": "Taille du portefeuille",
-      "walletHealth": "Santé du portefeuille"
+      "walletHealth": "Santé du portefeuille",
+      "countLimit": "Sain en dessous de {count}",
+      "ageLimit": "Sain en dessous de {count} an | Sain en dessous de {count} ans",
+      "overYears": "Plus de {count} an | Plus de {count} ans",
+      "restFallback": "Ce portefeuille contient trop de boîtes pour que le relais puisse le suivre, seul un nombre sûr est donc chargé pour la consolidation. Optimisez-le jusqu'à ce que le relais puisse de nouveau le suivre."
     },
     "nativeTokens": {
       "title": "Jetons natifs",

@@ -24,11 +24,13 @@
       "description": "Gunakan alat ini untuk menggabungkan UTxO milik Anda, meningkatkan kinerja dan menghindari biaya {demurrage}.",
       "demurrage": "demurrage",
       "size": "{count} {size}",
-      "bytes": "bytes",
       "utxoCount": "Jumlah UTxO",
       "oldestUtxo": "UTxO Terlama",
-      "walletSize": "Ukuran dompet",
-      "walletHealth": "Kesehatan dompet"
+      "walletHealth": "Kesehatan dompet",
+      "countLimit": "Sehat di bawah {count}",
+      "ageLimit": "Sehat di bawah {count} tahun",
+      "overYears": "Lebih dari {count} tahun",
+      "restFallback": "Dompet ini memiliki terlalu banyak box untuk diikuti relay, sehingga hanya jumlah yang aman yang dimuat untuk konsolidasi. Optimalkan sampai relay dapat mengikutinya lagi."
     },
     "nativeTokens": {
       "title": "Token Native",

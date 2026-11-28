@@ -85,6 +85,19 @@
     }
   },
   "header": {
+    "copyAddress": "Adresse kopieren",
+    "relay": {
+      "connected": "Mit dem Relay verbunden",
+      "loading": "Verbindung zum Relay wird hergestellt",
+      "reconnecting": "Verbindung zum Relay wird wiederhergestellt. Guthaben sind möglicherweise nicht aktuell.",
+      "waiting": "Das Relay ist ausgelastet und bittet, es später erneut zu versuchen. Guthaben sind möglicherweise nicht aktuell.",
+      "noRelay": "Es ist kein Relay-Server festgelegt. Leg einen in den {link} fest.",
+      "outdated": "Das Relay verwendet Version {version}, diese Version von Nautilus benötigt aber {required} oder neuer. Einige Funktionen funktionieren möglicherweise nicht. Wähle in den {link} ein anderes Relay.",
+      "tooManyBoxes": "Diese Wallet hat zu viele Boxen, als dass das Relay ihr folgen könnte. Konsolidiere sie mit dem {link}.",
+      "optimizer": "Wallet-Optimierer",
+      "settings": "Einstellungen",
+      "refused": "Das Relay kann dieser Wallet nicht folgen. Guthaben sind möglicherweise nicht aktuell."
+    },
     "nav": {
       "assets": "Assets",
       "history": "Verlauf",
@@ -111,9 +124,21 @@
     "balanceHidden": "Guthaben ausgeblendet",
     "amountHidden": "Betrag ausgeblendet",
     "loadingBalance": "Guthaben wird geladen",
+    "balanceChanged": "Guthaben um {amount} geändert",
     "noConversionRate": "Kein Umrechnungskurs",
     "add": "Asset hinzufügen",
     "noAssetsFound": "Keine Assets gefunden.",
+    "pending": {
+      "includes": "Enthält {amount} ausstehend",
+      "includesAsset": "Enthält {amount} {asset} ausstehend",
+      "includesHidden": "Enthält ausstehende Beträge",
+      "unpriced": "Einige Assets sind ausstehend",
+      "amount": "{amount} ausstehend",
+      "badge": "Ausstehend",
+      "title": "Ausstehende Beträge",
+      "description": "Ein Teil deines Guthabens stammt aus eingehenden Transaktionen, die das Netzwerk noch nicht bestätigt hat. Bis ein Block sie bestätigt, kann der Absender sie noch abbrechen oder ersetzen, und diese Beträge würden dein Guthaben wieder verlassen.",
+      "advice": "Warte, bis die Transaktion bestätigt ist, bevor du eine Zahlung als erhalten betrachtest."
+    },
     "tabs": {
       "tokens": "Token",
       "collectibles": "Sammlerstücke"
@@ -163,8 +188,16 @@
     "history": {
       "txTitle": "Transaktion {txId}",
       "txState": "Ausstehend | {count} Bestätigung | {count} Bestätigungen",
+      "received": "Empfangen",
+      "sent": "Gesendet",
+      "mixed": "Gesendet und empfangen",
+      "noChange": "Keine Guthabenänderung",
       "empty": "Du hast noch keine Transaktionshistorie.",
-      "nextPage": "Weitere Transaktionen laden"
+      "nextPage": "Weitere Transaktionen laden",
+      "noRelay": "Es ist kein Relay-Server festgelegt, daher kann deine Transaktionshistorie nicht geladen werden.",
+      "loadError": "Einige Transaktionen konnten nicht geladen werden.",
+      "cancelNotice": "Dies ersetzt die Transaktion {txId}, indem ihre Beträge mit einer höheren Gebühr an dich zurückgesendet werden. Wird die ursprüngliche Transaktion zuerst bestätigt, wird stattdessen sie ausgeführt.",
+      "cancelsChained": "Dies bricht die ausstehende Transaktion {txIds} ab, die Ausgaben dieser Transaktion verwendet. | Dies bricht {count} ausstehende Transaktionen ab, die Ausgaben dieser Transaktion verwenden: {txIds}."
     },
     "send": {
       "recipient": "Empfänger",
@@ -203,7 +236,6 @@
       "reviewTxDesc": "Überprüf die Transaktion, bevor du sie signierst.",
       "buildError": "Transaktion konnte nicht erstellt werden",
       "success": "Transaktion gesendet",
-      "successDesc": "Deine Transaktion wurde erfolgreich signiert und gesendet.",
       "signError": "Signieren der Transaktion fehlgeschlagen"
     }
   },
@@ -215,6 +247,7 @@
     "createWalletPassword": "Wallet-Passwort erstellen",
     "masterPasswordRequired": "Gib dein Master-Passwort ein",
     "wrongMasterPassword": "Das Master-Passwort ist falsch",
+    "wrongWalletPassword": "Das Passwort von „{name}“ ist falsch",
     "walletPassword": "Wallet-Passwort",
     "walletPasswordRequired": "Gib ein Wallet-Passwort ein",
     "useMasterPassword": "Master-Passwort verwenden",
@@ -234,9 +267,6 @@
     "namedWalletPassword": "Passwort von „{name}“",
     "enterMasterPassword": "Gib dein Master-Passwort ein",
     "enterWalletPassword": "Gib das Passwort von „{name}“ ein",
-    "wrongMasterPasswordTitle": "Falsches Master-Passwort",
-    "wrongWalletPasswordTitle": "Falsches Passwort von „{name}“",
-    "wrongPasswordHint": "Prüfe auf Tippfehler und die Feststelltaste und versuche es erneut.",
     "passwordTooGuessable": "Wähle ein sichereres Passwort, ohne gängige Wörter oder Muster wie 123456",
     "passwordStrength": {
       "title": "Passwortstärke",
@@ -247,7 +277,7 @@
     },
     "emptyProof": "Prover hat keine signierten Daten zurückgegeben.",
     "enterYourWalletPassword": "Gib dein Wallet-Passwort ein",
-    "wrongPassword": "Falsches Passwort",
+    "wrongPassword": "Das Passwort ist falsch",
     "xPubKey": "Erweiterter öffentlicher Schlüssel",
     "xPubKeyDesc": "Erweiterte öffentliche Schlüssel ermöglichen das Anzeigen der Transaktionshistorie und das Erzeugen neuer Adressen, können jedoch keine Assets ausgeben.",
     "xPrivKey": "Erweiterter privater Schlüssel",
@@ -358,18 +388,16 @@
       "scamTokensBlacklist": "Betrugs-Token",
       "network": "Netzwerk",
       "networkDesc": "Wähle die Server, mit denen sich Nautilus verbindet.",
-      "gqlServer": "GraphQL-Server",
-      "requiredGql": "Gib eine GraphQL-Server-URL ein",
+      "relayServer": "Relay-Server",
+      "requiredRelay": "Gib eine Relay-Server-URL ein",
+      "unreachableRelay": "Gib die URL eines erreichbaren Relay-Servers ein",
       "wrongServerNetwork": "Der Server muss im selben Netzwerk wie die Wallet sein",
-      "unsupportedServerVersion": "Der Server muss Version {version} oder neuer verwenden",
+      "unsupportedRelayVersion": "Gib einen Relay-Server mit Version {version} oder neuer ein",
+      "relayStarting": "Dieses Relay startet noch und antwortet möglicherweise erst, wenn es fertig ist.",
       "explorerUrl": "Explorer-URL",
       "requiredExplorer": "Gib eine Explorer-URL ein",
       "ipfsGateway": "IPFS-Gateway",
       "requiredIpfs": "Gib eine IPFS-Gateway-URL ein",
-      "experimental": "Experimentell",
-      "experimentalDesc": "Die Funktionen in diesem Abschnitt sind experimentell und nicht stabil. Nutze sie mit Vorsicht; sie können Fehler enthalten oder sich stark ändern.",
-      "zeroConf": "0-conf aktivieren",
-      "zeroConfDesc": "0-conf (Zero-Confirmations) — ermöglicht das Ausgeben von Assets ohne Bestätigungs­wartezeit. Schnell, aber es besteht das Risiko doppelter Ausgaben, bis die Transaktion in den nächsten Block aufgenommen ist.",
       "advanced": "Erweitert",
       "advancedDesc": "Einstellungen, die die meisten nicht ändern müssen.",
       "ledger": "Ledger-Verbindung",

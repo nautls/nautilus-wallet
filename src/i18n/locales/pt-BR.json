@@ -85,6 +85,19 @@
     }
   },
   "header": {
+    "copyAddress": "Copiar endereço",
+    "relay": {
+      "connected": "Conectado ao relay",
+      "loading": "Conectando ao relay",
+      "reconnecting": "Reconectando ao relay. Os saldos podem estar desatualizados.",
+      "waiting": "O relay está ocupado e pediu para tentar novamente mais tarde. Os saldos podem estar desatualizados.",
+      "noRelay": "Nenhum servidor relay está definido. Defina um nas {link}.",
+      "outdated": "O relay usa a versão {version}, mas esta versão do Nautilus precisa da {required} ou mais recente. Alguns recursos podem não funcionar. Escolha outro relay nas {link}.",
+      "tooManyBoxes": "Esta carteira tem caixas demais para o relay acompanhar. Consolide-as com a {link}.",
+      "optimizer": "Otimização de Carteira",
+      "settings": "configurações",
+      "refused": "O relay não consegue acompanhar esta carteira. Os saldos podem estar desatualizados."
+    },
     "nav": {
       "assets": "Ativos",
       "history": "Histórico",
@@ -111,9 +124,21 @@
     "balanceHidden": "Saldo oculto",
     "amountHidden": "Valor oculto",
     "loadingBalance": "Carregando saldo",
+    "balanceChanged": "Saldo alterado em {amount}",
     "noConversionRate": "Sem taxa de conversão",
     "add": "Adicionar ativo",
     "noAssetsFound": "Nenhum ativo encontrado.",
+    "pending": {
+      "includes": "Inclui {amount} pendente",
+      "includesAsset": "Inclui {amount} {asset} pendente",
+      "includesHidden": "Inclui fundos pendentes",
+      "unpriced": "Alguns ativos estão pendentes",
+      "amount": "{amount} pendente",
+      "badge": "Pendente",
+      "title": "Fundos pendentes",
+      "description": "Parte do seu saldo vem de transações recebidas que a rede ainda não confirmou. Até que um bloco as confirme, o remetente ainda pode cancelá-las ou substituí-las, e esses fundos sairiam do seu saldo.",
+      "advice": "Aguarde a confirmação da transação antes de considerar um pagamento como recebido."
+    },
     "tabs": {
       "tokens": "Tokens",
       "collectibles": "Colecionáveis"
@@ -163,8 +188,16 @@
     "history": {
       "txTitle": "Transação {txId}",
       "txState": "Pendente | {count} confirmação | {count} confirmações",
+      "received": "Recebido",
+      "sent": "Enviado",
+      "mixed": "Enviado e recebido",
+      "noChange": "Sem alteração de saldo",
       "empty": "Você ainda não tem histórico de transações.",
-      "nextPage": "Carregar mais transações"
+      "nextPage": "Carregar mais transações",
+      "noRelay": "Nenhum servidor relay está definido, então seu histórico de transações não pode ser carregado.",
+      "loadError": "Algumas transações não puderam ser carregadas.",
+      "cancelNotice": "Isso substitui a transação {txId}, devolvendo os fundos para você com uma taxa maior. Se a original for confirmada primeiro, ela é que será efetivada.",
+      "cancelsChained": "Isso cancela a transação pendente {txIds}, que gasta as saídas desta transação. | Isso cancela {count} transações pendentes que gastam as saídas desta transação: {txIds}."
     },
     "send": {
       "recipient": "Destinatário",
@@ -203,7 +236,6 @@
       "reviewTxDesc": "Revise a transação antes de assinar.",
       "buildError": "Falha ao montar a transação",
       "success": "Transação enviada",
-      "successDesc": "Sua transação foi assinada e enviada com sucesso.",
       "signError": "Falha ao assinar a transação"
     }
   },
@@ -215,6 +247,7 @@
     "createWalletPassword": "Criar senha da carteira",
     "masterPasswordRequired": "Digite sua senha mestra",
     "wrongMasterPassword": "A senha mestra está incorreta",
+    "wrongWalletPassword": "A senha de \"{name}\" está incorreta",
     "walletPassword": "Senha da carteira",
     "walletPasswordRequired": "Digite uma senha para a carteira",
     "useMasterPassword": "Usar senha mestra",
@@ -234,9 +267,6 @@
     "namedWalletPassword": "Senha de \"{name}\"",
     "enterMasterPassword": "Digite sua senha mestra",
     "enterWalletPassword": "Digite a senha de \"{name}\"",
-    "wrongMasterPasswordTitle": "Senha mestra incorreta",
-    "wrongWalletPasswordTitle": "Senha de \"{name}\" incorreta",
-    "wrongPasswordHint": "Verifique erros de digitação e o Caps Lock e tente novamente.",
     "passwordTooGuessable": "Escolha uma senha mais forte, sem palavras comuns ou padrões como 123456",
     "passwordStrength": {
       "title": "Força da senha",
@@ -247,7 +277,7 @@
     },
     "emptyProof": "O provedor não retornou dados assinados.",
     "enterYourWalletPassword": "Digite a senha da sua carteira",
-    "wrongPassword": "Senha incorreta",
+    "wrongPassword": "A senha está incorreta",
     "xPubKey": "Chave pública estendida",
     "xPubKeyDesc": "As chaves públicas estendidas permitem visualizar o histórico de transações e gerar novos endereços, mas não podem gastar ou mover fundos de nenhuma maneira.",
     "xPrivKey": "Chave privada estendida",
@@ -358,18 +388,16 @@
       "scamTokensBlacklist": "Tokens de golpe",
       "network": "Rede",
       "networkDesc": "Escolha os servidores aos quais o Nautilus se conecta.",
-      "gqlServer": "Servidor GraphQL",
-      "requiredGql": "Insira a URL de um servidor GraphQL",
+      "relayServer": "Servidor relay",
+      "requiredRelay": "Insira a URL de um servidor relay",
+      "unreachableRelay": "Insira a URL de um servidor relay acessível",
       "wrongServerNetwork": "O servidor deve estar na mesma rede que a carteira",
-      "unsupportedServerVersion": "O servidor deve usar a versão {version} ou posterior",
+      "unsupportedRelayVersion": "Insira um servidor relay com a versão {version} ou mais recente",
+      "relayStarting": "Este relay ainda está iniciando e pode não responder até terminar.",
       "explorerUrl": "URL do explorador",
       "requiredExplorer": "Insira a URL de um explorador",
       "ipfsGateway": "Gateway IPFS",
       "requiredIpfs": "Insira a URL de um gateway IPFS",
-      "experimental": "Experimental",
-      "experimentalDesc": "Os recursos desta seção são marcados como experimentais, o que significa que não são estáveis. Use com cautela, pois podem conter bugs ou passar por mudanças significativas. Também podem estar em desenvolvimento, então espere algumas imperfeições.",
-      "zeroConf": "Ativar 0-conf",
-      "zeroConfDesc": "0-conf, abreviação de zero confirmações, permite enviar ativos sem ter que aguardar confirmações. É rápido, mas há risco de transações serem canceladas ou substituidas enquanto pendentes.",
       "advanced": "Avançado",
       "advancedDesc": "Configurações que a maioria das pessoas não precisa alterar.",
       "ledger": "Conexão Ledger",
