@@ -85,6 +85,17 @@ describe("useBalanceChanges", () => {
     expect(changes.isRemoved("erg")).toBe(false);
   });
 
+  it("doesn't report changes made in the same tick as going live", async () => {
+    const { changes, update, onChange } = setup([asset("erg", 10)]);
+
+    await update({ live: false });
+    await update({ assets: [asset("erg", 12), asset("a", 1)], live: true });
+
+    expect(onChange).not.toHaveBeenCalled();
+    expect(changes.direction("erg")).toBeUndefined();
+    expect(changes.isNew("a")).toBe(false);
+  });
+
   it("doesn't report a switch to another wallet", async () => {
     const { changes, update, onChange } = setup([asset("erg", 10)]);
 
