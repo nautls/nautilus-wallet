@@ -152,7 +152,6 @@ async function sign() {
 
     const signed = await signTransaction({
       transaction: props.transaction,
-      walletId: props.walletId,
       password: prompt.passwordOrSession(password.value),
       inputsToSign: props.inputsToSign,
       signers: props.signers,

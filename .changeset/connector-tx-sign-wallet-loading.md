@@ -2,4 +2,4 @@
 "nautilus-wallet": patch
 ---
 
-Gate connector transaction signing on wallet loading, bind signing to the connected wallet ID, and discard superseded concurrent wallet loads.
+Gate connector transaction signing on wallet loading and connected wallet ID matching, and discard superseded concurrent wallet loads.
