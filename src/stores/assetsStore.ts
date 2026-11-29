@@ -2,7 +2,6 @@ import { computed, reactive, shallowReactive, watch } from "vue";
 import { acceptHMRUpdate, defineStore } from "pinia";
 import { ensureDefaults, isEmpty, uniq } from "@fleet-sdk/common";
 import type { BoxView } from "@hergmes/sdk";
-import { storage } from "webextension-polyfill";
 import {
   DEX_POOL_TEMPLATES,
   findPools,
@@ -34,7 +33,6 @@ const METADATA_RETRY_MAX_MS = 5 * 60_000;
 const PRICE_RATES_UPDATE_INTERVAL = 5 * 30 * 1000;
 /** How long prices wait for every DEX of a new relay, so the balance updates once. */
 const POOLS_WAIT_MS = 5_000;
-const LEGACY_PRICES_KEY = "ergoTokenRates";
 
 type PriceRates = {
   lastUpdated: number;

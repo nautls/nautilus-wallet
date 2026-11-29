@@ -286,6 +286,13 @@ describe("walletsDbService", () => {
       expect((await service.getAll()).map((w) => w.id)).toEqual([1]);
     });
 
+    it("removes keys earlier versions left behind", async () => {
+      local.set("ergoTokenRates", "{}");
+      await freshService();
+
+      expect(local.has("ergoTokenRates")).toBe(false);
+    });
+
     it("retries after a failed migration", async () => {
       legacyWallets.set(1, legacyWallet(1));
       const service = await freshService({ migrate: false });

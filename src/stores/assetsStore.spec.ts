@@ -15,13 +15,9 @@ const mocks = vi.hoisted(() => ({
   getAnyOf: vi.fn(),
   bulkPut: vi.fn(),
   stored: new Map<string, unknown>(),
-  removeStored: vi.fn(async () => {}),
   listeners: new Map<string, (state: Partial<SubscriptionState>) => void>()
 }));
 
-vi.mock("webextension-polyfill", () => ({
-  storage: { local: { remove: mocks.removeStored } }
-}));
 vi.mock("./appStore", () => ({
   useAppStore: () =>
     reactive({ settings: { conversionCurrency: "usd", blacklistedTokensLists: [] } })
@@ -178,7 +174,6 @@ describe("prices", () => {
     setActivePinia(createPinia());
     mocks.listeners.clear();
     mocks.stored.clear();
-    mocks.removeStored.mockClear();
     mocks.initialRelay = { tip: { height: 100 } };
     mocks.getAnyOf.mockReset().mockResolvedValue([{ ...tokenA, id: TOKEN }]);
     mocks.getAssetsMetadata.mockReset();
@@ -287,11 +282,5 @@ describe("prices", () => {
     await vi.advanceTimersByTimeAsync(0);
 
     expect(assets.ergRate(TOKEN)).toBe(0);
-  });
-
-  it("removes the prices stored before rates were kept per unit", async () => {
-    await pricedStore();
-
-    expect(mocks.removeStored).toHaveBeenCalledWith("ergoTokenRates");
   });
 });
