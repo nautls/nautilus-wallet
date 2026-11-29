@@ -2,9 +2,8 @@ import { ensureUTxOBigInt } from "@fleet-sdk/common";
 import { SColl, SLong } from "@fleet-sdk/serializer";
 import type { BoxView, ConfirmedBox } from "@hergmes/sdk";
 import { describe, expect, it } from "vitest";
-import { ERG_TOKEN_ID } from "@/constants/ergo";
 import { ERGODEX_POOL_TEMPLATE, LITHOS_POOL_TEMPLATE } from "../dexPools";
-import { assetRates, findPools, poolRates } from "./assetPricingService";
+import { findPools, poolRates, wholeTokenRate } from "./assetPricingService";
 
 const HEIGHT = 100_000;
 
@@ -81,7 +80,8 @@ function rates(ergoDex: TestBox[] = [], lithos: TestBox[] = []) {
     [LITHOS_POOL_TEMPLATE, view(lithos)]
   ]);
 
-  return poolRates(findPools(views, HEIGHT), (id) => DECIMALS.get(id));
+  const units = poolRates(findPools(views, HEIGHT));
+  return new Map([...units].map(([id, rate]) => [id, wholeTokenRate(rate, DECIMALS.get(id)!)]));
 }
 
 describe("token prices from DEX pools", () => {
@@ -130,21 +130,17 @@ describe("token prices from DEX pools", () => {
     expect(prices.get(SIGUSD)).toBe(6);
   });
 
-  it("leaves out tokens with no known decimals", () => {
+  it("prices a token in nanoERG per unit, without its decimals", () => {
     const pools = findPools(
       new Map([[ERGODEX_POOL_TEMPLATE, view([ergoDexPool(6_000n * ERG, SIGUSD, 100_000n)])]]),
       HEIGHT
     );
 
-    expect(poolRates(pools, () => undefined).size).toBe(0);
+    expect(poolRates(pools)).toEqual(new Map([[SIGUSD, 60_000_000]]));
   });
 
-  it("values ERG and each token in fiat", () => {
-    expect(assetRates(2, new Map([[SIGUSD, 6]]))).toEqual(
-      new Map([
-        [ERG_TOKEN_ID, { erg: 1, fiat: 2 }],
-        [SIGUSD, { erg: 6, fiat: 12 }]
-      ])
-    );
+  it("converts a unit rate to ERG per whole token", () => {
+    expect(wholeTokenRate(60_000_000, 2)).toBe(6);
+    expect(wholeTokenRate(60_000_000, 0)).toBe(0.06);
   });
 });

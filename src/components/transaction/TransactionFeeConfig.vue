@@ -62,7 +62,7 @@ const internalMultiplier = shallowRef([1]);
 const cachedMinRequired = shallowRef(bn(0));
 const loading = ref(false);
 
-const ergPrice = computed(() => assetsStore.prices.get(ERG_TOKEN_ID)?.fiat || 0);
+const ergPrice = computed(() => assetsStore.ergPrice);
 const minTokenFee = computed(() => getTokenUnitsFor(BN_MIN_ERG_FEE.plus(props.boxesValue)));
 const nanoErgsFee = computed(() => BN_MIN_ERG_FEE.times(multiplier.value));
 const tokenUnitsFee = computed(() => minTokenFee.value.times(multiplier.value));

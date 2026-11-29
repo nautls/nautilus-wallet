@@ -1,7 +1,7 @@
 import type { Amount, Box } from "@fleet-sdk/common";
 import type { BoxView } from "@hergmes/sdk";
-import { bn, decimalize } from "@/common/bigNumber";
-import { ERG_DECIMALS, ERG_TOKEN_ID } from "@/constants/ergo";
+import { bn } from "@/common/bigNumber";
+import { ERG_DECIMALS } from "@/constants/ergo";
 import {
   deepestPools,
   ERGODEX_POOL_TEMPLATE,
@@ -22,8 +22,6 @@ const PARSERS = new Map<string, (box: Box<Amount>) => PoolReserves | undefined>(
 
 /** The pool contracts tokens are priced from. */
 export const DEX_POOL_TEMPLATES = [...PARSERS.keys()];
-
-export type AssetRate = { erg: number; fiat: number };
 
 /**
  * Each token's deepest ERG pool across DEXes, from each template's confirmed boxes: a pending
@@ -47,27 +45,18 @@ export function findPools(views: Map<string, BoxView>, height: number): Map<stri
   return deepestPools(pools, MIN_POOL_NANOERGS);
 }
 
-/** ERG per whole token; tokens with no known `decimals` are left out. */
-export function poolRates(
-  pools: Map<string, PoolReserves>,
-  decimalsOf: (tokenId: string) => number | undefined
-): Map<string, number> {
+/** nanoERG per token unit. */
+export function poolRates(pools: Map<string, PoolReserves>): Map<string, number> {
   const rates = new Map<string, number>();
   for (const [id, pool] of pools) {
-    const decimals = decimalsOf(id);
-    if (decimals === undefined) continue;
-
-    const ergs = decimalize(bn(pool.nanoErgs), ERG_DECIMALS);
-    rates.set(id, ergs.div(decimalize(bn(pool.tokenAmount), decimals)).toNumber());
+    rates.set(id, bn(pool.nanoErgs).div(bn(pool.tokenAmount)).toNumber());
   }
 
   return rates;
 }
 
-/** ERG and each token's rate in ERG, with their fiat value at `ergFiat`. */
-export function assetRates(ergFiat: number, tokens: Map<string, number>): Map<string, AssetRate> {
-  const rates = new Map<string, AssetRate>([[ERG_TOKEN_ID, { erg: 1, fiat: ergFiat }]]);
-  for (const [id, erg] of tokens) rates.set(id, { erg, fiat: erg * ergFiat });
-
-  return rates;
+export function wholeTokenRate(unitRate: number, decimals: number): number {
+  return bn(unitRate)
+    .shiftedBy(decimals - ERG_DECIMALS)
+    .toNumber();
 }

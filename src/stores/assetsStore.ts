@@ -2,12 +2,12 @@ import { computed, reactive, shallowReactive, watch } from "vue";
 import { acceptHMRUpdate, defineStore } from "pinia";
 import { ensureDefaults, isEmpty, uniq } from "@fleet-sdk/common";
 import type { BoxView } from "@hergmes/sdk";
+import { storage } from "webextension-polyfill";
 import {
-  type AssetRate,
-  assetRates,
   DEX_POOL_TEMPLATES,
   findPools,
-  poolRates
+  poolRates,
+  wholeTokenRate
 } from "@/chains/ergo/services/assetPricingService";
 import { coinGeckoService } from "@/chains/ergo/services/coinGeckoService";
 import { getAssetsMetadata } from "@/chains/ergo/services/hergmesService";
@@ -32,23 +32,33 @@ const METADATA_RETRY_MAX_MS = 5 * 60_000;
 
 /** How often ERG's fiat price is read; token prices follow the DEX pools as they change. */
 const PRICE_RATES_UPDATE_INTERVAL = 5 * 30 * 1000;
-/** How long a fresh ERG price waits for the pools to go live, to write both at once. */
+/** How long prices wait for every DEX of a new relay, so the balance updates once. */
 const POOLS_WAIT_MS = 5_000;
-const PRICE_RATES_DEFAULTS = { lastUpdated: 0, prices: new Map<string, AssetRate>() };
+const LEGACY_PRICES_KEY = "ergoTokenRates";
+
+type PriceRates = {
+  lastUpdated: number;
+  ergFiat: number;
+  /** nanoERG per token unit. */
+  tokens: Map<string, number>;
+};
+
+const PRICE_RATES_DEFAULTS: PriceRates = { lastUpdated: 0, ergFiat: 0, tokens: new Map() };
 const PRICE_RATES_SERIALIZER = {
-  read: (raw: string): typeof PRICE_RATES_DEFAULTS => {
+  read: (raw: string): PriceRates => {
     const parsed = JSON.parse(raw);
     return {
       lastUpdated: parsed.lastUpdated,
-      prices: new Map<string, AssetRate>(parsed.prices)
+      ergFiat: parsed.ergFiat,
+      tokens: new Map<string, number>(parsed.tokens)
     };
   },
-  write(val: typeof PRICE_RATES_DEFAULTS): string {
-    return JSON.stringify({
+  write: (val: PriceRates): string =>
+    JSON.stringify({
       lastUpdated: val.lastUpdated,
-      prices: Array.from(val.prices.entries())
-    });
-  }
+      ergFiat: val.ergFiat,
+      tokens: Array.from(val.tokens.entries())
+    })
 };
 
 const BLACKLIST_UPDATE_INTERVAL = 10 * 60 * 1000;
@@ -64,7 +74,7 @@ const elapsed = (interval: number, lastUpdated: number) => Date.now() - lastUpda
 
 const usePrivateState = defineStore("_assets", () => ({
   blacklist: useWebExtStorage("ergoTokensBlacklist", BLACKLIST_DEFAULTS, DEFAULT_DB_CONFIG),
-  prices: useWebExtStorage("ergoTokenRates", PRICE_RATES_DEFAULTS, {
+  prices: useWebExtStorage("ergoPriceRates", PRICE_RATES_DEFAULTS, {
     ...DEFAULT_DB_CONFIG,
     serializer: PRICE_RATES_SERIALIZER
   })
@@ -78,14 +88,11 @@ export const useAssetsStore = defineStore("assets", () => {
   const metadata = shallowReactive(new Map([[ERG_TOKEN_ID, ERG_METADATA]]));
 
   const loaded = reactive({ blacklists: false, prices: false });
-  let pools: ReturnType<typeof findPools> | undefined;
-  /** Whether `pools` covers every DEX, false while the relay refuses one it never sent. */
+  let pools: Map<string, number> | undefined;
   let poolsComplete = true;
   let pricing = 0;
-  /** An ERG price read but not yet written. */
   let fiat: { value: number; fetchedAt: number } | undefined;
   let fiatFetch: Promise<void> | undefined;
-  let poolsWait: ReturnType<typeof setTimeout> | undefined;
   let poolsWaited = false;
 
   watch(
@@ -145,40 +152,35 @@ export const useAssetsStore = defineStore("assets", () => {
     if (fiat) updatePrices();
   }
 
-  function tokenErgRates(): Map<string, number> {
-    const rates = new Map<string, number>();
-    for (const [id, { erg }] of privateState.prices.prices) {
-      if (id !== ERG_TOKEN_ID) rates.set(id, erg);
-    }
-
-    return rates;
-  }
-
   watch(
     () => relayStore.relay,
     (relay, _, onCleanup) => {
       if (!relay) return;
 
-      // priced only once every DEX is live or refused, so no token goes missing while one
-      // catches up
       const views = new Map<string, BoxView>();
       const refused = new Set<string>();
       const price = () => {
         const settled = DEX_POOL_TEMPLATES.every((t) => views.has(t) || refused.has(t));
-        if (views.size === 0 || !settled) return;
+        if (views.size === 0 || (!settled && !poolsWaited)) return;
 
         const height =
           relay.tip?.height ?? Math.max(...[...views.values()].map((v) => v.lastChange.height));
-        pools = findPools(views, height);
-        poolsComplete = [...refused].every((template) => views.has(template));
+        pools = poolRates(findPools(views, height));
+        poolsComplete = DEX_POOL_TEMPLATES.every((t) => views.has(t));
         updatePrices();
       };
+      poolsWaited = false;
+      const wait = setTimeout(() => {
+        poolsWaited = true;
+        if (views.size > 0) price();
+        else updatePrices();
+      }, POOLS_WAIT_MS);
 
       const stops = DEX_POOL_TEMPLATES.map((template) =>
         relayStore.follow({ template }, ({ phase, boxes, error }) => {
           if (phase === "rejected") {
             if (refused.has(template)) return;
-            // final for this subscription: the SDK retries passing failures as `waiting`
+            // final: the SDK retries passing failures as `waiting`
             log.warn(`The relay refused DEX pool template ${template}`, error);
             refused.add(template);
             return price();
@@ -193,54 +195,41 @@ export const useAssetsStore = defineStore("assets", () => {
         })
       );
 
-      onCleanup(() => stops.forEach((stop) => stop()));
+      onCleanup(() => {
+        clearTimeout(wait);
+        pools = undefined;
+        poolsComplete = true;
+        stops.forEach((stop) => stop());
+      });
     },
     { immediate: true }
   );
 
-  /**
-   * The one writer of prices, so an ERG price and pool rates that change close together reach
-   * the balance in a single update rather than one after the other.
-   */
   async function updatePrices() {
     if (!loaded.prices) return;
 
     const run = ++pricing;
-    const current = pools;
-    const complete = poolsComplete;
-    await Promise.all([fiatFetch, current && loadMetadata([...current.keys()])]);
+    await fiatFetch;
     if (run !== pricing) return;
 
-    // the pools usually go live right after the ERG price is read on open
-    if (!current && fiat && relayStore.relay && !poolsWaited) {
-      poolsWait ??= setTimeout(() => {
-        poolsWaited = true;
-        updatePrices();
-      }, POOLS_WAIT_MS);
-      return;
-    }
+    const current = pools;
+    if (!current && fiat && relayStore.relay && !poolsWaited) return;
 
-    const previous = privateState.prices.prices;
-    const tokens = current
-      ? poolRates(current, (id) => metadata.get(id)?.decimals)
-      : tokenErgRates();
-    // a token whose decimals couldn't be read, or that trades on a DEX the relay refused,
-    // keeps its last rate
-    const kept = complete ? (current?.keys() ?? []) : previous.keys();
-    for (const id of kept) {
-      const rate = previous.get(id);
-      if (id !== ERG_TOKEN_ID && !tokens.has(id) && rate) tokens.set(id, rate.erg);
+    const stored = privateState.prices;
+    const tokens = new Map(current ?? stored.tokens);
+    if (!poolsComplete) {
+      for (const [id, rate] of stored.tokens) if (!tokens.has(id)) tokens.set(id, rate);
     }
 
     const fresh = fiat;
     fiat = undefined;
-    const prices = assetRates(fresh?.value ?? previous.get(ERG_TOKEN_ID)?.fiat ?? 0, tokens);
     // every open page writes the same prices, and each write wakes every other one
-    if (!fresh && sameRates(prices, previous)) return;
+    if (!fresh && sameRates(tokens, stored.tokens)) return;
 
     privateState.prices = {
-      lastUpdated: fresh?.fetchedAt ?? privateState.prices.lastUpdated,
-      prices
+      lastUpdated: fresh?.fetchedAt ?? stored.lastUpdated,
+      ergFiat: fresh?.value ?? stored.ergFiat,
+      tokens
     };
   }
 
@@ -264,7 +253,15 @@ export const useAssetsStore = defineStore("assets", () => {
     scam: privateState.blacklist.scam ?? []
   }));
 
-  const prices = computed(() => privateState.prices.prices);
+  const ergPrice = computed(() => privateState.prices.ergFiat);
+
+  function ergRate(tokenId: string): number {
+    if (tokenId === ERG_TOKEN_ID) return 1;
+
+    const rate = privateState.prices.tokens.get(tokenId);
+    // unknown decimals match how the balance is shown
+    return rate ? wholeTokenRate(rate, metadata.get(tokenId)?.decimals ?? 0) : 0;
+  }
 
   async function loadMetadata(tokenIds: string[], options?: Partial<LoadMetadataOptions>) {
     const { fetchInBackground, persist } = ensureDefaults(options, {
@@ -325,7 +322,6 @@ export const useAssetsStore = defineStore("assets", () => {
     const before = unavailable.size;
     if (before > 0) await loadRemoteMetadata([...unavailable], false);
     if (unavailable.size === 0) retryDelay = METADATA_RETRY_MS;
-    if (unavailable.size < before) updatePrices();
   }
 
   function patchMetadata(patch: IAssetInfo[]) {
@@ -343,15 +339,21 @@ export const useAssetsStore = defineStore("assets", () => {
 
   const pricesLoaded = computed(() => loaded.prices);
 
-  return { blacklist, blacklists, metadata, unavailable, prices, pricesLoaded, loadMetadata };
+  return {
+    blacklist,
+    blacklists,
+    metadata,
+    unavailable,
+    ergPrice,
+    ergRate,
+    pricesLoaded,
+    loadMetadata
+  };
 });
 
-function sameRates(a: Map<string, AssetRate>, b: Map<string, AssetRate>): boolean {
+function sameRates(a: Map<string, number>, b: Map<string, number>): boolean {
   if (a.size !== b.size) return false;
-  for (const [id, rate] of a) {
-    const other = b.get(id);
-    if (other?.erg !== rate.erg || other.fiat !== rate.fiat) return false;
-  }
+  for (const [id, rate] of a) if (b.get(id) !== rate) return false;
 
   return true;
 }

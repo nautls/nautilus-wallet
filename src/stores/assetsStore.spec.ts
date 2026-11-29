@@ -4,19 +4,24 @@ import type { BoxView, ConfirmedBox, SubscriptionState } from "@hergmes/sdk";
 import { createPinia, setActivePinia } from "pinia";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ERGODEX_POOL_TEMPLATE, LITHOS_POOL_TEMPLATE } from "@/chains/ergo/dexPools";
-import { ERG_TOKEN_ID } from "@/constants/ergo";
 import { IAssetInfo } from "@/types/database";
 import { AssetType } from "@/types/internal";
 import { useAssetsStore } from "./assetsStore";
 
 const mocks = vi.hoisted(() => ({
+  initialRelay: { tip: { height: 100 } } as object | undefined,
+  relay: { relay: undefined as object | undefined },
   getAssetsMetadata: vi.fn(),
   getAnyOf: vi.fn(),
   bulkPut: vi.fn(),
   stored: new Map<string, unknown>(),
+  removeStored: vi.fn(async () => {}),
   listeners: new Map<string, (state: Partial<SubscriptionState>) => void>()
 }));
 
+vi.mock("webextension-polyfill", () => ({
+  storage: { local: { remove: mocks.removeStored } }
+}));
 vi.mock("./appStore", () => ({
   useAppStore: () =>
     reactive({ settings: { conversionCurrency: "usd", blacklistedTokensLists: [] } })
@@ -29,19 +34,24 @@ vi.mock("@/composables/useWebExtStorage", () => ({
     return value;
   }
 }));
-vi.mock("./relayStore", () => ({
-  useRelayStore: () =>
-    reactive({
-      relay: { tip: { height: 100 } },
-      follow: (
-        key: { template: string },
-        listener: (state: Partial<SubscriptionState>) => void
-      ) => {
-        mocks.listeners.set(key.template, listener);
-        return () => mocks.listeners.delete(key.template);
-      }
-    })
-}));
+vi.mock("./relayStore", async () => {
+  const { reactive } = await import("vue");
+  return {
+    useRelayStore: () => {
+      mocks.relay = reactive({
+        relay: mocks.initialRelay,
+        follow: (
+          key: { template: string },
+          listener: (state: Partial<SubscriptionState>) => void
+        ) => {
+          mocks.listeners.set(key.template, listener);
+          return () => mocks.listeners.delete(key.template);
+        }
+      });
+      return mocks.relay;
+    }
+  };
+});
 vi.mock("@/chains/ergo/services/coinGeckoService", () => ({
   coinGeckoService: { getPrice: async () => 2 }
 }));
@@ -150,130 +160,138 @@ describe("prices", () => {
     return { phase: "live", boxes };
   };
 
+  const RATES_KEY = "ergoPriceRates";
+  const emit = (template: string, state: Partial<SubscriptionState>) =>
+    mocks.listeners.get(template)?.(state);
+  const storeRates = (tokens: [string, number][] = []) =>
+    mocks.stored.set(RATES_KEY, { lastUpdated: Date.now(), ergFiat: 2, tokens: new Map(tokens) });
+
+  async function pricedStore() {
+    const assets = useAssetsStore();
+    await assets.loadMetadata([TOKEN]);
+    await vi.waitFor(() => expect(assets.pricesLoaded).toBe(true));
+    return assets;
+  }
+
   beforeEach(() => {
+    vi.useFakeTimers();
     setActivePinia(createPinia());
     mocks.listeners.clear();
     mocks.stored.clear();
+    mocks.removeStored.mockClear();
+    mocks.initialRelay = { tip: { height: 100 } };
     mocks.getAnyOf.mockReset().mockResolvedValue([{ ...tokenA, id: TOKEN }]);
     mocks.getAssetsMetadata.mockReset();
   });
 
+  afterEach(() => vi.useRealTimers());
+
   it("prices tokens from the pools once every DEX is live", async () => {
-    vi.useFakeTimers();
-    const assets = useAssetsStore();
-    await vi.advanceTimersByTimeAsync(5_000);
-    expect(assets.prices.get(ERG_TOKEN_ID)?.fiat).toBe(2);
-    vi.useRealTimers();
+    storeRates();
+    const assets = await pricedStore();
 
-    // pricing reads stored metadata first, synchronously
-    mocks.listeners.get(ERGODEX_POOL_TEMPLATE)?.(live("1", [pool]));
-    expect(mocks.getAnyOf).not.toHaveBeenCalled();
+    emit(ERGODEX_POOL_TEMPLATE, live("1", [pool]));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(assets.ergRate(TOKEN)).toBe(0);
 
-    mocks.listeners.get(LITHOS_POOL_TEMPLATE)?.(live("2", []));
-    await vi.waitFor(() => expect(assets.prices.get(TOKEN)).toEqual({ erg: 6, fiat: 12 }));
+    emit(LITHOS_POOL_TEMPLATE, live("2", []));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(assets.ergRate(TOKEN)).toBe(6);
+    expect(assets.ergPrice).toBe(2);
   });
 
-  it("keeps the last prices until the pools are live", async () => {
-    vi.useFakeTimers();
-    const assets = useAssetsStore();
+  it("waits for every DEX of a relay set after the page opened", async () => {
+    mocks.initialRelay = undefined;
+    storeRates();
+    const assets = await pricedStore();
+    await vi.advanceTimersByTimeAsync(6_000);
+
+    mocks.relay.relay = { tip: { height: 100 } };
+    await vi.advanceTimersByTimeAsync(0);
+    emit(ERGODEX_POOL_TEMPLATE, live("1", [pool]));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(assets.ergRate(TOKEN)).toBe(0);
+
+    emit(LITHOS_POOL_TEMPLATE, live("2", []));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(assets.ergRate(TOKEN)).toBe(6);
+  });
+
+  it("prices from the live DEXes once the wait is over", async () => {
+    storeRates();
+    const assets = await pricedStore();
+
+    emit(ERGODEX_POOL_TEMPLATE, live("1", [pool]));
+    emit(LITHOS_POOL_TEMPLATE, { phase: "catching_up", boxes: live("2", []).boxes });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(assets.ergRate(TOKEN)).toBe(0);
+
     await vi.advanceTimersByTimeAsync(5_000);
-    expect(assets.prices.size).toBe(1);
-    vi.useRealTimers();
-
-    mocks.listeners.get(ERGODEX_POOL_TEMPLATE)?.({
-      phase: "catching_up",
-      boxes: live("1", [pool]).boxes
-    });
-    mocks.listeners.get(LITHOS_POOL_TEMPLATE)?.(live("2", []));
-
-    expect(mocks.getAnyOf).not.toHaveBeenCalled();
+    expect(assets.ergRate(TOKEN)).toBe(6);
   });
 
   it("prices pools that went live before the stored prices loaded", async () => {
     const assets = useAssetsStore();
-    mocks.listeners.get(ERGODEX_POOL_TEMPLATE)?.(live("1", [pool]));
-    mocks.listeners.get(LITHOS_POOL_TEMPLATE)?.(live("2", []));
+    emit(ERGODEX_POOL_TEMPLATE, live("1", [pool]));
+    emit(LITHOS_POOL_TEMPLATE, live("2", []));
+    await assets.loadMetadata([TOKEN]);
+    await vi.advanceTimersByTimeAsync(0);
 
-    await vi.waitFor(() => expect(assets.prices.get(TOKEN)).toEqual({ erg: 6, fiat: 12 }));
+    expect(assets.ergRate(TOKEN)).toBe(6);
+    expect(assets.ergPrice).toBe(2);
   });
 
-  it("keeps a token's last rate until its decimals can be read", async () => {
-    vi.useFakeTimers();
-    mocks.stored.set("ergoTokenRates", {
-      lastUpdated: Date.now(),
-      prices: new Map([
-        [ERG_TOKEN_ID, { erg: 1, fiat: 2 }],
-        [TOKEN, { erg: 5, fiat: 1 }]
-      ])
-    });
-    mocks.getAnyOf.mockResolvedValue([]);
-    mocks.getAssetsMetadata
-      .mockResolvedValueOnce(undefined)
-      .mockResolvedValueOnce([{ ...tokenA, id: TOKEN }]);
+  it("values a token with unknown decimals per unit", async () => {
+    storeRates([["e".repeat(64), 60_000_000]]);
+    const assets = await pricedStore();
 
-    const assets = useAssetsStore();
-    await vi.waitFor(() => expect(assets.prices.size).toBe(2));
-    mocks.listeners.get(ERGODEX_POOL_TEMPLATE)?.(live("1", [pool]));
-    mocks.listeners.get(LITHOS_POOL_TEMPLATE)?.(live("2", []));
-
-    // revalued at the stored ERG price, rather than left out
-    await vi.waitFor(() => expect(assets.prices.get(TOKEN)).toEqual({ erg: 5, fiat: 10 }));
-
-    await vi.advanceTimersByTimeAsync(15_000);
-    await vi.waitFor(() => expect(assets.prices.get(TOKEN)).toEqual({ erg: 6, fiat: 12 }));
-    vi.useRealTimers();
+    expect(assets.ergRate("e".repeat(64))).toBe(0.06);
   });
 
   it("writes a fresh ERG price and the pools' rates in one update", async () => {
-    vi.useFakeTimers();
     const assets = useAssetsStore();
+    await assets.loadMetadata([TOKEN]);
     const writes: unknown[] = [];
     watch(
-      () => assets.prices,
+      () => [assets.ergPrice, assets.ergRate(TOKEN)],
       (prices) => writes.push(prices)
     );
 
     await vi.advanceTimersByTimeAsync(1_000);
-    mocks.listeners.get(ERGODEX_POOL_TEMPLATE)?.(live("1", [pool]));
-    mocks.listeners.get(LITHOS_POOL_TEMPLATE)?.(live("2", []));
+    emit(ERGODEX_POOL_TEMPLATE, live("1", [pool]));
+    emit(LITHOS_POOL_TEMPLATE, live("2", []));
     await vi.advanceTimersByTimeAsync(5_000);
 
-    expect(assets.prices.get(TOKEN)).toEqual({ erg: 6, fiat: 12 });
-    expect(writes).toHaveLength(1);
-    vi.useRealTimers();
+    expect(writes).toEqual([[2, 6]]);
   });
 
-  it("prices from the live DEX when the relay refuses another", async () => {
+  it("keeps the last rate of a token on a DEX the relay refused", async () => {
     const OTHER = "e".repeat(64);
-    mocks.stored.set("ergoTokenRates", {
-      lastUpdated: Date.now(),
-      prices: new Map([
-        [ERG_TOKEN_ID, { erg: 1, fiat: 2 }],
-        [OTHER, { erg: 3, fiat: 6 }]
-      ])
-    });
+    storeRates([[OTHER, 3_000_000_000]]);
+    const assets = await pricedStore();
 
-    const assets = useAssetsStore();
-    await vi.waitFor(() => expect(assets.prices.size).toBe(2));
-    mocks.listeners.get(ERGODEX_POOL_TEMPLATE)?.(live("1", [pool]));
-    mocks.listeners.get(LITHOS_POOL_TEMPLATE)?.({ phase: "rejected" });
+    emit(ERGODEX_POOL_TEMPLATE, live("1", [pool]));
+    emit(LITHOS_POOL_TEMPLATE, { phase: "rejected" });
+    await vi.advanceTimersByTimeAsync(0);
 
-    await vi.waitFor(() => expect(assets.prices.get(TOKEN)).toEqual({ erg: 6, fiat: 12 }));
-    // trades only on the refused DEX, so it keeps its last rate
-    expect(assets.prices.get(OTHER)).toEqual({ erg: 3, fiat: 6 });
+    expect(assets.ergRate(TOKEN)).toBe(6);
+    expect(assets.ergRate(OTHER)).toBe(3);
   });
 
   it("waits for every DEX when one was live before it was refused", async () => {
-    mocks.stored.set("ergoTokenRates", {
-      lastUpdated: Date.now(),
-      prices: new Map([[ERG_TOKEN_ID, { erg: 1, fiat: 2 }]])
-    });
-    const assets = useAssetsStore();
-    await vi.waitFor(() => expect(assets.prices.size).toBe(1));
-    mocks.listeners.get(ERGODEX_POOL_TEMPLATE)?.(live("1", [pool]));
-    mocks.listeners.get(ERGODEX_POOL_TEMPLATE)?.({ phase: "rejected" });
+    storeRates();
+    const assets = await pricedStore();
 
-    await Promise.resolve();
-    expect(mocks.getAnyOf).not.toHaveBeenCalled();
+    emit(ERGODEX_POOL_TEMPLATE, live("1", [pool]));
+    emit(ERGODEX_POOL_TEMPLATE, { phase: "rejected" });
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(assets.ergRate(TOKEN)).toBe(0);
+  });
+
+  it("removes the prices stored before rates were kept per unit", async () => {
+    await pricedStore();
+
+    expect(mocks.removeStored).toHaveBeenCalledWith("ergoTokenRates");
   });
 });
