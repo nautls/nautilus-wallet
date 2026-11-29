@@ -1,7 +1,7 @@
 import { MAINNET } from "./ergo";
 
 /** Testnet has no public relay, so users set their own. */
-export const DEFAULT_RELAY_URL = MAINNET ? "https://hergmes.nautiluswallet.com" : "";
+export const DEFAULT_RELAY_URL = MAINNET ? "https://ergo-relay.nautiluswallet.com" : "";
 
 export const DEFAULT_SETTINGS = {
   lastOpenedWalletId: 0,

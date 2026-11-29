@@ -7,7 +7,7 @@ import { Transaction } from "ergo-lib-wasm-browser";
 import type { BrowserContext, Route, WebSocketRoute } from "@playwright/test";
 
 /** Relays the wallet may talk to: the default one, and one tests can switch to in settings. */
-export const RELAY_URLS = ["https://hergmes.nautiluswallet.com", "https://relay.test"];
+export const RELAY_URLS = ["https://ergo-relay.nautiluswallet.com", "https://relay.test"];
 
 /** Address used as the counterparty of funding transactions. */
 export const EXTERNAL_ADDRESS = "9iPgSVU3yrRnTxtJC6hYA7bS5mMqZtjeJHrT3fNdLV7JZVpY5By";
