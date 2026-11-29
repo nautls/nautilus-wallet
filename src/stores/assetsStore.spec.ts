@@ -1,4 +1,4 @@
-import { reactive, ref } from "vue";
+import { reactive, ref, watch } from "vue";
 import { ensureUTxOBigInt } from "@fleet-sdk/common";
 import type { BoxView, ConfirmedBox, SubscriptionState } from "@hergmes/sdk";
 import { createPinia, setActivePinia } from "pinia";
@@ -159,8 +159,11 @@ describe("prices", () => {
   });
 
   it("prices tokens from the pools once every DEX is live", async () => {
+    vi.useFakeTimers();
     const assets = useAssetsStore();
-    await vi.waitFor(() => expect(assets.prices.get(ERG_TOKEN_ID)?.fiat).toBe(2));
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(assets.prices.get(ERG_TOKEN_ID)?.fiat).toBe(2);
+    vi.useRealTimers();
 
     // pricing reads stored metadata first, synchronously
     mocks.listeners.get(ERGODEX_POOL_TEMPLATE)?.(live("1", [pool]));
@@ -171,8 +174,11 @@ describe("prices", () => {
   });
 
   it("keeps the last prices until the pools are live", async () => {
+    vi.useFakeTimers();
     const assets = useAssetsStore();
-    await vi.waitFor(() => expect(assets.prices.size).toBe(1));
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(assets.prices.size).toBe(1);
+    vi.useRealTimers();
 
     mocks.listeners.get(ERGODEX_POOL_TEMPLATE)?.({
       phase: "catching_up",
@@ -215,6 +221,25 @@ describe("prices", () => {
 
     await vi.advanceTimersByTimeAsync(15_000);
     await vi.waitFor(() => expect(assets.prices.get(TOKEN)).toEqual({ erg: 6, fiat: 12 }));
+    vi.useRealTimers();
+  });
+
+  it("writes a fresh ERG price and the pools' rates in one update", async () => {
+    vi.useFakeTimers();
+    const assets = useAssetsStore();
+    const writes: unknown[] = [];
+    watch(
+      () => assets.prices,
+      (prices) => writes.push(prices)
+    );
+
+    await vi.advanceTimersByTimeAsync(1_000);
+    mocks.listeners.get(ERGODEX_POOL_TEMPLATE)?.(live("1", [pool]));
+    mocks.listeners.get(LITHOS_POOL_TEMPLATE)?.(live("2", []));
+    await vi.advanceTimersByTimeAsync(5_000);
+
+    expect(assets.prices.get(TOKEN)).toEqual({ erg: 6, fiat: 12 });
+    expect(writes).toHaveLength(1);
     vi.useRealTimers();
   });
 });

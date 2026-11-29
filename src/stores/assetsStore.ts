@@ -32,6 +32,8 @@ const METADATA_RETRY_MAX_MS = 5 * 60_000;
 
 /** How often ERG's fiat price is read; token prices follow the DEX pools as they change. */
 const PRICE_RATES_UPDATE_INTERVAL = 5 * 30 * 1000;
+/** How long a fresh ERG price waits for the pools to go live, to write both at once. */
+const POOLS_WAIT_MS = 5_000;
 const PRICE_RATES_DEFAULTS = { lastUpdated: 0, prices: new Map<string, AssetRate>() };
 const PRICE_RATES_SERIALIZER = {
   read: (raw: string): typeof PRICE_RATES_DEFAULTS => {
@@ -78,6 +80,11 @@ export const useAssetsStore = defineStore("assets", () => {
   const loaded = reactive({ blacklists: false, prices: false });
   let pools: ReturnType<typeof findPools> | undefined;
   let pricing = 0;
+  /** An ERG price read but not yet written. */
+  let fiat: { value: number; fetchedAt: number } | undefined;
+  let fiatFetch: Promise<void> | undefined;
+  let poolsWait: ReturnType<typeof setTimeout> | undefined;
+  let poolsWaited = false;
 
   watch(
     () => privateState.blacklist,
@@ -94,7 +101,7 @@ export const useAssetsStore = defineStore("assets", () => {
       loaded.prices = true;
       loadAssetPriceRates();
       // a page resumed from checkpoints can have its pools live before the stored prices load
-      priceTokens();
+      updatePrices();
     },
     { once: true }
   );
@@ -127,13 +134,13 @@ export const useAssetsStore = defineStore("assets", () => {
     const lastUpdated = privateState.prices.lastUpdated ?? Date.now();
     if (!force && !elapsed(PRICE_RATES_UPDATE_INTERVAL, lastUpdated)) return;
 
-    const ergFiat = await coinGeckoService.getPrice(app.settings.conversionCurrency);
-    if (!ergFiat) return;
-
-    privateState.prices = {
-      lastUpdated: Date.now(),
-      prices: assetRates(ergFiat, tokenErgRates())
-    };
+    const fetch = coinGeckoService.getPrice(app.settings.conversionCurrency).then((value) => {
+      if (value) fiat = { value, fetchedAt: Date.now() };
+    });
+    fiatFetch = fetch;
+    await fetch;
+    if (fiatFetch === fetch) fiatFetch = undefined;
+    if (fiat) updatePrices();
   }
 
   function tokenErgRates(): Map<string, number> {
@@ -164,7 +171,7 @@ export const useAssetsStore = defineStore("assets", () => {
           const height =
             relay.tip?.height ?? Math.max(...[...views.values()].map((v) => v.lastChange.height));
           pools = findPools(views, height);
-          priceTokens();
+          updatePrices();
         })
       );
 
@@ -173,27 +180,47 @@ export const useAssetsStore = defineStore("assets", () => {
     { immediate: true }
   );
 
-  async function priceTokens() {
-    const current = pools;
-    if (!current || !loaded.prices) return;
+  /**
+   * The one writer of prices, so an ERG price and pool rates that change close together reach
+   * the balance in a single update rather than one after the other.
+   */
+  async function updatePrices() {
+    if (!loaded.prices) return;
 
     const run = ++pricing;
-    await loadMetadata([...current.keys()]);
+    const current = pools;
+    await Promise.all([fiatFetch, current && loadMetadata([...current.keys()])]);
     if (run !== pricing) return;
 
+    // the pools usually go live right after the ERG price is read on open
+    if (!current && fiat && relayStore.relay && !poolsWaited) {
+      poolsWait ??= setTimeout(() => {
+        poolsWaited = true;
+        updatePrices();
+      }, POOLS_WAIT_MS);
+      return;
+    }
+
     const previous = privateState.prices.prices;
-    const tokens = poolRates(current, (id) => metadata.get(id)?.decimals);
+    const tokens = current
+      ? poolRates(current, (id) => metadata.get(id)?.decimals)
+      : tokenErgRates();
     // a token whose decimals couldn't be read keeps its last rate until they are
-    for (const id of current.keys()) {
+    for (const id of current?.keys() ?? []) {
       const rate = previous.get(id);
       if (!tokens.has(id) && rate) tokens.set(id, rate.erg);
     }
 
-    const prices = assetRates(previous.get(ERG_TOKEN_ID)?.fiat ?? 0, tokens);
+    const fresh = fiat;
+    fiat = undefined;
+    const prices = assetRates(fresh?.value ?? previous.get(ERG_TOKEN_ID)?.fiat ?? 0, tokens);
     // every open page writes the same prices, and each write wakes every other one
-    if (sameRates(prices, privateState.prices.prices)) return;
+    if (!fresh && sameRates(prices, previous)) return;
 
-    privateState.prices = { lastUpdated: privateState.prices.lastUpdated, prices };
+    privateState.prices = {
+      lastUpdated: fresh?.fetchedAt ?? privateState.prices.lastUpdated,
+      prices
+    };
   }
 
   const blacklist = computed(() => {
@@ -277,7 +304,7 @@ export const useAssetsStore = defineStore("assets", () => {
     const before = unavailable.size;
     if (before > 0) await loadRemoteMetadata([...unavailable], false);
     if (unavailable.size === 0) retryDelay = METADATA_RETRY_MS;
-    if (unavailable.size < before) priceTokens();
+    if (unavailable.size < before) updatePrices();
   }
 
   function patchMetadata(patch: IAssetInfo[]) {
