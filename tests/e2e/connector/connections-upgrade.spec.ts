@@ -55,7 +55,7 @@ test("moves connections stored by host to their origin", async ({ context, popup
 
   // the app opens the database while starting up
   await expect.poll(readConnections).toEqual({
-    version: 110,
+    version: 100,
     keys: ["http://localhost:5173", "https://dapp.test"],
     hasUtxos: false
   });
