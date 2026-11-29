@@ -79,6 +79,8 @@ export const useAssetsStore = defineStore("assets", () => {
 
   const loaded = reactive({ blacklists: false, prices: false });
   let pools: ReturnType<typeof findPools> | undefined;
+  /** Whether `pools` covers every DEX, false while the relay refuses one it never sent. */
+  let poolsComplete = true;
   let pricing = 0;
   /** An ERG price read but not yet written. */
   let fiat: { value: number; fetchedAt: number } | undefined;
@@ -157,21 +159,37 @@ export const useAssetsStore = defineStore("assets", () => {
     (relay, _, onCleanup) => {
       if (!relay) return;
 
-      // priced only once every DEX is live, so no token goes missing while one catches up
+      // priced only once every DEX is live or refused, so no token goes missing while one
+      // catches up
       const views = new Map<string, BoxView>();
+      const refused = new Set<string>();
+      const price = () => {
+        const settled = DEX_POOL_TEMPLATES.every((t) => views.has(t) || refused.has(t));
+        if (views.size === 0 || !settled) return;
+
+        const height =
+          relay.tip?.height ?? Math.max(...[...views.values()].map((v) => v.lastChange.height));
+        pools = findPools(views, height);
+        poolsComplete = [...refused].every((template) => views.has(template));
+        updatePrices();
+      };
+
       const stops = DEX_POOL_TEMPLATES.map((template) =>
-        relayStore.follow({ template }, ({ phase, boxes }) => {
+        relayStore.follow({ template }, ({ phase, boxes, error }) => {
+          if (phase === "rejected") {
+            if (refused.has(template)) return;
+            // final for this subscription: the SDK retries passing failures as `waiting`
+            log.warn(`The relay refused DEX pool template ${template}`, error);
+            refused.add(template);
+            return price();
+          }
+
           if (phase !== "live" || !boxes) return;
           // the mempool's changes come as often as blocks, but only blocks move the prices
           if (boxes.lastChange.headerId === views.get(template)?.lastChange.headerId) return;
 
           views.set(template, boxes);
-          if (views.size !== DEX_POOL_TEMPLATES.length) return;
-
-          const height =
-            relay.tip?.height ?? Math.max(...[...views.values()].map((v) => v.lastChange.height));
-          pools = findPools(views, height);
-          updatePrices();
+          price();
         })
       );
 
@@ -189,6 +207,7 @@ export const useAssetsStore = defineStore("assets", () => {
 
     const run = ++pricing;
     const current = pools;
+    const complete = poolsComplete;
     await Promise.all([fiatFetch, current && loadMetadata([...current.keys()])]);
     if (run !== pricing) return;
 
@@ -205,10 +224,12 @@ export const useAssetsStore = defineStore("assets", () => {
     const tokens = current
       ? poolRates(current, (id) => metadata.get(id)?.decimals)
       : tokenErgRates();
-    // a token whose decimals couldn't be read keeps its last rate until they are
-    for (const id of current?.keys() ?? []) {
+    // a token whose decimals couldn't be read, or that trades on a DEX the relay refused,
+    // keeps its last rate
+    const kept = complete ? (current?.keys() ?? []) : previous.keys();
+    for (const id of kept) {
       const rate = previous.get(id);
-      if (!tokens.has(id) && rate) tokens.set(id, rate.erg);
+      if (id !== ERG_TOKEN_ID && !tokens.has(id) && rate) tokens.set(id, rate.erg);
     }
 
     const fresh = fiat;

@@ -242,4 +242,38 @@ describe("prices", () => {
     expect(writes).toHaveLength(1);
     vi.useRealTimers();
   });
+
+  it("prices from the live DEX when the relay refuses another", async () => {
+    const OTHER = "e".repeat(64);
+    mocks.stored.set("ergoTokenRates", {
+      lastUpdated: Date.now(),
+      prices: new Map([
+        [ERG_TOKEN_ID, { erg: 1, fiat: 2 }],
+        [OTHER, { erg: 3, fiat: 6 }]
+      ])
+    });
+
+    const assets = useAssetsStore();
+    await vi.waitFor(() => expect(assets.prices.size).toBe(2));
+    mocks.listeners.get(ERGODEX_POOL_TEMPLATE)?.(live("1", [pool]));
+    mocks.listeners.get(LITHOS_POOL_TEMPLATE)?.({ phase: "rejected" });
+
+    await vi.waitFor(() => expect(assets.prices.get(TOKEN)).toEqual({ erg: 6, fiat: 12 }));
+    // trades only on the refused DEX, so it keeps its last rate
+    expect(assets.prices.get(OTHER)).toEqual({ erg: 3, fiat: 6 });
+  });
+
+  it("waits for every DEX when one was live before it was refused", async () => {
+    mocks.stored.set("ergoTokenRates", {
+      lastUpdated: Date.now(),
+      prices: new Map([[ERG_TOKEN_ID, { erg: 1, fiat: 2 }]])
+    });
+    const assets = useAssetsStore();
+    await vi.waitFor(() => expect(assets.prices.size).toBe(1));
+    mocks.listeners.get(ERGODEX_POOL_TEMPLATE)?.(live("1", [pool]));
+    mocks.listeners.get(ERGODEX_POOL_TEMPLATE)?.({ phase: "rejected" });
+
+    await Promise.resolve();
+    expect(mocks.getAnyOf).not.toHaveBeenCalled();
+  });
 });
