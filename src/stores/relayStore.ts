@@ -17,6 +17,13 @@ import { useAppStore } from "./appStore";
 
 const READ_BOXES_TIMEOUT = 15_000;
 
+/** A key as one string that names its kind, as templates and token ids are both bare hex. */
+export function keyId(key: Key): string {
+  if ("address" in key) return `address:${key.address}`;
+  if ("tokenId" in key) return `token:${key.tokenId}`;
+  return `template:${key.template}`;
+}
+
 /**
  * The page's relay, for subscriptions; the service worker can't hold its socket. `undefined`
  * while no relay URL is set, as on testnet builds.
@@ -68,7 +75,7 @@ export const useRelayStore = defineStore("relay", () => {
     if (!read || !current) throw new Error(NO_RELAY_MESSAGE);
 
     const { holds } = current;
-    const id = JSON.stringify(key);
+    const id = keyId(key);
     let subscription = holds.get(id);
     // refused while no read was waiting on it: a new subscribe tries again
     if (subscription?.state.phase === "rejected") {
@@ -109,7 +116,7 @@ export const useRelayStore = defineStore("relay", () => {
     const held = relay.value;
     if (!held) return () => {};
 
-    const id = JSON.stringify(key);
+    const id = keyId(key);
     let closed = false;
     let hold: Subscription | undefined;
     let stop: (() => void) | undefined;

@@ -22,7 +22,6 @@ class NautilusDb extends Dexie {
   assetInfo!: Table<IAssetInfo, string>;
   walletSync!: Table<IDbWalletSync, number>;
   walletHealth!: Table<IDbWalletHealth, number>;
-  /** By key, as `JSON.stringify(key)`. */
   relayCheckpoints!: Table<{ key: string; checkpoint: Checkpoint }, string>;
 
   constructor() {

@@ -117,7 +117,7 @@ describe("readBoxes", () => {
 });
 
 describe("follow", () => {
-  const ID = JSON.stringify(KEY);
+  const ID = "template:d803";
   const BOX = {
     boxId: "a".repeat(64),
     transactionId: "b".repeat(64),
