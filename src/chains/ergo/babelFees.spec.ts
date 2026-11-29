@@ -158,6 +158,7 @@ describe("selectBestBabelBox", () => {
     const negativeRate = makeBabelBox({ rate: -500n, value: 10_000_000n, seed: 2 });
     const validBox = makeBabelBox({ rate: 1000n, value: 10_000_000n, seed: 3 });
 
+    expect(selectBestBabelBox([], bn(10))).toBeUndefined();
     expect(selectBestBabelBox([zeroRate, negativeRate], bn(10))).toBeUndefined();
     expect(selectBestBabelBox([zeroRate, negativeRate, validBox], bn(10))?.boxId).toBe(
       validBox.boxId

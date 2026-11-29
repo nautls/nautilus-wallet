@@ -1,5 +1,5 @@
 import { BabelBox, buildBabelContract, isValidBabelBox } from "@fleet-sdk/babel-fees-plugin";
-import { Box, first } from "@fleet-sdk/common";
+import { Box } from "@fleet-sdk/common";
 import { SAFE_MIN_BOX_VALUE } from "@fleet-sdk/core";
 import { sortBy } from "es-toolkit";
 import { useRelayStore } from "@/stores/relayStore";
@@ -58,9 +58,9 @@ export function canCoverNanoErgs(box: BabelBox, nanoErgs: BigNumber): boolean {
  * @returns
  */
 export function selectBestBabelBox(boxes: BabelBox[], amount: BigNumber): BabelBox | undefined {
-  return first(
-    boxes
-      .filter((box) => hasSufficientLiquidity(box, amount))
-      .sort((a, b) => getNanoErgsPerTokenRate(b).comparedTo(getNanoErgsPerTokenRate(a)) ?? 0)
-  );
+  const candidates = boxes
+    .filter((box) => hasSufficientLiquidity(box, amount))
+    .sort((a, b) => getNanoErgsPerTokenRate(b).comparedTo(getNanoErgsPerTokenRate(a)) ?? 0);
+
+  return candidates[0];
 }
