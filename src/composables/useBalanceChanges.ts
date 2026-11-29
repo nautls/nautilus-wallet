@@ -12,6 +12,7 @@ interface Move {
 
 interface Snapshot {
   walletId: number;
+  live: boolean;
   amounts: Map<string, Amount>;
 }
 
@@ -59,7 +60,7 @@ export function useBalanceChanges(
     ([id, current, isLive]) => {
       const previous = snapshot;
       const sameWallet = previous?.walletId === id;
-      const reporting = isLive && sameWallet;
+      const reporting = isLive && sameWallet && previous.live;
       const amounts = new Map<string, Amount>();
       for (const a of current) {
         const before = sameWallet ? previous.amounts.get(a.tokenId) : undefined;
@@ -79,7 +80,7 @@ export function useBalanceChanges(
           }
         }
       }
-      snapshot = { walletId: id, amounts };
+      snapshot = { walletId: id, live: isLive, amounts };
 
       removedTokens = new Set();
       if (previous?.walletId !== id) {
