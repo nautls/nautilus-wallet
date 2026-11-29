@@ -39,6 +39,7 @@ interface Props {
   transaction?: EIP12UnsignedTransaction;
   inputsToSign?: number[];
   signers?: InputSigners;
+  walletId?: number;
   loading?: boolean;
   broadcast?: boolean;
   class?: HTMLAttributes["class"];
@@ -54,7 +55,8 @@ const props = withDefaults(defineProps<Props>(), {
   broadcast: true,
   transaction: undefined,
   inputsToSign: undefined,
-  signers: undefined
+  signers: undefined,
+  walletId: undefined
 });
 
 const emit = defineEmits<Emits>();
@@ -62,12 +64,13 @@ const emit = defineEmits<Emits>();
 const app = useAppStore();
 const wallet = useWalletStore();
 const password = ref("");
+const targetWalletId = computed(() => props.walletId ?? wallet.id);
 const prompt = usePasswordPrompt(
-  () => wallet.id,
+  () => targetWalletId.value,
   () => wallet.name,
   password
 );
-const activated = useActivationDelay(() => props.transaction);
+const activated = useActivationDelay(() => (props.loading ? undefined : props.transaction));
 const assets = useAssetsStore();
 const format = useFormat();
 
@@ -90,12 +93,23 @@ const isReadonly = computed(() => wallet.type === "readonly");
 const canSign = computed(
   () =>
     props.transaction &&
+    !props.loading &&
+    !wallet.loading &&
+    (props.walletId === undefined || wallet.id === props.walletId) &&
     !isReadonly.value && // Can't sign with read-only wallets
     (!parsedTx.value?.burning || (parsedTx.value?.burning && hasBurnAgreement.value)) // Must agree to burn, if burning
 );
 
 const parsedTx = computed((): TransactionInterpreter | undefined => {
-  if (!wallet.addresses.length || !props.transaction) return;
+  if (
+    props.loading ||
+    wallet.loading ||
+    (props.walletId !== undefined && wallet.id !== props.walletId) ||
+    !wallet.addresses.length ||
+    !props.transaction
+  ) {
+    return;
+  }
 
   return new TransactionInterpreter(
     props.transaction,
