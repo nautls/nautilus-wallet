@@ -1,4 +1,6 @@
-import { ErgoAddress } from "@fleet-sdk/core";
+import { buildBabelContract } from "@fleet-sdk/babel-fees-plugin";
+import { ErgoAddress, ErgoTree } from "@fleet-sdk/core";
+import { hex } from "@fleet-sdk/crypto";
 import type { Page } from "@playwright/test";
 import { addBabelBox, expect, fundWallet, test } from "../fixtures/test";
 import {
@@ -439,8 +441,11 @@ test("a token fee funds the recipient boxes of a wallet without spare ERG", asyn
   expect(minerFee?.value.toString()).toBe("1100504");
 
   // the fee selector and the builder read the Babel boxes through one subscription
+  const babelTemplate = hex.encode(new ErgoTree(buildBabelContract(TEST_TOKEN.tokenId)).template);
   const babelSubscriptions = chain.operations.filter(
-    (o) => o.name === "WS subscribe" && "template" in (o.variables.key as object)
+    (o) =>
+      o.name === "WS subscribe" &&
+      (o.variables.key as { template?: string }).template === babelTemplate
   );
   expect(babelSubscriptions).toHaveLength(1);
 });

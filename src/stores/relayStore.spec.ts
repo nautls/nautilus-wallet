@@ -1,20 +1,33 @@
 import { reactive } from "vue";
-import type { ClientMessage } from "@hergmes/sdk";
+import type { Checkpoint, ClientMessage, SubscriptionState } from "@hergmes/sdk";
 import { createPinia, setActivePinia } from "pinia";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MockSocket } from "../../tests/unit/mocks/relaySocket";
 import { useRelayStore } from "./relayStore";
 
-const mocks = vi.hoisted(() => ({ settings: undefined as unknown as { relayUrl: string } }));
+const mocks = vi.hoisted(() => ({
+  settings: undefined as unknown as { relayUrl: string },
+  checkpoints: new Map<string, { key: string; checkpoint: Checkpoint }>()
+}));
 
 vi.mock("./appStore", () => ({ useAppStore: () => ({ settings: mocks.settings }) }));
+vi.mock("@/database/dbContext", () => ({
+  dbContext: {
+    relayCheckpoints: {
+      get: async (key: string) => mocks.checkpoints.get(key),
+      put: async (row: { key: string; checkpoint: Checkpoint }) => {
+        mocks.checkpoints.set(row.key, row);
+      }
+    }
+  }
+}));
 vi.mock("@/chains/ergo/services/hergmesService", () => ({
   isSupportedRelayVersion: () => true,
   NO_RELAY_MESSAGE: "No relay server is set. Set one in settings."
 }));
 
 const KEY = { template: "d803" };
-const AS_OF = { height: 1, headerId: "h" };
+const AS_OF = { height: 1, headerId: "f".repeat(64) };
 
 /** Takes the key, as the relay does: `subscribed`, then the mempool's effect on it. */
 function accept(message: ClientMessage, socket: MockSocket) {
@@ -100,5 +113,86 @@ describe("readBoxes", () => {
   it("throws with no relay set", async () => {
     mocks.settings.relayUrl = "";
     await expect(useRelayStore().readBoxes(KEY)).rejects.toThrow("No relay server is set");
+  });
+});
+
+describe("follow", () => {
+  const ID = JSON.stringify(KEY);
+  const BOX = {
+    boxId: "a".repeat(64),
+    transactionId: "b".repeat(64),
+    index: 0,
+    value: "1000",
+    ergoTree: "0008cd03",
+    creationHeight: 1,
+    inclusionHeight: 1,
+    assets: [],
+    additionalRegisters: {}
+  };
+
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    mocks.settings = reactive({ relayUrl: "https://relay.test" });
+    mocks.checkpoints.clear();
+    MockSocket.install();
+    MockSocket.respond = accept;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json({ asOf: AS_OF, items: [BOX], nextCursor: null }))
+    );
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const untilLive = (store: ReturnType<typeof useRelayStore>) => {
+    const states: SubscriptionState[] = [];
+    const stop = store.follow(KEY, (state) => states.push(state));
+    return {
+      stop,
+      live: vi.waitFor(() => {
+        const live = states.find((s) => s.phase === "live");
+        if (!live) throw new Error("not live");
+        return live;
+      })
+    };
+  };
+
+  it("saves a checkpoint once live", async () => {
+    const { live } = untilLive(useRelayStore());
+    await live;
+
+    await vi.waitFor(() => expect(mocks.checkpoints.get(ID)?.checkpoint.lastChange).toEqual(AS_OF));
+    expect(mocks.checkpoints.get(ID)?.checkpoint.boxes.map((b) => b.boxId)).toEqual([BOX.boxId]);
+  });
+
+  it("resumes from the saved checkpoint, with no snapshot read", async () => {
+    mocks.checkpoints.set(ID, {
+      key: ID,
+      checkpoint: { key: KEY, lastChange: AS_OF, boxes: [BOX] }
+    });
+
+    const { live } = untilLive(useRelayStore());
+    const state = await live;
+
+    expect(fetch).not.toHaveBeenCalled();
+    expect(MockSocket.sent.find((m) => m.op === "subscribe")).toEqual(
+      expect.objectContaining({ from: AS_OF })
+    );
+    expect(state.boxes?.confirmed.map((b) => b.boxId)).toEqual([BOX.boxId]);
+  });
+
+  it("subscribes to nothing once let go before its checkpoint was read", async () => {
+    const store = useRelayStore();
+    const stop = store.follow(KEY, () => {});
+    stop();
+    // read after the first one, so it subscribes only once the first read was handled
+    store.follow({ template: "d804" }, () => {});
+
+    await vi.waitFor(() => expect(ops("subscribe")).toBe(1));
+    expect(MockSocket.sent.find((m) => m.op === "subscribe")).toEqual(
+      expect.objectContaining({ key: { template: "d804" } })
+    );
   });
 });

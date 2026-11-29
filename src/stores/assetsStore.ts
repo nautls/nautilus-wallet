@@ -1,7 +1,15 @@
 import { computed, reactive, shallowReactive, watch } from "vue";
 import { acceptHMRUpdate, defineStore } from "pinia";
 import { ensureDefaults, isEmpty, uniq } from "@fleet-sdk/common";
-import { assetPricingService, AssetRate } from "@/chains/ergo/services/assetPricingService";
+import type { BoxView } from "@hergmes/sdk";
+import {
+  type AssetRate,
+  assetRates,
+  DEX_POOL_TEMPLATES,
+  findPools,
+  poolRates
+} from "@/chains/ergo/services/assetPricingService";
+import { coinGeckoService } from "@/chains/ergo/services/coinGeckoService";
 import { getAssetsMetadata } from "@/chains/ergo/services/hergmesService";
 import { log } from "@/common/logger";
 import {
@@ -14,6 +22,7 @@ import { assetInfoDbService } from "@/database/assetInfoDbService";
 import { IAssetInfo } from "@/types/database";
 import { AssetType, BasicAssetMetadata } from "@/types/internal";
 import { useAppStore } from "./appStore";
+import { useRelayStore } from "./relayStore";
 
 export type LoadMetadataOptions = { fetchInBackground: boolean; persist: boolean };
 
@@ -21,6 +30,7 @@ const ERG_METADATA: BasicAssetMetadata = { name: "ERG", decimals: ERG_DECIMALS }
 const METADATA_RETRY_MS = 15_000;
 const METADATA_RETRY_MAX_MS = 5 * 60_000;
 
+/** How often ERG's fiat price is read; token prices follow the DEX pools as they change. */
 const PRICE_RATES_UPDATE_INTERVAL = 5 * 30 * 1000;
 const PRICE_RATES_DEFAULTS = { lastUpdated: 0, prices: new Map<string, AssetRate>() };
 const PRICE_RATES_SERIALIZER = {
@@ -60,11 +70,14 @@ const usePrivateState = defineStore("_assets", () => ({
 
 export const useAssetsStore = defineStore("assets", () => {
   const app = useAppStore();
+  const relayStore = useRelayStore();
   const privateState = usePrivateState();
 
   const metadata = shallowReactive(new Map([[ERG_TOKEN_ID, ERG_METADATA]]));
 
   const loaded = reactive({ blacklists: false, prices: false });
+  let pools: ReturnType<typeof findPools> | undefined;
+  let pricing = 0;
 
   watch(
     () => privateState.blacklist,
@@ -80,6 +93,8 @@ export const useAssetsStore = defineStore("assets", () => {
     () => {
       loaded.prices = true;
       loadAssetPriceRates();
+      // a page resumed from checkpoints can have its pools live before the stored prices load
+      priceTokens();
     },
     { once: true }
   );
@@ -112,8 +127,73 @@ export const useAssetsStore = defineStore("assets", () => {
     const lastUpdated = privateState.prices.lastUpdated ?? Date.now();
     if (!force && !elapsed(PRICE_RATES_UPDATE_INTERVAL, lastUpdated)) return;
 
-    const prices = await assetPricingService.getRates(app.settings.conversionCurrency);
-    if (prices) privateState.prices = { lastUpdated: Date.now(), prices };
+    const ergFiat = await coinGeckoService.getPrice(app.settings.conversionCurrency);
+    if (!ergFiat) return;
+
+    privateState.prices = {
+      lastUpdated: Date.now(),
+      prices: assetRates(ergFiat, tokenErgRates())
+    };
+  }
+
+  function tokenErgRates(): Map<string, number> {
+    const rates = new Map<string, number>();
+    for (const [id, { erg }] of privateState.prices.prices) {
+      if (id !== ERG_TOKEN_ID) rates.set(id, erg);
+    }
+
+    return rates;
+  }
+
+  watch(
+    () => relayStore.relay,
+    (relay, _, onCleanup) => {
+      if (!relay) return;
+
+      // priced only once every DEX is live, so no token goes missing while one catches up
+      const views = new Map<string, BoxView>();
+      const stops = DEX_POOL_TEMPLATES.map((template) =>
+        relayStore.follow({ template }, ({ phase, boxes }) => {
+          if (phase !== "live" || !boxes) return;
+          // the mempool's changes come as often as blocks, but only blocks move the prices
+          if (boxes.lastChange.headerId === views.get(template)?.lastChange.headerId) return;
+
+          views.set(template, boxes);
+          if (views.size !== DEX_POOL_TEMPLATES.length) return;
+
+          const height =
+            relay.tip?.height ?? Math.max(...[...views.values()].map((v) => v.lastChange.height));
+          pools = findPools(views, height);
+          priceTokens();
+        })
+      );
+
+      onCleanup(() => stops.forEach((stop) => stop()));
+    },
+    { immediate: true }
+  );
+
+  async function priceTokens() {
+    const current = pools;
+    if (!current || !loaded.prices) return;
+
+    const run = ++pricing;
+    await loadMetadata([...current.keys()]);
+    if (run !== pricing) return;
+
+    const previous = privateState.prices.prices;
+    const tokens = poolRates(current, (id) => metadata.get(id)?.decimals);
+    // a token whose decimals couldn't be read keeps its last rate until they are
+    for (const id of current.keys()) {
+      const rate = previous.get(id);
+      if (!tokens.has(id) && rate) tokens.set(id, rate.erg);
+    }
+
+    const prices = assetRates(previous.get(ERG_TOKEN_ID)?.fiat ?? 0, tokens);
+    // every open page writes the same prices, and each write wakes every other one
+    if (sameRates(prices, privateState.prices.prices)) return;
+
+    privateState.prices = { lastUpdated: privateState.prices.lastUpdated, prices };
   }
 
   const blacklist = computed(() => {
@@ -194,8 +274,10 @@ export const useAssetsStore = defineStore("assets", () => {
 
   async function retryUnavailable() {
     retryTimer = undefined;
-    if (unavailable.size > 0) await loadRemoteMetadata([...unavailable], false);
+    const before = unavailable.size;
+    if (before > 0) await loadRemoteMetadata([...unavailable], false);
     if (unavailable.size === 0) retryDelay = METADATA_RETRY_MS;
+    if (unavailable.size < before) priceTokens();
   }
 
   function patchMetadata(patch: IAssetInfo[]) {
@@ -215,6 +297,16 @@ export const useAssetsStore = defineStore("assets", () => {
 
   return { blacklist, blacklists, metadata, unavailable, prices, pricesLoaded, loadMetadata };
 });
+
+function sameRates(a: Map<string, AssetRate>, b: Map<string, AssetRate>): boolean {
+  if (a.size !== b.size) return false;
+  for (const [id, rate] of a) {
+    const other = b.get(id);
+    if (other?.erg !== rate.erg || other.fiat !== rate.fiat) return false;
+  }
+
+  return true;
+}
 
 function unknownMetadata(id: string): IAssetInfo {
   return { id, mintingBoxId: "", type: AssetType.Unknown };

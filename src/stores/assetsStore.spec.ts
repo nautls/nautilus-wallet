@@ -1,6 +1,10 @@
 import { reactive, ref } from "vue";
+import { ensureUTxOBigInt } from "@fleet-sdk/common";
+import type { BoxView, ConfirmedBox, SubscriptionState } from "@hergmes/sdk";
 import { createPinia, setActivePinia } from "pinia";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ERGODEX_POOL_TEMPLATE, LITHOS_POOL_TEMPLATE } from "@/chains/ergo/dexPools";
+import { ERG_TOKEN_ID } from "@/constants/ergo";
 import { IAssetInfo } from "@/types/database";
 import { AssetType } from "@/types/internal";
 import { useAssetsStore } from "./assetsStore";
@@ -8,15 +12,41 @@ import { useAssetsStore } from "./assetsStore";
 const mocks = vi.hoisted(() => ({
   getAssetsMetadata: vi.fn(),
   getAnyOf: vi.fn(),
-  bulkPut: vi.fn()
+  bulkPut: vi.fn(),
+  stored: new Map<string, unknown>(),
+  listeners: new Map<string, (state: Partial<SubscriptionState>) => void>()
 }));
 
 vi.mock("./appStore", () => ({
   useAppStore: () =>
     reactive({ settings: { conversionCurrency: "usd", blacklistedTokensLists: [] } })
 }));
+// loaded on the next tick, as from storage
 vi.mock("@/composables/useWebExtStorage", () => ({
-  useWebExtStorage: (_key: string, defaults: unknown) => ref(defaults)
+  useWebExtStorage: (key: string, defaults: object) => {
+    const value = ref(defaults);
+    queueMicrotask(() => (value.value = mocks.stored.get(key) ?? { ...defaults }));
+    return value;
+  }
+}));
+vi.mock("./relayStore", () => ({
+  useRelayStore: () =>
+    reactive({
+      relay: { tip: { height: 100 } },
+      follow: (
+        key: { template: string },
+        listener: (state: Partial<SubscriptionState>) => void
+      ) => {
+        mocks.listeners.set(key.template, listener);
+        return () => mocks.listeners.delete(key.template);
+      }
+    })
+}));
+vi.mock("@/chains/ergo/services/coinGeckoService", () => ({
+  coinGeckoService: { getPrice: async () => 2 }
+}));
+vi.mock("@/chains/ergo/services/tokenBlacklistService", () => ({
+  ergoTokenBlacklistService: { fetch: async () => undefined }
 }));
 vi.mock("@/chains/ergo/services/hergmesService", () => ({
   getAssetsMetadata: mocks.getAssetsMetadata
@@ -87,5 +117,104 @@ describe("loadMetadata", () => {
     await assets.loadMetadata(["a"]);
 
     expect(assets.metadata.get("a")).toEqual(expect.objectContaining({ name: "A" }));
+  });
+});
+
+describe("prices", () => {
+  const TOKEN = "c".repeat(64);
+  const pool = {
+    ...ensureUTxOBigInt({
+      boxId: "b".repeat(64),
+      transactionId: "b".repeat(64),
+      index: 0,
+      value: "6000000000000",
+      ergoTree: "",
+      creationHeight: 1,
+      assets: [
+        { tokenId: "a".repeat(64), amount: "1" },
+        { tokenId: "d".repeat(64), amount: "1000" },
+        { tokenId: TOKEN, amount: "100000" }
+      ],
+      additionalRegisters: { R4: "04ca0f" }
+    }),
+    inclusionHeight: 90
+  } as ConfirmedBox;
+
+  const live = (headerId: string, confirmed: ConfirmedBox[]): Partial<SubscriptionState> => {
+    const boxes: BoxView = {
+      lastChange: { height: 90, headerId },
+      confirmed,
+      pending: [],
+      spendable: confirmed
+    };
+    return { phase: "live", boxes };
+  };
+
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    mocks.listeners.clear();
+    mocks.stored.clear();
+    mocks.getAnyOf.mockReset().mockResolvedValue([{ ...tokenA, id: TOKEN }]);
+    mocks.getAssetsMetadata.mockReset();
+  });
+
+  it("prices tokens from the pools once every DEX is live", async () => {
+    const assets = useAssetsStore();
+    await vi.waitFor(() => expect(assets.prices.get(ERG_TOKEN_ID)?.fiat).toBe(2));
+
+    // pricing reads stored metadata first, synchronously
+    mocks.listeners.get(ERGODEX_POOL_TEMPLATE)?.(live("1", [pool]));
+    expect(mocks.getAnyOf).not.toHaveBeenCalled();
+
+    mocks.listeners.get(LITHOS_POOL_TEMPLATE)?.(live("2", []));
+    await vi.waitFor(() => expect(assets.prices.get(TOKEN)).toEqual({ erg: 6, fiat: 12 }));
+  });
+
+  it("keeps the last prices until the pools are live", async () => {
+    const assets = useAssetsStore();
+    await vi.waitFor(() => expect(assets.prices.size).toBe(1));
+
+    mocks.listeners.get(ERGODEX_POOL_TEMPLATE)?.({
+      phase: "catching_up",
+      boxes: live("1", [pool]).boxes
+    });
+    mocks.listeners.get(LITHOS_POOL_TEMPLATE)?.(live("2", []));
+
+    expect(mocks.getAnyOf).not.toHaveBeenCalled();
+  });
+
+  it("prices pools that went live before the stored prices loaded", async () => {
+    const assets = useAssetsStore();
+    mocks.listeners.get(ERGODEX_POOL_TEMPLATE)?.(live("1", [pool]));
+    mocks.listeners.get(LITHOS_POOL_TEMPLATE)?.(live("2", []));
+
+    await vi.waitFor(() => expect(assets.prices.get(TOKEN)).toEqual({ erg: 6, fiat: 12 }));
+  });
+
+  it("keeps a token's last rate until its decimals can be read", async () => {
+    vi.useFakeTimers();
+    mocks.stored.set("ergoTokenRates", {
+      lastUpdated: Date.now(),
+      prices: new Map([
+        [ERG_TOKEN_ID, { erg: 1, fiat: 2 }],
+        [TOKEN, { erg: 5, fiat: 1 }]
+      ])
+    });
+    mocks.getAnyOf.mockResolvedValue([]);
+    mocks.getAssetsMetadata
+      .mockResolvedValueOnce(undefined)
+      .mockResolvedValueOnce([{ ...tokenA, id: TOKEN }]);
+
+    const assets = useAssetsStore();
+    await vi.waitFor(() => expect(assets.prices.size).toBe(2));
+    mocks.listeners.get(ERGODEX_POOL_TEMPLATE)?.(live("1", [pool]));
+    mocks.listeners.get(LITHOS_POOL_TEMPLATE)?.(live("2", []));
+
+    // revalued at the stored ERG price, rather than left out
+    await vi.waitFor(() => expect(assets.prices.get(TOKEN)).toEqual({ erg: 5, fiat: 10 }));
+
+    await vi.advanceTimersByTimeAsync(15_000);
+    await vi.waitFor(() => expect(assets.prices.get(TOKEN)).toEqual({ erg: 6, fiat: 12 }));
+    vi.useRealTimers();
   });
 });

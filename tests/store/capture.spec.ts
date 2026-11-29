@@ -8,6 +8,7 @@
  */
 import { mkdirSync } from "node:fs";
 import path from "node:path";
+import { ErgoAddress } from "@fleet-sdk/core";
 import { chromium, expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { buildTransaction } from "../e2e/fixtures/transactions";
 import { addressOf, WALLET_A, WALLET_B, xpubOf } from "../e2e/fixtures/wallets";
@@ -18,11 +19,15 @@ import { Popup } from "../e2e/pages/popup";
 
 const EXTENSION_PATH = path.resolve(import.meta.dirname, "../../dist");
 const RAW_DIR = path.resolve(import.meta.dirname, "out/raw");
-const ERG_ID = "0".repeat(64);
 
 export const DAPP_ORIGIN = "https://tidepool.example";
 export const DAPP_HOST = new URL(DAPP_ORIGIN).host;
 const ERG_USD = 1.42;
+
+/** An ErgoDEX ERG/token pool's ErgoTree, which every pool shares. */
+const ERGODEX_POOL_TREE =
+  "1999030f0400040204020404040405feffffffffffffffff0105feffffffffffffffff01050004d00f040004000406050005000580dac409d819d601b2a5730000d602e4c6a70404d603db63087201d604db6308a7d605b27203730100d606b27204730200d607b27203730300d608b27204730400d6099973058c720602d60a999973068c7205027209d60bc17201d60cc1a7d60d99720b720cd60e91720d7307d60f8c720802d6107e720f06d6117e720d06d612998c720702720fd6137e720c06d6147308d6157e721206d6167e720a06d6177e720906d6189c72117217d6199c72157217d1ededededededed93c27201c2a793e4c672010404720293b27203730900b27204730a00938c7205018c720601938c7207018c72080193b17203730b9593720a730c95720e929c9c721072117e7202069c7ef07212069a9c72137e7214067e9c720d7e72020506929c9c721372157e7202069c7ef0720d069a9c72107e7214067e9c72127e7202050695ed720e917212730d907216a19d721872139d72197210ed9272189c721672139272199c7216721091720b730e";
+const POOL_ERGS = 1_000_000;
 
 /** Only used as a read-only (xpub) wallet in the switcher. */
 const COLD_WALLET = {
@@ -103,30 +108,6 @@ async function launch(chain: MockChain, colorScheme: "dark" | "light") {
   await context.route("https://api.coingecko.com/api/v3/simple/price**", (route) =>
     route.fulfill({ json: { ergo: { usd: ERG_USD } } })
   );
-  await context.route("https://dex-api.sigmaspace.io/v1/amm/pools/stats", (route) =>
-    route.fulfill({
-      json: TOKENS.map((t) => ({
-        id: t.tokenId,
-        lockedX: { id: ERG_ID, amount: 1, ticker: "ERG", decimals: 9 },
-        lockedY: { id: t.tokenId, amount: 1, ticker: t.name, decimals: t.decimals },
-        tvl: { value: 1_000_000 }
-      }))
-    })
-  );
-  await context.route("https://dex-api.sigmaspace.io/v1/price-tracking/markets**", (route) =>
-    route.fulfill({
-      json: TOKENS.map((t) => ({
-        id: t.tokenId,
-        baseId: ERG_ID,
-        baseSymbol: "ERG",
-        quoteId: t.tokenId,
-        quoteSymbol: t.name,
-        lastPrice: 1 / t.ergPrice,
-        baseVolume: { value: 1000 },
-        quoteVolume: { value: 1000 }
-      }))
-    })
-  );
   await context.route(`${DAPP_ORIGIN}/**`, (route) => {
     const isIcon = new URL(route.request().url()).pathname === "/favicon.svg";
     return route.fulfill(
@@ -164,6 +145,23 @@ async function fund(chain: MockChain) {
   });
   chain.fund(await addressOf(WALLET_B, 0), { nanoErgs: 48_200_000_000n });
   chain.fund(await addressOf(COLD_WALLET, 0), { nanoErgs: 5_000_000_000_000n });
+
+  // a pool per token, holding ERG and token at the token's price
+  const pool = ErgoAddress.fromErgoTree(ERGODEX_POOL_TREE).encode();
+  for (const t of TOKENS) {
+    chain.fund(pool, {
+      nanoErgs: BigInt(POOL_ERGS) * 10n ** 9n,
+      tokens: [
+        { tokenId: "a".repeat(64), amount: "1" },
+        { tokenId: "b".repeat(64), amount: "1000" },
+        {
+          tokenId: t.tokenId,
+          amount: String(Math.round((POOL_ERGS / t.ergPrice) * 10 ** t.decimals))
+        }
+      ],
+      registers: { R4: "04ca0f" }
+    });
+  }
 }
 
 async function settle(page: Page) {
