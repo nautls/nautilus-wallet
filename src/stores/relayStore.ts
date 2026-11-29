@@ -1,11 +1,28 @@
 import { computed, markRaw, shallowRef } from "vue";
-import { type BoxView, type Key, Relay, type Status, type Subscription } from "@hergmes/sdk";
+import {
+  type BoxView,
+  type Checkpoint,
+  checkpoint,
+  type Key,
+  Relay,
+  type Status,
+  type Subscription,
+  type SubscriptionState
+} from "@hergmes/sdk";
 import { acceptHMRUpdate, defineStore } from "pinia";
 import { isSupportedRelayVersion, NO_RELAY_MESSAGE } from "@/chains/ergo/services/hergmesService";
 import { log } from "@/common/logger";
+import { dbContext } from "@/database/dbContext";
 import { useAppStore } from "./appStore";
 
 const READ_BOXES_TIMEOUT = 15_000;
+
+/** A key as one string that names its kind, as templates and token ids are both bare hex. */
+export function keyId(key: Key): string {
+  if ("address" in key) return `address:${key.address}`;
+  if ("tokenId" in key) return `token:${key.tokenId}`;
+  return `template:${key.template}`;
+}
 
 /**
  * The page's relay, for subscriptions; the service worker can't hold its socket. `undefined`
@@ -58,7 +75,7 @@ export const useRelayStore = defineStore("relay", () => {
     if (!read || !current) throw new Error(NO_RELAY_MESSAGE);
 
     const { holds } = current;
-    const id = JSON.stringify(key);
+    const id = keyId(key);
     let subscription = holds.get(id);
     // refused while no read was waiting on it: a new subscribe tries again
     if (subscription?.state.phase === "rejected") {
@@ -90,8 +107,55 @@ export const useRelayStore = defineStore("relay", () => {
     }
   }
 
-  return { relay, status, outdated, readStatus, readBoxes };
+  /**
+   * Holds a key's boxes from the checkpoint an earlier page saved, so the relay replays only the
+   * blocks that changed the key since rather than sending every box, and saves a new one at each
+   * change. Answers a function that lets the key go.
+   */
+  function follow(key: Key, listener: (state: SubscriptionState) => void): () => void {
+    const held = relay.value;
+    if (!held) return () => {};
+
+    const id = keyId(key);
+    let closed = false;
+    let hold: Subscription | undefined;
+    let stop: (() => void) | undefined;
+
+    loadCheckpoint(id).then((resume) => {
+      if (closed) return;
+
+      hold = held.subscribe(key, { resume });
+      let saved = resume?.lastChange.headerId;
+      stop = hold.subscribe((state) => {
+        listener(state);
+
+        // saved at each change: a popup can close before a write started at close ends
+        const next = checkpoint(state);
+        if (!next || next.lastChange.headerId === saved) return;
+        saved = next.lastChange.headerId;
+        dbContext.relayCheckpoints
+          .put({ key: id, checkpoint: next })
+          .catch((e) => log.error("Failed to save a relay checkpoint", e));
+      });
+    });
+
+    return () => {
+      closed = true;
+      stop?.();
+      hold?.close();
+    };
+  }
+
+  return { relay, status, outdated, readStatus, readBoxes, follow };
 });
+
+async function loadCheckpoint(key: string): Promise<Checkpoint | undefined> {
+  try {
+    return (await dbContext.relayCheckpoints.get(key))?.checkpoint;
+  } catch (e) {
+    log.error("Failed to read a relay checkpoint", e);
+  }
+}
 
 if (import.meta.hot) {
   import.meta.hot.accept(acceptHMRUpdate(useRelayStore, import.meta.hot));

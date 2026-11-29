@@ -15,7 +15,6 @@ import { cn } from "@/common/utils";
 import { useFormat } from "@/composables/useFormat";
 import { useChildRegle } from "@/composables/useValidationScope";
 import { MaskOptions, useNumericMask } from "@/composables/useNumericMask";
-import { ERG_TOKEN_ID } from "@/constants/ergo";
 import { bigNumberMaxValue, bigNumberMinValue, staticBigNumber } from "@/validators";
 
 interface Props {
@@ -81,7 +80,7 @@ watch(
   }
 );
 
-const ergPrice = computed(() => assets.prices.get(ERG_TOKEN_ID)?.fiat ?? 0);
+const ergPrice = computed(() => assets.ergPrice);
 const isConvertible = computed(() => ergPrice.value && tokenRate(props.asset.tokenId));
 
 const denomValue = computed(() => convert(internalValue.value, isDenom.value ? "base" : "denom"));
@@ -227,7 +226,7 @@ function priceFor(tokenId: string): BigNumber {
 }
 
 function tokenRate(tokenId: string): number {
-  return assets.prices.get(tokenId)?.erg ?? 0;
+  return assets.ergRate(tokenId);
 }
 </script>
 

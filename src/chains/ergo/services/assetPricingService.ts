@@ -1,28 +1,62 @@
-import { ERG_TOKEN_ID } from "@/constants/ergo";
-import { coinGeckoService } from "./coinGeckoService";
-import { spectrumService } from "./spectrumService";
+import type { Amount, Box } from "@fleet-sdk/common";
+import type { BoxView } from "@hergmes/sdk";
+import { bn } from "@/common/bigNumber";
+import { ERG_DECIMALS } from "@/constants/ergo";
+import {
+  deepestPools,
+  ERGODEX_POOL_TEMPLATE,
+  LITHOS_POOL_TEMPLATE,
+  parseErgoDexPool,
+  parseLithosPool,
+  type PoolReserves
+} from "../dexPools";
 
-const MIN_USD_LIQUIDITY = 1_000;
+const MIN_POOL_NANOERGS = 1_000n * 10n ** BigInt(ERG_DECIMALS);
+/** About 30 days of blocks. */
+const MAX_POOL_IDLE_BLOCKS = 30 * 720;
 
-export type AssetRate = { erg: number; fiat: number };
+const PARSERS = new Map<string, (box: Box<Amount>) => PoolReserves | undefined>([
+  [ERGODEX_POOL_TEMPLATE, parseErgoDexPool],
+  [LITHOS_POOL_TEMPLATE, parseLithosPool]
+]);
 
-class AssetPricingService {
-  async getRates(fiatCurrency: string): Promise<Map<string, AssetRate> | undefined> {
-    const [ergFiatRate, tokenRates] = await Promise.all([
-      coinGeckoService.getPrice(fiatCurrency),
-      spectrumService.getRatesByLiquidity(MIN_USD_LIQUIDITY)
-    ]);
+/** The pool contracts tokens are priced from. */
+export const DEX_POOL_TEMPLATES = [...PARSERS.keys()];
 
-    if (!ergFiatRate && !tokenRates) return undefined;
+/**
+ * Each token's deepest ERG pool across DEXes, from each template's confirmed boxes: a pending
+ * swap may still be dropped.
+ */
+export function findPools(views: Map<string, BoxView>, height: number): Map<string, PoolReserves> {
+  const pools: PoolReserves[] = [];
+  for (const [template, view] of views) {
+    const parse = PARSERS.get(template);
+    if (!parse) continue;
 
-    const rates = new Map<string, AssetRate>([[ERG_TOKEN_ID, { erg: 1, fiat: ergFiatRate }]]);
-    if (!tokenRates) return rates;
-    for (const [key, value] of tokenRates) {
-      rates.set(key, { erg: value.toNumber(), fiat: value.times(ergFiatRate).toNumber() });
+    for (const box of view.confirmed) {
+      // a pool box is replaced by every swap, so one left alone that long has a price nobody trades at
+      if (height - box.inclusionHeight > MAX_POOL_IDLE_BLOCKS) continue;
+
+      const pool = parse(box);
+      if (pool) pools.push(pool);
     }
-
-    return rates;
   }
+
+  return deepestPools(pools, MIN_POOL_NANOERGS);
 }
 
-export const assetPricingService = new AssetPricingService();
+/** nanoERG per token unit. */
+export function poolRates(pools: Map<string, PoolReserves>): Map<string, number> {
+  const rates = new Map<string, number>();
+  for (const [id, pool] of pools) {
+    rates.set(id, bn(pool.nanoErgs).div(bn(pool.tokenAmount)).toNumber());
+  }
+
+  return rates;
+}
+
+export function wholeTokenRate(unitRate: number, decimals: number): number {
+  return bn(unitRate)
+    .shiftedBy(decimals - ERG_DECIMALS)
+    .toNumber();
+}

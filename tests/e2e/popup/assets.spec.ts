@@ -141,9 +141,9 @@ test("moves the total on a price change without showing a delta", async ({ chain
 
   // as a price refresh does: 12.5 ERG at 3 USD
   await page.evaluate(async () => {
-    const key = "ergoTokenRates";
+    const key = "ergoPriceRates";
     const stored = JSON.parse((await chrome.storage.local.get(key))[key] as string);
-    for (const [, rate] of stored.prices) rate.fiat = (rate.fiat / 2) * 3;
+    stored.ergFiat = 3;
     await chrome.storage.local.set({ [key]: JSON.stringify(stored) });
   });
 

@@ -16,10 +16,17 @@ import { WalletType } from "@/types/internal";
 const SCHEMA_VERSION = 1;
 const SCHEMA_VERSION_KEY = "wallets:schemaVersion";
 
+/** Keys no longer read, left behind by earlier versions. */
+const OBSOLETE_KEYS = ["ergoTokenRates"];
+
 /** Former `WalletType` enum values, by index. */
 const LEGACY_WALLET_TYPES: WalletType[] = ["standard", "readonly", "ledger"];
 
-export function runMigrations(): Promise<void> {
+export async function runMigrations(): Promise<void> {
+  await Promise.all([storage.local.remove(OBSOLETE_KEYS), migrateWallets()]);
+}
+
+function migrateWallets(): Promise<void> {
   return withLock(async () => {
     const stored = await storage.local.get(SCHEMA_VERSION_KEY);
     if (((stored[SCHEMA_VERSION_KEY] as number | undefined) ?? 0) >= SCHEMA_VERSION) return;

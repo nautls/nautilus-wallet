@@ -42,7 +42,7 @@ const filter = ref("");
 const currentTab = ref<"tokens" | "collectibles">("tokens");
 const { open: _openAssetInfoDialog } = useProgrammaticDialog(AssetInfoDialog);
 
-const ergPrice = computed(() => assetsStore.prices.get(ERG_TOKEN_ID)?.fiat ?? 0);
+const ergPrice = computed(() => assetsStore.ergPrice);
 const containsArtwork = computed(() => wallet.artworkBalance.length > 0);
 // a token's amount and kind are unknown until its metadata loads; one that failed to load is
 // listed without an amount while it's tried again
@@ -273,7 +273,7 @@ function price(tokenId: string): BigNumber {
 }
 
 function rate(tokenId: string): number {
-  return assetsStore.prices.get(tokenId)?.erg ?? 0;
+  return assetsStore.ergRate(tokenId);
 }
 
 function formatCurrencyAmount(value: BigNumber, decimals?: number): string {

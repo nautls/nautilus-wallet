@@ -1,3 +1,4 @@
+import type { Checkpoint } from "@hergmes/sdk";
 import { Dexie, Table } from "dexie";
 import { uniqBy } from "es-toolkit";
 import { legacyHostToOrigin } from "@/common/origin";
@@ -21,6 +22,7 @@ class NautilusDb extends Dexie {
   assetInfo!: Table<IAssetInfo, string>;
   walletSync!: Table<IDbWalletSync, number>;
   walletHealth!: Table<IDbWalletHealth, number>;
+  relayCheckpoints!: Table<{ key: string; checkpoint: Checkpoint }, string>;
 
   constructor() {
     super("nautilusDb");
@@ -93,7 +95,7 @@ class NautilusDb extends Dexie {
       await table.bulkAdd(connections.map((c) => ({ ...c, origin: legacyHostToOrigin(c.origin) })));
     });
 
-    this.version(10).stores({ utxos: null, walletHealth: "&walletId" });
+    this.version(10).stores({ utxos: null, walletHealth: "&walletId", relayCheckpoints: "&key" });
   }
 }
 
