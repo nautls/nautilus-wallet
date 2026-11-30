@@ -15,11 +15,28 @@ describe("mergeSettings", () => {
     expect(merged).not.toHaveProperty("zeroConf");
     expect(merged.hideBalances).toBe(true);
     expect(merged.relayUrl).toBe(DEFAULT_SETTINGS.relayUrl);
+    expect(merged.customRelays).toEqual([]);
   });
 
   // pages merge over settings preloaded by `getSettings`, which may still hold them
   it("should drop legacy keys from the defaults", () => {
     const merged = mergeSettings({}, { ...DEFAULT_SETTINGS, ...legacy } as Settings);
     expect(merged).not.toHaveProperty("graphQLServer");
+  });
+
+  it("should list a relay set before relays were listed", () => {
+    const merged = mergeSettings({ relayUrl: "https://own.relay" }, DEFAULT_SETTINGS);
+    expect(merged.customRelays).toEqual(["https://own.relay"]);
+  });
+
+  it("should not add the relay in use when it is already listed", () => {
+    const known = mergeSettings({ relayUrl: DEFAULT_SETTINGS.relayUrl }, DEFAULT_SETTINGS);
+    expect(known.customRelays).toEqual([]);
+
+    const custom = mergeSettings(
+      { relayUrl: "https://own.relay/", customRelays: ["https://own.relay"] },
+      DEFAULT_SETTINGS
+    );
+    expect(custom.customRelays).toEqual(["https://own.relay"]);
   });
 });

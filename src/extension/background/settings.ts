@@ -3,6 +3,7 @@ import { omit } from "es-toolkit";
 import { storage } from "webextension-polyfill";
 import type { Settings } from "@/stores/appStore";
 import { DEFAULT_SETTINGS } from "@/constants/settings";
+import { isListedRelay } from "@/common/relays";
 
 const serializer = StorageSerializers.object;
 const SETTINGS_KEY = "settings";
@@ -21,7 +22,18 @@ export async function getSettings(): Promise<Settings> {
   return mergeSettings(settings, DEFAULT_SETTINGS);
 }
 
-/** Stored settings over the defaults, less the legacy keys either may still hold. */
+/**
+ * Stored settings over the defaults, less the legacy keys either may still hold. A relay set
+ * before relays were listed is added to the custom ones, so the relay in use is always listed.
+ */
 export function mergeSettings(stored: Partial<Settings>, defaults: Settings): Settings {
-  return omit({ ...defaults, ...stored } as Record<string, unknown>, LEGACY_KEYS) as Settings;
+  const merged = omit(
+    { ...defaults, ...stored } as Record<string, unknown>,
+    LEGACY_KEYS
+  ) as Settings;
+  if (merged.relayUrl && !isListedRelay(merged.relayUrl, merged.customRelays)) {
+    merged.customRelays = [...merged.customRelays, merged.relayUrl];
+  }
+
+  return merged;
 }

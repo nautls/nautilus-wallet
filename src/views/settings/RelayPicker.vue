@@ -1,0 +1,260 @@
+<script setup lang="ts">
+import { computed, reactive, ref, watch } from "vue";
+import type { Status } from "@hergmes/sdk";
+import { CheckIcon, ChevronsUpDownIcon, Loader2Icon, PlusIcon, XIcon } from "@lucide/vue";
+import { useI18n } from "vue-i18n";
+import { useAppStore } from "@/stores/appStore";
+import { Button } from "@/components/ui/button";
+import {
+  Command,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList
+} from "@/components/ui/command";
+import { useFormField } from "@/components/ui/form/useFormField";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import {
+  getRelayStatus,
+  isSupportedRelayVersion,
+  RELAY_STATUS_TIMEOUT
+} from "@/chains/ergo/services/hergmesService";
+import { MAINNET } from "@/constants/ergo";
+import { KNOWN_RELAYS } from "@/constants/settings";
+import { isHttpUrl, isListedRelay, matchesRelay, sameRelay } from "@/common/relays";
+import { cn } from "@/common/utils";
+
+type Probe = { status?: Status; latency?: number; done: boolean };
+
+const url = defineModel<string>({ required: true });
+defineProps<{ pending?: boolean }>();
+
+const app = useAppStore();
+const { t } = useI18n();
+const field = useFormField();
+
+const open = ref(false);
+const search = ref("");
+const probes = reactive(new Map<string, Probe>());
+const probing = new Set<AbortController>();
+
+const relays = computed(() => [
+  ...KNOWN_RELAYS.map((url) => ({ url, custom: false })),
+  ...app.settings.customRelays.map((url) => ({ url, custom: true }))
+]);
+
+const shownRelays = computed(() => relays.value.filter((r) => matchesRelay(r.url, search.value)));
+
+const newRelay = computed(() => {
+  const typed = search.value.trim();
+  if (!isHttpUrl(typed) || isListedRelay(typed, app.settings.customRelays)) return undefined;
+  return typed;
+});
+
+// relays added while the list is open, from this page or another, are checked too
+watch([open, relays], ([isOpen], [wasOpen]) => {
+  if (isOpen !== wasOpen) {
+    search.value = "";
+    for (const ctrl of probing) ctrl.abort();
+    probing.clear();
+    probes.clear();
+  }
+
+  if (isOpen) for (const { url } of relays.value) if (!probes.has(url)) probe(url);
+});
+
+async function probe(url: string) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), RELAY_STATUS_TIMEOUT);
+  probing.add(ctrl);
+  probes.set(url, { done: false });
+  const start = performance.now();
+
+  let result: Probe = { done: true };
+  try {
+    const status = await getRelayStatus(url, ctrl.signal);
+    result = { status, latency: performance.now() - start, done: true };
+  } catch {
+    // unreachable, timed out, or the list was closed
+  } finally {
+    clearTimeout(timer);
+  }
+
+  if (probing.delete(ctrl)) probes.set(url, result);
+}
+
+function pills(url: string) {
+  const probe = probes.get(url);
+  if (!probe?.done) return [];
+
+  const { status, latency } = probe;
+  if (!status) return [{ label: t("settings.global.relayOffline"), tone: "destructive" }];
+
+  const result = [];
+  if (status.network !== (MAINNET ? "mainnet" : "testnet")) {
+    result.push({ label: t("settings.global.relayWrongNetwork"), tone: "destructive" });
+  }
+
+  if (!isSupportedRelayVersion(status.version)) {
+    result.push({ label: t("settings.global.relayOutdated"), tone: "destructive" });
+  }
+
+  result.push({ label: `v${status.version}`, tone: "muted" });
+
+  if (!status.ready)
+    result.push({ label: t("settings.global.relayStartingPill"), tone: "warning" });
+  if (latency !== undefined) {
+    result.push({
+      label: t("settings.global.relayLatency", { ms: Math.round(latency) }),
+      tone: "muted"
+    });
+  }
+
+  return result;
+}
+
+/** The host is enough to tell relays apart; only a scheme other than https is worth showing. */
+function displayUrl(url: string) {
+  return url.replace(/^https:\/\//i, "").replace(/\/+$/, "");
+}
+
+function select(selected: string) {
+  open.value = false;
+  url.value = selected;
+}
+
+function isRemovable(relay: { url: string; custom: boolean }) {
+  return relay.custom && !sameRelay(relay.url, app.settings.relayUrl);
+}
+
+function remove(removed: string) {
+  app.settings.customRelays = app.settings.customRelays.filter((r) => r !== removed);
+}
+
+/** The remove button can't take focus from the search box, so Delete removes instead. */
+function removeHighlighted(event: KeyboardEvent) {
+  const input = event.target as HTMLInputElement;
+  if (input.selectionStart !== input.value.length) return;
+
+  const active = input.getAttribute("aria-activedescendant");
+  const highlighted = active ? document.getElementById(active)?.dataset.relayUrl : undefined;
+  const relay = relays.value.find((r) => r.url === highlighted);
+  if (!relay || !isRemovable(relay)) return;
+
+  event.preventDefault();
+  remove(relay.url);
+}
+</script>
+
+<template>
+  <Popover v-model:open="open">
+    <PopoverTrigger as-child>
+      <Button
+        id="relay-url"
+        variant="outline"
+        class="w-full"
+        :aria-invalid="field?.invalid.value || undefined"
+        :aria-describedby="field?.describedBy.value"
+      >
+        <span :class="cn('min-w-0 grow truncate text-left', !url && 'text-muted-foreground')">
+          {{ url || t("settings.global.selectRelay") }}
+        </span>
+        <Loader2Icon v-if="pending" class="size-4 shrink-0 animate-spin opacity-50" />
+        <ChevronsUpDownIcon v-else class="size-4 shrink-0 opacity-50" />
+      </Button>
+    </PopoverTrigger>
+
+    <PopoverContent class="w-(--reka-popover-trigger-width) p-0">
+      <Command ignore-filter>
+        <CommandInput
+          id="relay-search"
+          v-model="search"
+          :placeholder="t('settings.global.searchOrEnterRelay')"
+          @keydown="(e: KeyboardEvent) => e.key === 'Delete' && removeHighlighted(e)"
+        />
+        <p
+          v-if="!newRelay && !shownRelays.length"
+          class="text-muted-foreground px-2 py-6 text-center text-sm"
+        >
+          {{ t("settings.global.noRelays") }}
+        </p>
+        <CommandList class="max-h-60">
+          <CommandGroup v-if="newRelay">
+            <CommandItem
+              id="relay-add"
+              :value="newRelay"
+              :text-value="newRelay"
+              class="gap-2"
+              @select="select(newRelay)"
+            >
+              <PlusIcon class="size-4 shrink-0" />
+              <span class="min-w-0 truncate">{{
+                t("settings.global.useRelay", { url: newRelay })
+              }}</span>
+            </CommandItem>
+          </CommandGroup>
+
+          <CommandGroup>
+            <CommandItem
+              v-for="relay in shownRelays"
+              :key="relay.url"
+              :value="relay.url"
+              :text-value="relay.url"
+              :data-relay-url="relay.url"
+              :title="relay.url"
+              :aria-keyshortcuts="isRemovable(relay) ? 'Delete' : undefined"
+              class="gap-2"
+              @select="select(relay.url)"
+            >
+              <span class="flex min-w-0 grow flex-col gap-1">
+                <span class="truncate">{{ displayUrl(relay.url) }}</span>
+                <span
+                  class="text-muted-foreground flex h-4 flex-wrap items-center gap-x-2 gap-y-1 overflow-hidden text-xs leading-4"
+                >
+                  <Loader2Icon v-if="!probes.get(relay.url)?.done" class="size-3 animate-spin" />
+                  <span
+                    v-for="pill in pills(relay.url)"
+                    :key="pill.label"
+                    data-relay-pill
+                    :class="
+                      cn(
+                        'whitespace-nowrap tabular-nums',
+                        pill.tone !== 'muted' &&
+                          '-mx-0.5 rounded-full px-1.5 py-0.5 text-[0.65rem] leading-none font-semibold',
+                        pill.tone === 'destructive' && 'text-destructive bg-destructive/10',
+                        pill.tone === 'warning' && 'text-warning bg-warning/10'
+                      )
+                    "
+                  >
+                    {{ pill.label }}
+                  </span>
+                </span>
+              </span>
+
+              <span class="flex size-6 shrink-0 items-center justify-center">
+                <CheckIcon
+                  v-if="sameRelay(relay.url, app.settings.relayUrl)"
+                  data-relay-current
+                  class="size-4"
+                />
+                <Button
+                  v-else-if="isRemovable(relay)"
+                  variant="ghost"
+                  size="icon-xs"
+                  class="text-muted-foreground hover:text-foreground"
+                  data-remove-relay
+                  :aria-label="t('settings.global.removeRelay')"
+                  :title="t('settings.global.removeRelay')"
+                  @click.stop="remove(relay.url)"
+                  @keydown.stop
+                >
+                  <XIcon />
+                </Button>
+              </span>
+            </CommandItem>
+          </CommandGroup>
+        </CommandList>
+      </Command>
+    </PopoverContent>
+  </Popover>
+</template>
