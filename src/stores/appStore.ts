@@ -22,6 +22,7 @@ export type Settings = {
   conversionCurrency: string;
   devMode: boolean;
   relayUrl: string;
+  customRelays: string[];
   explorerUrl: string;
   ipfsGateway: string;
   hideBalances: boolean;

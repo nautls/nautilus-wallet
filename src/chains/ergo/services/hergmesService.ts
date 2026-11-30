@@ -40,6 +40,8 @@ const TYPES: Record<string, { type: AssetType; subtype?: string }> = {
 };
 
 export const MIN_RELAY_VERSION = "0.3.0";
+/** How long a relay may take to answer a status check before it's treated as unreachable. */
+export const RELAY_STATUS_TIMEOUT = 5_000;
 export const NO_RELAY_MESSAGE = "No relay server is set. Set one in settings.";
 const METADATA_TIMEOUT_MS = 20_000;
 
@@ -61,8 +63,8 @@ async function rest(): Promise<RestClient> {
   return client;
 }
 
-export async function getRelayStatus(url: string): Promise<Status> {
-  return new RestClient(url, { maxAttempts: 1 }).status();
+export async function getRelayStatus(url: string, signal?: AbortSignal): Promise<Status> {
+  return new RestClient(url, { maxAttempts: 1 }).status({ signal });
 }
 
 export async function getHeight(): Promise<number | undefined> {

@@ -35,14 +35,17 @@ import { coinGeckoService } from "@/chains/ergo/services/coinGeckoService";
 import {
   getRelayStatus,
   isSupportedRelayVersion,
-  MIN_RELAY_VERSION
+  MIN_RELAY_VERSION,
+  RELAY_STATUS_TIMEOUT
 } from "@/chains/ergo/services/hergmesService";
 import { MAINNET } from "@/constants/ergo";
 import { TransportType } from "@/common/ledger";
+import { isListedRelay } from "@/common/relays";
 import { cn } from "@/common/utils";
 import { LANGUAGE_LABELS, setLocale, SUPPORTED_LOCALES } from "@/i18n";
 import { validUrl } from "@/validators";
 import MasterPasswordSettings from "./MasterPasswordSettings.vue";
+import RelayPicker from "./RelayPicker.vue";
 import UnlockSessionSettings from "./UnlockSessionSettings.vue";
 
 const app = useAppStore();
@@ -106,7 +109,12 @@ watch(explorerUrl, async (url) => {
 
 watch(relayUrl, async (url) => {
   const { valid } = await r$.relayUrl.$validate();
-  if (valid && url === relayUrl.value) app.settings.relayUrl = url;
+  if (!valid || url !== relayUrl.value) return;
+
+  app.settings.relayUrl = url;
+  if (!isListedRelay(url, app.settings.customRelays)) {
+    app.settings.customRelays = [...app.settings.customRelays, url];
+  }
 });
 
 watch(ipfsGateway, async (url) => {
@@ -156,7 +164,7 @@ const relayStarting = computed(
 
 function relayStatus(url: string): Promise<Status | undefined> {
   if (pendingStatus?.url !== url) {
-    const status = getRelayStatus(url)
+    const status = getRelayStatus(url, AbortSignal.timeout(RELAY_STATUS_TIMEOUT))
       .catch(() => undefined)
       .then((status) => {
         lastStatus.value = { url, status };
@@ -384,15 +392,7 @@ const { r$ } = useRegle(
       <CardContent class="flex flex-col gap-4">
         <FormField :validation="r$.relayUrl">
           <Label for="relay-url">{{ t("settings.global.relayServer") }}</Label>
-          <div class="relative w-full items-center">
-            <Input id="relay-url" v-model="relayUrl" :class="{ 'pr-7': r$.relayUrl.$pending }" />
-            <span
-              v-if="r$.relayUrl.$pending"
-              class="absolute inset-y-0 end-0 flex items-center justify-center px-2"
-            >
-              <Loader2Icon class="text-muted-foreground size-4 animate-spin" />
-            </span>
-          </div>
+          <RelayPicker v-model="relayUrl" :pending="r$.relayUrl.$pending" />
 
           <template v-if="relayStarting && !r$.relayUrl.$error" #description>
             <span id="relay-starting" class="text-warning flex items-start gap-1.5">

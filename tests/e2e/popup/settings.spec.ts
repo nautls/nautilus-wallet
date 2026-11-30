@@ -24,6 +24,24 @@ function clearDbTable(page: Page, table: string) {
   );
 }
 
+async function openRelays(page: Page) {
+  // a click while the list animates closed doesn't open it again
+  await expect(page.locator("[data-slot=popover-content]")).toHaveCount(0);
+  await page.locator("#relay-url").click();
+}
+
+/** Picks `url` in the relay field, adding it when it isn't listed. */
+async function pickRelay(page: Page, url: string) {
+  await openRelays(page);
+  await page.locator("#relay-search").fill(url);
+  await page.locator(`#relay-add, [data-relay-url="${url}"]`).first().click();
+}
+
+async function savedSettings(page: Page) {
+  const { settings } = await page.evaluate(() => chrome.storage.local.get("settings"));
+  return JSON.parse(settings as string);
+}
+
 /** Counts the rows of an IndexedDB table that belong to `walletId`. */
 function countDbRows(page: Page, table: string, walletId: number) {
   return page.evaluate(
@@ -146,55 +164,193 @@ test.describe("settings", () => {
     test("validates the relay server", async ({ popup, chain }) => {
       await popup.goto("/settings");
       const page = popup.page;
-      const input = page.locator("#relay-url");
       const [defaultRelay, otherRelay] = RELAY_URLS;
 
-      await expect(input).toHaveValue(defaultRelay);
-
-      await input.fill("");
-      await expect(page.getByText("Enter a relay server URL")).toBeVisible();
+      await expect(page.locator("#relay-url")).toHaveText(defaultRelay);
 
       chain.network = "testnet";
-      await input.fill(otherRelay);
+      await pickRelay(page, otherRelay);
       await expect(
         page.getByText("Server must be on the same network as the wallet")
       ).toBeVisible();
 
       chain.network = "mainnet";
       chain.relayVersion = "0.2.9";
-      await input.fill(defaultRelay);
+      await pickRelay(page, defaultRelay);
       await expect(
         page.getByText("Enter a relay server running version 0.3.0 or later")
       ).toBeVisible();
 
       chain.relayVersion = "0.3.0";
-      await input.fill("https://unreachable.test");
+      await pickRelay(page, "https://unreachable.test");
       await expect(page.getByText("Enter the URL of a reachable relay server")).toBeVisible();
+      await expect.poll(() => savedSettings(page)).toMatchObject({ customRelays: [] });
 
-      await input.fill(otherRelay);
-      await expect(page.getByText("Server must be on the same network as the wallet")).toHaveCount(
-        0
-      );
-      await expect(page.getByText(/relay server/)).toHaveCount(0);
+      await pickRelay(page, otherRelay);
+      await expect(page.locator("[data-form-error]")).toHaveCount(0);
+      await expect.poll(() => savedSettings(page)).toMatchObject({ relayUrl: otherRelay });
 
       await page.reload();
-      await expect(input).toHaveValue(otherRelay);
+      await expect(page.locator("#relay-url")).toHaveText(otherRelay);
+    });
+
+    test("only offers to add http and https URLs", async ({ popup }) => {
+      await popup.goto("/settings");
+      const page = popup.page;
+
+      await page.locator("#relay-url").click();
+      await page.locator("#relay-search").fill("not a url");
+      await expect(page.locator("#relay-add")).toHaveCount(0);
+      await expect(page.getByText("No relay servers found. Enter a URL to add one.")).toBeVisible();
+
+      await page.locator("#relay-search").fill("ftp://relay.test");
+      await expect(page.locator("#relay-add")).toHaveCount(0);
+
+      // a listed relay is offered as it is, not added again
+      await page.locator("#relay-search").fill(`${RELAY_URLS[0].toUpperCase()}/`);
+      await expect(page.locator("#relay-add")).toHaveCount(0);
+      await expect(page.locator(`[data-relay-url="${RELAY_URLS[0]}"]`)).toBeVisible();
+
+      await page.locator("#relay-search").fill(RELAY_URLS[1]);
+      await expect(page.locator("#relay-add")).toHaveText(`Use ${RELAY_URLS[1]}`);
+    });
+
+    test("removes a custom relay with the Delete key", async ({ popup }) => {
+      await popup.goto("/settings");
+      const page = popup.page;
+      const [defaultRelay, otherRelay] = RELAY_URLS;
+      const item = (url: string) => page.locator(`[data-relay-url="${url}"]`);
+
+      await pickRelay(page, otherRelay);
+      await expect.poll(() => savedSettings(page)).toMatchObject({ relayUrl: otherRelay });
+      await pickRelay(page, defaultRelay);
+      await expect.poll(() => savedSettings(page)).toMatchObject({ relayUrl: defaultRelay });
+
+      await openRelays(page);
+      const search = page.locator("#relay-search");
+
+      // the relay in use is kept
+      await expect(item(defaultRelay)).toHaveAttribute("data-highlighted");
+      await search.press("Delete");
+      await expect(item(defaultRelay)).toBeVisible();
+
+      await search.press("ArrowDown");
+      await expect(item(otherRelay)).toHaveAttribute("data-highlighted");
+      await search.press("Delete");
+      await expect(item(otherRelay)).toHaveCount(0);
+      await expect.poll(() => savedSettings(page)).toMatchObject({ customRelays: [] });
+    });
+
+    test("keeps the check mark on the relay in use when a pick fails", async ({ popup }) => {
+      await popup.goto("/settings");
+      const page = popup.page;
+      const [defaultRelay, otherRelay] = RELAY_URLS;
+      const item = (url: string) => page.locator(`[data-relay-url="${url}"]`);
+      const checked = (url: string) => item(url).locator("[data-relay-current]");
+
+      await pickRelay(page, otherRelay);
+      await expect.poll(() => savedSettings(page)).toMatchObject({ relayUrl: otherRelay });
+      await pickRelay(page, defaultRelay);
+      await expect.poll(() => savedSettings(page)).toMatchObject({ relayUrl: defaultRelay });
+
+      await page.route(`${otherRelay}/v1/status`, (route) => route.abort());
+      await pickRelay(page, otherRelay);
+      await expect(page.getByText("Enter the URL of a reachable relay server")).toBeVisible();
+
+      await openRelays(page);
+      await expect(checked(defaultRelay)).toHaveCount(1);
+      await expect(checked(otherRelay)).toHaveCount(0);
+      // the failed pick isn't in use, so it can be removed
+      await item(otherRelay).locator("[data-remove-relay]").click();
+      await expect(item(otherRelay)).toHaveCount(0);
     });
 
     test("saves a relay that is still starting up, with a warning", async ({ popup, chain }) => {
       await popup.goto("/settings");
       const page = popup.page;
-      const input = page.locator("#relay-url");
       const [, otherRelay] = RELAY_URLS;
 
       chain.ready = false;
-      await input.fill(otherRelay);
+      await pickRelay(page, otherRelay);
       await expect(page.locator("#relay-starting")).toHaveText(
         "This relay is still starting up, so it may not answer until it's done."
       );
+      await expect.poll(() => savedSettings(page)).toMatchObject({ relayUrl: otherRelay });
 
       await page.reload();
-      await expect(input).toHaveValue(otherRelay);
+      await expect(page.locator("#relay-url")).toHaveText(otherRelay);
+    });
+
+    test("picks a relay from the list and remembers custom ones", async ({ popup }) => {
+      await popup.goto("/settings");
+      const page = popup.page;
+      const trigger = page.locator("#relay-url");
+      const [defaultRelay, otherRelay] = RELAY_URLS;
+      const item = (url: string) => page.locator(`[data-relay-url="${url}"]`);
+
+      await trigger.click();
+      await expect(item(defaultRelay)).toContainText("v0.3.0");
+      await expect(item(otherRelay)).toHaveCount(0);
+      await trigger.click();
+      await expect(item(defaultRelay)).toHaveCount(0);
+
+      await pickRelay(page, otherRelay);
+      await expect
+        .poll(() => savedSettings(page))
+        .toMatchObject({
+          relayUrl: otherRelay,
+          customRelays: [otherRelay]
+        });
+      await page.reload();
+
+      await trigger.click();
+      await expect(item(otherRelay)).toContainText("v0.3.0");
+      // the relay in use can't be removed
+      await expect(item(otherRelay).locator("[data-remove-relay]")).toHaveCount(0);
+      await expect(item(defaultRelay).locator("[data-remove-relay]")).toHaveCount(0);
+
+      await item(defaultRelay).click();
+      await expect(trigger).toHaveText(defaultRelay);
+      await expect.poll(() => savedSettings(page)).toMatchObject({ relayUrl: defaultRelay });
+
+      await openRelays(page);
+      await item(otherRelay).locator("[data-remove-relay]").click();
+      await expect(item(otherRelay)).toHaveCount(0);
+      // removing doesn't pick the relay
+      await expect(trigger).toHaveText(defaultRelay);
+
+      await page.reload();
+      await expect(trigger).toHaveText(defaultRelay);
+      await trigger.click();
+      await expect(item(defaultRelay)).toBeVisible();
+      await expect(item(otherRelay)).toHaveCount(0);
+    });
+
+    test("labels each listed relay with its status", async ({ popup, chain }) => {
+      await popup.goto("/settings");
+      const page = popup.page;
+      const [defaultRelay, otherRelay] = RELAY_URLS;
+      const item = (url: string) => page.locator(`[data-relay-url="${url}"]`);
+      const pills = (url: string) => item(url).locator("[data-relay-pill]");
+
+      await pickRelay(page, otherRelay);
+      await expect.poll(() => savedSettings(page)).toMatchObject({ customRelays: [otherRelay] });
+      await page.reload();
+
+      chain.network = "testnet";
+      chain.relayVersion = "0.2.9";
+      chain.ready = false;
+      await page.route(`${otherRelay}/v1/status`, (route) => route.abort());
+
+      await page.locator("#relay-url").click();
+      await expect(pills(defaultRelay)).toHaveText([
+        "Wrong network",
+        "Outdated",
+        "v0.2.9",
+        "Starting",
+        /ms$/
+      ]);
+      await expect(pills(otherRelay)).toHaveText(["Offline"]);
     });
 
     test("validates the explorer and IPFS gateway URLs", async ({ popup }) => {
