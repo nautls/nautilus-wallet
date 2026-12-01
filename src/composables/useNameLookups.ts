@@ -25,13 +25,6 @@ export function useNameLookups(service: Pick<typeof nameService, "resolve"> = na
     return lookups.get(normalizeName(input));
   }
 
-  function resolvedAddress(input: string): string | undefined {
-    const lookup = get(input);
-    if (lookup?.state === "done" && lookup.result.status === "resolved") {
-      return lookup.result.address;
-    }
-  }
-
   async function lookup(input: string): Promise<void> {
     const name = normalizeName(input);
     const id = ++counter;
@@ -60,5 +53,5 @@ export function useNameLookups(service: Pick<typeof nameService, "resolve"> = na
     }
   }
 
-  return { lookups, get, lookup, resolvedAddress };
+  return { lookups, get, lookup };
 }

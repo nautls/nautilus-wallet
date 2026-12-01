@@ -1,10 +1,9 @@
-import type { Box } from "@fleet-sdk/common";
 import { blake2b256, hex, sha256, utf8 } from "@fleet-sdk/crypto";
 import { verifyAvlLookup } from "@ergots/avltree";
+import type { PoolBox } from "@hergmes/sdk";
 import { addressFromPk } from "@/chains/ergo/addresses";
 import { safeSigmaDecode } from "@/chains/ergo/serialization";
 import { getBox, getHeight } from "@/chains/ergo/services/hergmesService";
-import { punycode } from "@/common/punycode";
 import { MAINNET } from "@/constants/ergo";
 import { getSettings } from "@/extension/background/settings";
 
@@ -16,33 +15,24 @@ import { getSettings } from "@/extension/background/settings";
  * anything the chain doesn't say.
  */
 
-/**
- * The canonical Mew Names registry. Every value is pinned in the build; moving to another
- * registry means replacing this object.
- */
-export type NameRegistry = {
-  /** `registry` in the resolver API's answer. */
-  id: string;
-  /** NFT held by the registrar box, the only one of its kind. */
-  registryNftId: string;
-  /** SHA-256 of the registrar's ErgoTree bytes. */
-  registrarTreeHash: string;
-  /** SHA-256 of the name record's ErgoTree bytes. */
-  recordTreeHash: string;
-  /** The furthest expiry the record contract allows past its box's creation height. */
-  maxExpiryAhead: number;
-};
-
-export const NAME_REGISTRY: NameRegistry = {
+/** The canonical Mew Names registry, pinned in the build. */
+export const NAME_REGISTRY = {
+  /** `registry` in the resolver's answers. */
   id: "v6",
-  // Registrar V6, which is compiled with its registry NFT id, operator key and open height
+  /** NFT held by the registrar box, the only one of its kind. */
   registryNftId: "741b10bf6847e4272f11326466273ac974fb1d36473ed86e747836e4893a553e",
+  /**
+   * SHA-256 of Registrar V6's ErgoTree bytes, which is compiled with its registry NFT id,
+   * operator key and open height.
+   */
   registrarTreeHash: "6558ca9b3f56e3f000ba3881217a833ee801bd9499978a886b4bbfbaabd09b3b",
-  // Name Record V3
+  /** SHA-256 of Name Record V3's ErgoTree bytes. */
   recordTreeHash: "4765fa94ba09cb2b0da3b3a4e5dea413b68bb9781c6298d0020224c7f938b6a7",
-  // Name Record V3 allows an expiry at most three renewal periods plus 1,440 blocks ahead; a
-  // record beyond that can only come from a storage-rent spend, and the registrar treats it as
-  // released.
+  /**
+   * The furthest expiry Name Record V3 allows past its box's creation height: three renewal
+   * periods plus 1,440 blocks. A record beyond that can only come from a storage-rent spend, and
+   * the registrar treats it as released.
+   */
   maxExpiryAhead: 789_840
 };
 
@@ -58,7 +48,7 @@ export const NAME_EXPIRY_WARNING_BLOCKS = 21_600;
  */
 const NAME_PATTERN =
   /^((?!-)(?:[a-z0-9-]|[\u{1F000}-\u{1F0FF}\u{1F170}-\u{1F18F}\u{1F191}-\u{1FAFF}\u{1FC00}-\u{1FFFF}]){1,63}(?<!-))\.(?:erg|ergo)$/u;
-const VARIATION_SELECTORS = /[\uFE0E\uFE0F]/gu;
+const VARIATION_SELECTORS = /[︎️]/gu;
 const MAX_DNS_LABEL_LENGTH = 63;
 
 /**
@@ -79,6 +69,8 @@ const WEB_EMOJI: [number, number][] = [
   [0x1fabf, 0x1fac5], [0x1face, 0x1fadb], [0x1fae0, 0x1fae8], [0x1faf0, 0x1faf8]
 ];
 
+/** How long the name resolver may take to answer. */
+const NAME_SERVICE_TIMEOUT = 10_000;
 const HEX_ID_PATTERN = /^[0-9a-f]{64}$/;
 /** A lookup proof is under a kilobyte for millions of names. */
 const PROOF_PATTERN = /^(?:[0-9a-f]{2}){1,4096}$/;
@@ -93,18 +85,16 @@ const UNRESOLVED_STATUSES = ["not_registered", "expired", "invalid"] as const;
 
 export type UnresolvedNameStatus = (typeof UNRESOLVED_STATUSES)[number];
 
-export type ResolvedName = {
-  name: string;
-  address: string;
-  /** The name's record box the address was read from. */
-  recordBoxId: string;
-  expiryHeight: number;
-  /** Chain height the record was checked at. */
-  height: number;
-};
-
 export type NameResolution =
-  ({ status: "resolved" } & ResolvedName) | { status: UnresolvedNameStatus; name: string };
+  | {
+      status: "resolved";
+      name: string;
+      address: string;
+      expiryHeight: number;
+      /** Chain height the record was checked at. */
+      height: number;
+    }
+  | { status: UnresolvedNameStatus; name: string };
 
 /**
  * The name could not be checked: the service or the chain could not be read (`unavailable`),
@@ -121,12 +111,11 @@ export class NameLookupError extends Error {
 }
 
 /**
- * The resolver's answer, `200` for a name that resolves and `404` otherwise. Its `status` is only
- * a hint: the directory proof and the record box decide.
+ * The resolver's answer, `200` for a name that resolves and `404` otherwise. It only points to
+ * the boxes to read: the directory proof and the record box decide.
  */
 type ApiAnswer = {
   name: string;
-  status: "resolved" | UnresolvedNameStatus;
   registry: string;
   /** The registrar box `proof` is against. */
   registrarBoxId: string;
@@ -134,19 +123,6 @@ type ApiAnswer = {
   proof: string;
   /** The box holding the name's record NFT, for a name in the directory. */
   recordBoxId?: string | null;
-};
-
-/** A box a tx can spend now; `inclusionHeight` is set once a block includes it. */
-export type ChainBox = Box<string> & { inclusionHeight?: number };
-
-type NameServiceOptions = {
-  /** The resolver's root; the one in settings by default. */
-  baseUrl?: string;
-  fetch?: (url: string) => Promise<Response>;
-  /** `undefined` if the box is spent or unknown. */
-  getBox?: (boxId: string) => Promise<ChainBox | undefined>;
-  getHeight?: () => Promise<number | undefined>;
-  registry?: NameRegistry;
 };
 
 /**
@@ -174,152 +150,133 @@ export function isName(value?: string | null): value is string {
   if (!emoji.length) return true;
   if (!emoji.every((character) => isWebEmoji(character.codePointAt(0)!))) return false;
 
-  return `xn--${punycode(label)}`.length <= MAX_DNS_LABEL_LENGTH;
+  try {
+    // the URL parser writes the label as DNS does, `xn--` and Punycode
+    const dnsLabel = new URL(`http://${label}.erg`).hostname.split(".")[0];
+    return dnsLabel.length <= MAX_DNS_LABEL_LENGTH;
+  } catch {
+    return false;
+  }
 }
 
-export function createNameService(options: NameServiceOptions = {}) {
-  const fetchImpl = options.fetch ?? ((url: string) => fetch(url));
-  const readBox = options.getBox ?? getBox;
-  const readHeight = options.getHeight ?? getHeight;
-  const registry = options.registry ?? NAME_REGISTRY;
-
-  async function resolverUrl(): Promise<string> {
-    const url = options.baseUrl ?? (await getSettings()).nameServiceUrl;
-    return url.replace(/\/+$/, "");
-  }
-
-  async function query(name: string): Promise<ApiAnswer> {
-    let response: Response;
-    let body: unknown;
-    try {
-      const url = `${await resolverUrl()}/v1/resolve?${new URLSearchParams({ name })}`;
-      response = await fetchImpl(url);
-      body = await response.json().catch(() => undefined);
-    } catch (e) {
-      throw new NameLookupError("unavailable", `Name service unreachable: ${String(e)}`);
-    }
-
-    const status = response.ok ? "resolved" : (body as { status?: unknown } | undefined)?.status;
-    if (!response.ok && (response.status !== 404 || !isUnresolvedStatus(status))) {
-      throw new NameLookupError("unavailable", `Name service answered ${response.status}`);
-    }
-
-    const answer = { ...(body as object), status };
-    if (!isApiAnswer(answer) || answer.name !== name) {
-      throw new NameLookupError("unverified", "Unexpected name service answer");
-    }
-
-    return answer;
-  }
-
+export const nameService = {
   /**
-   * The record NFT the registrar issued for the name, `null` if it issued none: the registrar
-   * box holds the registry NFT, and the proof shows what its directory, an AVL tree of every
-   * name the registrar issued, holds for the name. `undefined` if any of that doesn't check out.
+   * Resolves a name to the address payments should go to. Throws `NameLookupError` when the
+   * name cannot be checked.
    */
-  function issuedNft(registrar: ChainBox, answer: ApiAnswer): string | null | undefined {
-    if (treeHash(registrar.ergoTree) !== registry.registrarTreeHash) return;
-    if (!holdsOnly(registrar.assets, registry.registryNftId)) return;
+  async resolve(input: string): Promise<NameResolution> {
+    if (!isName(input)) throw new Error(`Not a name: ${input}`);
 
-    const registers = (registrar.additionalRegisters ?? {}) as Record<string, string | undefined>;
-    const digest = DIRECTORY_PATTERN.exec(registers.R5?.toLowerCase() ?? "")?.[1];
-    if (!digest) return;
+    return verify(await query(normalizeName(input)));
+  }
+};
 
-    try {
-      const key = blake2b256(utf8.decode(answer.name));
-      const found = verifyAvlLookup(
-        hex.decode(digest),
-        hex.decode(answer.proof),
-        DIRECTORY_CONFIG,
-        key
-      );
-      if (!found) return;
-      return found.value ? hex.encode(found.value) : null;
-    } catch {
-      return;
-    }
+async function query(name: string): Promise<ApiAnswer> {
+  let response: Response;
+  let body: unknown;
+  try {
+    const root = (await getSettings()).nameServiceUrl.replace(/\/+$/, "");
+    const url = `${root}/v1/resolve?${new URLSearchParams({ name })}`;
+    response = await fetch(url, { signal: AbortSignal.timeout(NAME_SERVICE_TIMEOUT) });
+    body = await response.json();
+  } catch (e) {
+    throw new NameLookupError("unavailable", `Name service unreachable: ${String(e)}`);
   }
 
-  async function verify(answer: ApiAnswer): Promise<NameResolution> {
-    if (answer.registry !== registry.id) {
-      throw new NameLookupError("unverified", `Unknown registry ${answer.registry}`);
-    }
-
-    let registrar: ChainBox | undefined;
-    let box: ChainBox | undefined;
-    let height: number | undefined;
-    try {
-      [registrar, box, height] = await Promise.all([
-        readBox(answer.registrarBoxId),
-        answer.recordBoxId ? readBox(answer.recordBoxId) : undefined,
-        readHeight()
-      ]);
-    } catch (e) {
-      throw new NameLookupError("unavailable", `Chain unreachable: ${String(e)}`);
-    }
-    if (height === undefined) throw new NameLookupError("unavailable", "Chain height unknown");
-
-    // a block may have spent a box since the service read the chain, so try again later
-    const changed = (): never => {
-      throw new NameLookupError("unavailable", "Name record changed since the service read it");
-    };
-    const fail = (why: string): never => {
-      throw new NameLookupError("unverified", `Name record mismatch: ${why}`);
-    };
-
-    if (registrar?.inclusionHeight === undefined) return changed();
-    const tokenId = issuedNft(registrar, answer);
-    if (tokenId === undefined) return fail("registrar directory");
-    if (tokenId === null) return { status: "not_registered", name: answer.name };
-
-    if (!answer.recordBoxId) return fail("record box unknown");
-    if (box?.inclusionHeight === undefined) return changed();
-    // the registrar makes the NFT the only one of its kind, so the box holding it is the record
-    if (treeHash(box.ergoTree) !== registry.recordTreeHash) fail("contract");
-    if (!holdsOnly(box.assets, tokenId)) fail("assets");
-
-    const registers = (box.additionalRegisters ?? {}) as Record<string, string | undefined>;
-    if (decodeBytes(registers.R7) !== hex.encode(utf8.decode(answer.name))) fail("name");
-    const address = decodeP2PKAddress(registers.R5) ?? fail("address");
-    const expiryHeight = decodeNumber(registers.R6);
-    if (!Number.isSafeInteger(expiryHeight)) fail("expiry");
-
-    if (expiryHeight <= height) return { status: "expired", name: answer.name };
-    if (expiryHeight > box.creationHeight + registry.maxExpiryAhead) {
-      return { status: "invalid", name: answer.name };
-    }
-
-    return {
-      status: "resolved",
-      name: answer.name,
-      address,
-      recordBoxId: box.boxId,
-      expiryHeight,
-      height
-    };
+  // a 404 says why the name doesn't resolve; one that doesn't isn't from a name resolver
+  const status = (body as { status?: unknown } | null)?.status;
+  if (!response.ok && (response.status !== 404 || !isUnresolvedStatus(status))) {
+    throw new NameLookupError("unavailable", `Name service answered ${response.status}`);
+  }
+  if (!isApiAnswer(body) || body.name !== name) {
+    throw new NameLookupError("unverified", "Unexpected name service answer");
   }
 
-  return {
-    /**
-     * Resolves a name to the address payments should go to. Throws `NameLookupError` when the
-     * name cannot be checked.
-     */
-    async resolve(input: string): Promise<NameResolution> {
-      if (!isName(input)) throw new Error(`Not a name: ${input}`);
-
-      return verify(await query(normalizeName(input)));
-    }
-  };
+  return body;
 }
 
-export const nameService = createNameService();
+async function verify(answer: ApiAnswer): Promise<NameResolution> {
+  if (answer.registry !== NAME_REGISTRY.id) {
+    throw new NameLookupError("unverified", `Unknown registry ${answer.registry}`);
+  }
+
+  let registrar: PoolBox | undefined;
+  let box: PoolBox | undefined;
+  let height: number | undefined;
+  try {
+    [registrar, box, height] = await Promise.all([
+      getBox(answer.registrarBoxId),
+      answer.recordBoxId ? getBox(answer.recordBoxId) : undefined,
+      getHeight()
+    ]);
+  } catch (e) {
+    throw new NameLookupError("unavailable", `Chain unreachable: ${String(e)}`);
+  }
+  if (height === undefined) throw new NameLookupError("unavailable", "Chain height unknown");
+
+  // a block may have spent a box since the service read the chain, so try again later
+  const changed = (): never => {
+    throw new NameLookupError("unavailable", "Name record changed since the service read it");
+  };
+  const fail = (why: string): never => {
+    throw new NameLookupError("unverified", `Name record mismatch: ${why}`);
+  };
+
+  if (registrar?.inclusionHeight === undefined) return changed();
+  const tokenId = issuedNft(registrar, answer);
+  if (tokenId === undefined) return fail("registrar directory");
+  if (tokenId === null) return { status: "not_registered", name: answer.name };
+
+  if (!answer.recordBoxId) return fail("record box unknown");
+  if (box?.inclusionHeight === undefined) return changed();
+  // the registrar makes the NFT the only one of its kind, so the box holding it is the record
+  if (treeHash(box.ergoTree) !== NAME_REGISTRY.recordTreeHash) fail("contract");
+  if (!holdsOnly(box.assets, tokenId)) fail("assets");
+
+  const registers = (box.additionalRegisters ?? {}) as Record<string, string | undefined>;
+  if (decodeBytes(registers.R7) !== hex.encode(utf8.decode(answer.name))) fail("name");
+  const address = decodeP2PKAddress(registers.R5) ?? fail("address");
+  const expiryHeight = decodeNumber(registers.R6);
+  if (!Number.isSafeInteger(expiryHeight)) fail("expiry");
+
+  if (expiryHeight <= height) return { status: "expired", name: answer.name };
+  if (expiryHeight > box.creationHeight + NAME_REGISTRY.maxExpiryAhead) {
+    return { status: "invalid", name: answer.name };
+  }
+
+  return { status: "resolved", name: answer.name, address, expiryHeight, height };
+}
+
+/**
+ * The record NFT the registrar issued for the name, `null` if it issued none: the registrar box
+ * holds the registry NFT, and the proof shows what its directory, an AVL tree of every name the
+ * registrar issued, holds for the name. `undefined` if any of that doesn't check out.
+ */
+function issuedNft(registrar: PoolBox, answer: ApiAnswer): string | null | undefined {
+  if (treeHash(registrar.ergoTree) !== NAME_REGISTRY.registrarTreeHash) return;
+  if (!holdsOnly(registrar.assets, NAME_REGISTRY.registryNftId)) return;
+
+  const registers = (registrar.additionalRegisters ?? {}) as Record<string, string | undefined>;
+  const digest = DIRECTORY_PATTERN.exec(registers.R5?.toLowerCase() ?? "")?.[1];
+  if (!digest) return;
+
+  try {
+    const key = blake2b256(utf8.decode(answer.name));
+    const proof = hex.decode(answer.proof);
+    const found = verifyAvlLookup(hex.decode(digest), proof, DIRECTORY_CONFIG, key);
+    if (!found) return;
+    return found.value ? hex.encode(found.value) : null;
+  } catch {
+    return;
+  }
+}
 
 function isUnresolvedStatus(status: unknown): status is UnresolvedNameStatus {
   return UNRESOLVED_STATUSES.includes(status as UnresolvedNameStatus);
 }
 
 function isApiAnswer(body: unknown): body is ApiAnswer {
-  const b = body as Partial<ApiAnswer>;
+  const b = (body ?? {}) as Partial<ApiAnswer>;
   return (
     typeof b.name === "string" &&
     typeof b.registry === "string" &&

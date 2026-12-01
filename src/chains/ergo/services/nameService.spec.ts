@@ -3,21 +3,21 @@ import { BatchAVLProver } from "@ergots/avltree";
 import { ErgoAddress } from "@fleet-sdk/core";
 import { blake2b256, hex, sha256, utf8 } from "@fleet-sdk/crypto";
 import { SByte, SColl, SLong } from "@fleet-sdk/serializer";
+import type { PoolBox } from "@hergmes/sdk";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { getBox, getHeight } from "@/chains/ergo/services/hergmesService";
 import names from "../../../../tests/e2e/fixtures/data/names.json";
-import {
-  type ChainBox,
-  createNameService,
-  isName,
-  NAME_REGISTRY,
-  NameLookupError,
-  normalizeName
-} from "./nameService";
+import { isName, NAME_REGISTRY, NameLookupError, nameService, normalizeName } from "./nameService";
 
 const settings = vi.hoisted(() => ({ nameServiceUrl: "https://names.mewfinance.com/api" }));
 
 vi.mock("@/chains/ergo/services/hergmesService", () => ({ getBox: vi.fn(), getHeight: vi.fn() }));
 vi.mock("@/extension/background/settings", () => ({ getSettings: async () => settings }));
+
+afterEach(() => {
+  vi.clearAllMocks();
+  vi.unstubAllGlobals();
+});
 
 const NAME = "hq3r.erg";
 const ADDRESS = "9gvDVNy1XvDeFoi4ZHn5v6u3tFRECMXGKbwuHbijJu6Z2hLQTQz";
@@ -67,7 +67,7 @@ const answer = {
   height: HEIGHT
 };
 
-const recordBox: ChainBox = {
+const recordBox: PoolBox = {
   boxId: BOX_ID,
   transactionId: "ee".repeat(32),
   index: 1,
@@ -86,7 +86,7 @@ const recordBox: ChainBox = {
   }
 };
 
-function registrarWith(digest: string, changes: Partial<ChainBox> = {}): ChainBox {
+function registrarWith(digest: string, changes: Partial<PoolBox> = {}): PoolBox {
   return {
     boxId: REGISTRAR_BOX_ID,
     transactionId: "ef".repeat(32),
@@ -122,28 +122,28 @@ function jsonResponse(status: number, body: unknown) {
 function setup({
   response = jsonResponse(200, answer) as Response | Error,
   // null: spent, or not on chain
-  registrar = registrarBox as ChainBox | null,
-  record = recordBox as ChainBox | null,
+  registrar = registrarBox as PoolBox | null,
+  record = recordBox as PoolBox | null,
   chainError = undefined as Error | undefined,
   height = HEIGHT as number | null
 } = {}) {
-  const fetch = vi.fn(async (url: string) => {
-    void url;
+  const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+    void [url, init];
     if (response instanceof Error) throw response;
     return response.clone();
   });
-  const getBox = vi.fn(async (boxId: string) => {
+  vi.stubGlobal("fetch", fetch);
+  vi.mocked(getBox).mockImplementation(async (boxId) => {
     if (chainError) throw chainError;
     if (boxId === REGISTRAR_BOX_ID) return registrar ?? undefined;
     if (boxId === BOX_ID) return record ?? undefined;
   });
-  const getHeight = vi.fn(async () => height ?? undefined);
-  const service = createNameService({ fetch, getBox, getHeight });
+  vi.mocked(getHeight).mockImplementation(async () => height ?? undefined);
 
-  return { service, fetch, getBox };
+  return { service: nameService, fetch, getBox: vi.mocked(getBox) };
 }
 
-function withBox(changes: Partial<ChainBox>, registers: Record<string, string> = {}) {
+function withBox(changes: Partial<PoolBox>, registers: Record<string, string> = {}) {
   return {
     ...recordBox,
     ...changes,
@@ -265,12 +265,12 @@ describe("name resolution", () => {
       status: "resolved",
       name: NAME,
       address: ADDRESS,
-      recordBoxId: BOX_ID,
       expiryHeight: EXPIRY,
       height: HEIGHT
     });
     expect(fetch).toHaveBeenCalledExactlyOnceWith(
-      "https://names.mewfinance.com/api/v1/resolve?name=hq3r.erg"
+      "https://names.mewfinance.com/api/v1/resolve?name=hq3r.erg",
+      { signal: expect.any(AbortSignal) }
     );
     expect(getBox.mock.calls).toEqual([[REGISTRAR_BOX_ID], [BOX_ID]]);
   });
@@ -419,7 +419,8 @@ describe("name resolution", () => {
 
       await expect(service.resolve(NAME)).resolves.toMatchObject({ status: "resolved" });
       expect(fetch).toHaveBeenCalledExactlyOnceWith(
-        "https://resolver.example/names/api/v1/resolve?name=hq3r.erg"
+        "https://resolver.example/names/api/v1/resolve?name=hq3r.erg",
+        expect.anything()
       );
     });
   });
@@ -495,7 +496,8 @@ describe("name resolution", () => {
       address: ADDRESS
     });
     expect(fetch).toHaveBeenCalledExactlyOnceWith(
-      "https://names.mewfinance.com/api/v1/resolve?name=%F0%9F%90%B1.erg"
+      "https://names.mewfinance.com/api/v1/resolve?name=%F0%9F%90%B1.erg",
+      expect.anything()
     );
   });
 

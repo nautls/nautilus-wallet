@@ -13,7 +13,6 @@ function resolved(address: string): NameResolution {
     status: "resolved",
     name: "alice.erg",
     address,
-    recordBoxId: "cc".repeat(32),
     expiryHeight: 2_000_000,
     height: 1
   };
@@ -33,8 +32,11 @@ describe("useNameLookups", () => {
     await names.lookup(" Alice.ERG");
 
     expect(resolve).toHaveBeenCalledWith("alice.erg");
-    expect(names.resolvedAddress("alice.erg")).toBe(ADDRESS);
-    expect(names.get("ALICE.erg")).toMatchObject({ state: "done", addressChanged: false });
+    expect(names.get("ALICE.erg")).toMatchObject({
+      state: "done",
+      result: { address: ADDRESS },
+      addressChanged: false
+    });
   });
 
   it("should flag an address that changed since it was shown", async () => {
@@ -44,8 +46,11 @@ describe("useNameLookups", () => {
 
     resolve.mockResolvedValueOnce(resolved(OTHER_ADDRESS));
     await names.lookup("alice.erg");
-    expect(names.get("alice.erg")).toMatchObject({ state: "done", addressChanged: true });
-    expect(names.resolvedAddress("alice.erg")).toBe(OTHER_ADDRESS);
+    expect(names.get("alice.erg")).toMatchObject({
+      state: "done",
+      result: { address: OTHER_ADDRESS },
+      addressChanged: true
+    });
 
     // once the new address was shown, looking up again confirms it
     resolve.mockResolvedValueOnce(resolved(OTHER_ADDRESS));
@@ -82,7 +87,7 @@ describe("useNameLookups", () => {
     slow.resolve(resolved(ADDRESS));
     await first;
 
-    expect(names.resolvedAddress("alice.erg")).toBe(OTHER_ADDRESS);
+    expect(names.get("alice.erg")).toMatchObject({ result: { address: OTHER_ADDRESS } });
   });
 
   it("should keep the reason a lookup failed and resolve nothing", async () => {
@@ -97,6 +102,5 @@ describe("useNameLookups", () => {
 
     await names.lookup("alice.erg");
     expect(names.get("alice.erg")).toEqual({ state: "failed", reason: "unavailable" });
-    expect(names.resolvedAddress("alice.erg")).toBeUndefined();
   });
 });
