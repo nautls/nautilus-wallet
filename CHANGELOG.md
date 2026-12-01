@@ -1,5 +1,35 @@
 # nautilus-wallet
 
+## 2.1.0-beta.0
+
+### Minor Changes
+
+- Animate balance changes and show how much the wallet balance changed. ([#418](https://github.com/nautls/nautilus-wallet/pull/418)) Thanks [@arobsn](https://github.com/arobsn)!
+- Warn when the wallet is fragmented. ([#422](https://github.com/nautls/nautilus-wallet/pull/422)) Thanks [@arobsn](https://github.com/arobsn)!
+- Copy the wallet address from the header ([#418](https://github.com/nautls/nautilus-wallet/pull/418)) Thanks [@arobsn](https://github.com/arobsn)!
+- Update SigmaUSD rates as the relay reports changes, and let a SigmaUSD swap follow one still pending. ([#418](https://github.com/nautls/nautilus-wallet/pull/418)) Thanks [@arobsn](https://github.com/arobsn)!
+- Update transaction history as the relay reports changes. ([#418](https://github.com/nautls/nautilus-wallet/pull/418)) Thanks [@arobsn](https://github.com/arobsn)!
+- Replace GraphQL server with hergmes relay. The relay server setting replaces the GraphQL server setting, and testnet builds need one set to sign and send transactions. ([#418](https://github.com/nautls/nautilus-wallet/pull/418)) Thanks [@arobsn](https://github.com/arobsn)!
+- Update balances and block height as the relay reports changes, instead of checking every few seconds. ([#418](https://github.com/nautls/nautilus-wallet/pull/418)) Thanks [@arobsn](https://github.com/arobsn)!
+- Mark the part of your balance that comes from incoming transactions not yet confirmed. ([#418](https://github.com/nautls/nautilus-wallet/pull/418)) Thanks [@arobsn](https://github.com/arobsn)!
+- Explain what canceling a transaction does in its review, including the pending transactions that spend its outputs and are canceled with it. ([#418](https://github.com/nautls/nautilus-wallet/pull/418)) Thanks [@arobsn](https://github.com/arobsn)!
+- Add a list of relay servers to choose from in settings, with the status of each. ([#428](https://github.com/nautls/nautilus-wallet/pull/428)) Thanks [@arobsn](https://github.com/arobsn)!
+- Price tokens from ErgoDEX and LithosDex pools read through the relay. ([#425](https://github.com/nautls/nautilus-wallet/pull/425)) Thanks [@arobsn](https://github.com/arobsn)!
+- Remove the 0-conf setting and always let unconfirmed assets be spent, shown in balances and served to dApps. ([#418](https://github.com/nautls/nautilus-wallet/pull/418)) Thanks [@arobsn](https://github.com/arobsn)!
+
+### Patch Changes
+
+- Sort Babel fee rates numerically with BigNumber and require post-swap box liquidity above the minimum box value. ([#426](https://github.com/nautls/nautilus-wallet/pull/426)) Thanks [@a-shannon](https://github.com/a-shannon)!
+- Fix balance change animation playing when opening the wallet or switching wallets ([#427](https://github.com/nautls/nautilus-wallet/pull/427)) Thanks [@arobsn](https://github.com/arobsn)!
+- Gate connector transaction signing on wallet loading and connected wallet ID matching, and discard superseded concurrent wallet loads. ([#426](https://github.com/nautls/nautilus-wallet/pull/426)) Thanks [@a-shannon](https://github.com/a-shannon)!
+- Skip content script injection and messaging setup on non-HTML documents. ([#426](https://github.com/nautls/nautilus-wallet/pull/426)) Thanks [@a-shannon](https://github.com/a-shannon)!
+- Use the configured network, display the signing address, and close cleanly on terminal errors in the data signing view. ([#426](https://github.com/nautls/nautilus-wallet/pull/426)) Thanks [@a-shannon](https://github.com/a-shannon)!
+- Keep the demurrage alert when switching back to a wallet shortly after it synced. ([#418](https://github.com/nautls/nautilus-wallet/pull/418)) Thanks [@arobsn](https://github.com/arobsn)!
+- Show wrong passwords under the password field instead of in a notification. ([#418](https://github.com/nautls/nautilus-wallet/pull/418)) Thanks [@arobsn](https://github.com/arobsn)!
+- Clear the SigmaUSD amounts once a swap is sent. ([#418](https://github.com/nautls/nautilus-wallet/pull/418)) Thanks [@arobsn](https://github.com/arobsn)!
+- Show an icon in notifications for sent transactions, completed actions and errors. ([#418](https://github.com/nautls/nautilus-wallet/pull/418)) Thanks [@arobsn](https://github.com/arobsn)!
+- Show notifications at the top of the popup, and show signing and password errors next to the button that failed. ([#418](https://github.com/nautls/nautilus-wallet/pull/418)) Thanks [@arobsn](https://github.com/arobsn)!
+
 ## 2.0.0
 
 ### Major Changes
