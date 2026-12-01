@@ -125,13 +125,18 @@ function addNameRecord(
   };
 }
 
-/** Serves the resolver API from `answers`; names it doesn't hold are not registered. */
+/**
+ * Serves the resolver API from `answers`; names it doesn't hold are not registered, with the
+ * registrar's proof of that.
+ */
 async function serveResolver(
   context: BrowserContext,
-  answers: () => Record<string, (() => unknown) | unknown>
+  registrar: Registrar,
+  answers: () => Record<string, (() => unknown) | unknown>,
+  url = RESOLVE_URL
 ) {
   const requests: string[] = [];
-  await context.route(RESOLVE_URL, (route) => {
+  await context.route(url, (route) => {
     const name = new URL(route.request().url()).searchParams.get("name") ?? "";
     requests.push(name);
 
@@ -141,7 +146,14 @@ async function serveResolver(
     if (answer) return route.fulfill({ json: answer });
     return route.fulfill({
       status: 404,
-      json: { error: "This name is not registered.", name, status: "not_registered" }
+      json: {
+        error: "This name is not registered.",
+        name,
+        status: "not_registered",
+        registry: "v6",
+        registrarBoxId: registrar.box.boxId,
+        proof: registrar.proofOf(name)
+      }
     });
   });
 
@@ -175,8 +187,9 @@ test.describe("send to a name", () => {
 
   test("sends to the address the name resolves to", async ({ popup, chain, context }) => {
     const page = popup.page;
-    const record = addNameRecord(chain, new Registrar(chain), RECIPIENT_ADDRESS);
-    const requests = await serveResolver(context, () => ({ [NAME]: record.answer }));
+    const registrar = new Registrar(chain);
+    const record = addNameRecord(chain, registrar, RECIPIENT_ADDRESS);
+    const requests = await serveResolver(context, registrar, () => ({ [NAME]: record.answer }));
 
     await fillRecipient(page, " Alice.ERG", "1.5");
     await expect(page.locator('[data-resolved-address="0"]')).toHaveText(
@@ -206,13 +219,17 @@ test.describe("send to a name", () => {
   test("doesn't send when a name can't be resolved", async ({ popup, chain, context }) => {
     const page = popup.page;
     const send = page.getByRole("button", { name: "Send", exact: true });
-    const record = addNameRecord(chain, new Registrar(chain), RECIPIENT_ADDRESS);
+    const registrar = new Registrar(chain);
+    const record = addNameRecord(chain, registrar, RECIPIENT_ADDRESS);
     const wrongAddress = () => ({
       ...record.answer(),
       name: "liar.erg",
       address: EXTERNAL_ADDRESS
     });
-    await serveResolver(context, () => ({ "down.erg": 502, "liar.erg": wrongAddress }));
+    await serveResolver(context, registrar, () => ({
+      "down.erg": 502,
+      "liar.erg": wrongAddress
+    }));
 
     await fillRecipient(page, "nobody.erg");
     await send.click();
@@ -222,10 +239,12 @@ test.describe("send to a name", () => {
     await send.click();
     await expect(page.getByText("Couldn't look up this name right now")).toBeVisible();
 
-    // the API names a record box that doesn't say what the API claims
+    // the API passes off alice.erg's record and proof as liar.erg's; the proof covers the whole
+    // directory here, so it shows liar.erg isn't in it
     await fillRecipient(page, "liar.erg");
     await send.click();
-    await expect(page.getByText("Couldn't confirm this name on the blockchain")).toBeVisible();
+    await expect(page.getByText("This name isn't registered")).toBeVisible();
+    await expect(page.locator('[data-resolved-address="0"]')).toHaveCount(0);
 
     await expect(page.locator('[data-resolved-address="0"]')).toHaveCount(0);
     await expect(reviewDrawer(page)).toHaveCount(0);
@@ -237,7 +256,7 @@ test.describe("send to a name", () => {
     const send = page.getByRole("button", { name: "Send", exact: true });
     const registrar = new Registrar(chain);
     let record = addNameRecord(chain, registrar, RECIPIENT_ADDRESS);
-    await serveResolver(context, () => ({ [NAME]: record.answer }));
+    await serveResolver(context, registrar, () => ({ [NAME]: record.answer }));
 
     await fillRecipient(page, NAME);
     await expect(page.locator('[data-resolved-address="0"]')).toContainText(RECIPIENT_ADDRESS);
@@ -264,7 +283,7 @@ test.describe("send to a name", () => {
     const registrar = new Registrar(chain);
     addNameRecord(chain, registrar, RECIPIENT_ADDRESS);
     const forged = addNameRecord(chain, registrar, EXTERNAL_ADDRESS, { issued: false });
-    await serveResolver(context, () => ({ [NAME]: forged.answer }));
+    await serveResolver(context, registrar, () => ({ [NAME]: forged.answer }));
 
     await fillRecipient(page, NAME);
     await page.getByRole("button", { name: "Send", exact: true }).click();
@@ -281,8 +300,9 @@ test.describe("send to a name", () => {
     context
   }) => {
     const page = popup.page;
-    const record = addNameRecord(chain, new Registrar(chain), RECIPIENT_ADDRESS);
-    const requests = await serveResolver(context, () => ({ [NAME]: record.answer }));
+    const registrar = new Registrar(chain);
+    const record = addNameRecord(chain, registrar, RECIPIENT_ADDRESS);
+    const requests = await serveResolver(context, registrar, () => ({ [NAME]: record.answer }));
 
     await fillRecipient(page, NAME);
     await expect(page.locator('[data-resolved-address="0"]')).toContainText(RECIPIENT_ADDRESS);
@@ -309,5 +329,29 @@ test.describe("send to a name", () => {
     await expect(popup.toast("Transaction sent")).toBeVisible();
     expect(paidTo(chain, RECIPIENT_ADDRESS)).toBe(false);
     expect(paidTo(chain, EXTERNAL_ADDRESS)).toBe(true);
+  });
+
+  test("asks the name resolver set in settings", async ({ popup, chain, context }) => {
+    const page = popup.page;
+    const registrar = new Registrar(chain);
+    const record = addNameRecord(chain, registrar, RECIPIENT_ADDRESS);
+    const answers = () => ({ [NAME]: record.answer });
+    const usual = await serveResolver(context, registrar, answers);
+    const own = await serveResolver(
+      context,
+      registrar,
+      answers,
+      "https://resolver.test/names/api/v1/resolve?**"
+    );
+
+    await popup.goto("/settings");
+    await page.locator("#name-service-url").fill("https://resolver.test/names/api/");
+    await expect(page.locator("[data-form-error]")).toHaveCount(0);
+
+    await popup.navigate("send");
+    await fillRecipient(page, NAME);
+    await expect(page.locator('[data-resolved-address="0"]')).toContainText(RECIPIENT_ADDRESS);
+    expect(own).toContain(NAME);
+    expect(usual).toEqual([]);
   });
 });

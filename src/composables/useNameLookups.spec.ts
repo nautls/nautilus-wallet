@@ -3,6 +3,7 @@ import { NameLookupError, NameResolution } from "@/chains/ergo/services/nameServ
 import { useNameLookups } from "./useNameLookups";
 
 vi.mock("@/chains/ergo/services/hergmesService", () => ({ getBox: vi.fn(), getHeight: vi.fn() }));
+vi.mock("@/extension/background/settings", () => ({ getSettings: vi.fn() }));
 
 const ADDRESS = "9gvDVNy1XvDeFoi4ZHn5v6u3tFRECMXGKbwuHbijJu6Z2hLQTQz";
 const OTHER_ADDRESS = "9fJiyM6A77VGoN6rNy6dYzYdaJ5JqLKfChoX1QXCYS6kPs4bXBp";

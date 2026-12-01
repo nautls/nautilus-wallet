@@ -13,6 +13,7 @@ export const DEFAULT_SETTINGS = {
   customRelays: [] as string[],
   explorerUrl: MAINNET ? "https://explorer.ergoplatform.com" : "https://testnet.ergoplatform.com",
   ipfsGateway: "https://ipfs.io/ipfs/",
+  nameServiceUrl: "https://names.mewfinance.com/api",
   hideBalances: false,
   blacklistedTokensLists: ["nsfw", "scam"],
   locale: "auto" as const,

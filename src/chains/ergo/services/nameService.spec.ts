@@ -3,7 +3,7 @@ import { BatchAVLProver } from "@ergots/avltree";
 import { ErgoAddress } from "@fleet-sdk/core";
 import { blake2b256, hex, sha256, utf8 } from "@fleet-sdk/crypto";
 import { SByte, SColl, SLong } from "@fleet-sdk/serializer";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import names from "../../../../tests/e2e/fixtures/data/names.json";
 import {
   type ChainBox,
@@ -14,7 +14,10 @@ import {
   normalizeName
 } from "./nameService";
 
+const settings = vi.hoisted(() => ({ nameServiceUrl: "https://names.mewfinance.com/api" }));
+
 vi.mock("@/chains/ergo/services/hergmesService", () => ({ getBox: vi.fn(), getHeight: vi.fn() }));
+vi.mock("@/extension/background/settings", () => ({ getSettings: async () => settings }));
 
 const NAME = "hq3r.erg";
 const ADDRESS = "9gvDVNy1XvDeFoi4ZHn5v6u3tFRECMXGKbwuHbijJu6Z2hLQTQz";
@@ -281,13 +284,6 @@ describe("name resolution", () => {
     ["a proof that doesn't decode", withProof("00")],
     ["a proof against another directory", { registrar: registrarWith(otherDirectory.digest) }],
     [
-      "a directory without the name",
-      {
-        registrar: registrarWith(otherDirectory.digest),
-        ...withProof(otherDirectory.proofOf(NAME))
-      }
-    ],
-    [
       "a directory that maps the name to another NFT",
       { registrar: registrarWith(remapped.digest), ...withProof(remapped.proofOf(NAME)) }
     ],
@@ -347,17 +343,86 @@ describe("name resolution", () => {
     }
   );
 
-  it.each(["not_registered", "expired", "invalid"])(
-    "should report a %s name without reading the chain",
-    async (status) => {
-      const { service, getBox } = setup({
-        response: jsonResponse(404, { error: "", name: NAME, status })
-      });
+  const notFound = (name: string, status: string, fields: object = {}) =>
+    jsonResponse(404, {
+      error: "",
+      name,
+      status,
+      registry: "v6",
+      registrarBoxId: REGISTRAR_BOX_ID,
+      proof: directory.proofOf(name),
+      ...fields
+    });
 
-      await expect(service.resolve(NAME)).resolves.toEqual({ status, name: NAME });
-      expect(getBox).not.toHaveBeenCalled();
-    }
-  );
+  it("should confirm a name isn't registered by the directory's proof", async () => {
+    const { service, getBox } = setup({ response: notFound("nobody.erg", "not_registered") });
+
+    await expect(service.resolve("nobody.erg")).resolves.toEqual({
+      status: "not_registered",
+      name: "nobody.erg"
+    });
+    expect(getBox.mock.calls).toEqual([[REGISTRAR_BOX_ID]]);
+  });
+
+  it("should not take the service's word that a name in the directory isn't registered", async () => {
+    const { service } = setup({ response: notFound(NAME, "not_registered") });
+    expect(await lookupError(service.resolve(NAME))).toBe("unverified");
+  });
+
+  it("should report a name the directory doesn't hold as not registered", async () => {
+    const { service } = setup({
+      registrar: registrarWith(otherDirectory.digest),
+      ...withProof(otherDirectory.proofOf(NAME))
+    });
+    await expect(service.resolve(NAME)).resolves.toEqual({ status: "not_registered", name: NAME });
+  });
+
+  it.each([
+    ["expired", { height: EXPIRY }, "expired"],
+    ["expired", {}, "resolved"],
+    ["invalid", { record: withBox({ creationHeight: EXPIRY - 789_841 }) }, "invalid"]
+  ])("should check a %s answer on the record box", async (status, chain, expected) => {
+    const response = notFound(NAME, status, { tokenId: TOKEN_ID, recordBoxId: BOX_ID });
+    const { service } = setup({ response, ...chain });
+    await expect(service.resolve(NAME)).resolves.toMatchObject({ status: expected, name: NAME });
+  });
+
+  it("should fail on a negative answer without a proof", async () => {
+    const response = jsonResponse(404, { error: "", name: NAME, status: "not_registered" });
+    expect(await lookupError(setup({ response }).service.resolve(NAME))).toBe("unverified");
+  });
+
+  it("should fail on a name in the directory without its record box", async () => {
+    const response = notFound(NAME, "invalid", { tokenId: TOKEN_ID, recordBoxId: null });
+    expect(await lookupError(setup({ response }).service.resolve(NAME))).toBe("unverified");
+  });
+
+  it("should take the address and expiry from the record box, not the answer", async () => {
+    const { service } = setup({
+      record: withBox({}, { R5: p2pkRegister(OTHER_ADDRESS), R6: longRegister(EXPIRY + 1) })
+    });
+    await expect(service.resolve(NAME)).resolves.toMatchObject({
+      status: "resolved",
+      address: OTHER_ADDRESS,
+      expiryHeight: EXPIRY + 1
+    });
+  });
+
+  describe("with another resolver in settings", () => {
+    afterEach(() => {
+      settings.nameServiceUrl = "https://names.mewfinance.com/api";
+    });
+
+    it("should ask it", async () => {
+      settings.nameServiceUrl = "https://resolver.example/names/api/";
+      const { service, fetch } = setup();
+
+      await expect(service.resolve(NAME)).resolves.toMatchObject({ status: "resolved" });
+      expect(fetch).toHaveBeenCalledExactlyOnceWith(
+        "https://resolver.example/names/api/v1/resolve?name=hq3r.erg"
+      );
+    });
+  });
 
   it.each([
     ["a stale index", jsonResponse(502, { error: "stale" })],
@@ -372,8 +437,7 @@ describe("name resolution", () => {
 
   it.each([
     ["another name", { ...answer, name: "other.erg" }],
-    ["a malformed address", { ...answer, address: "not-an-address" }],
-    ["a missing token id", { ...answer, tokenId: undefined }],
+    ["a malformed record box id", { ...answer, recordBoxId: "abc" }],
     ["an unknown registry", { ...answer, registry: "v7" }],
     ["the retired V5 registry", { ...answer, registry: "v5" }],
     ["no registrar box", { ...answer, registrarBoxId: undefined }],
@@ -396,9 +460,8 @@ describe("name resolution", () => {
     ["another NFT", withBox({ assets: [{ tokenId: OTHER_TOKEN_ID, amount: "1" }] })],
     ["another name", withBox({}, { R7: bytesRegister("other.erg") })],
     ["a name with a variation selector", withBox({}, { R7: bytesRegister("hq3r\uFE0F.erg") })],
-    ["another address", withBox({}, { R5: p2pkRegister(OTHER_ADDRESS) })],
     ["an unreadable address", withBox({}, { R5: "0e00" })],
-    ["another expiry", withBox({}, { R6: longRegister(EXPIRY + 1) })]
+    ["an unreadable expiry", withBox({}, { R6: "0e00" })]
   ])("should fail when the record box has %s", async (_, record) => {
     const { service } = setup({ record });
     expect(await lookupError(service.resolve(NAME))).toBe("unverified");

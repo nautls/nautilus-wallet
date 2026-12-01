@@ -81,6 +81,7 @@ const transportsDisplayName = new Map([
 const explorerUrl = ref(app.settings.explorerUrl);
 const relayUrl = ref(app.settings.relayUrl);
 const ipfsGateway = ref(app.settings.ipfsGateway);
+const nameServiceUrl = ref(app.settings.nameServiceUrl);
 
 const nsfwBlacklist = computedBlacklist("nsfw");
 const scamBlacklist = computedBlacklist("scam");
@@ -120,6 +121,11 @@ watch(relayUrl, async (url) => {
 watch(ipfsGateway, async (url) => {
   const { valid } = await r$.ipfsGateway.$validate();
   if (valid && url === ipfsGateway.value) app.settings.ipfsGateway = url;
+});
+
+watch(nameServiceUrl, async (url) => {
+  const { valid } = await r$.nameServiceUrl.$validate();
+  if (valid && url === nameServiceUrl.value) app.settings.nameServiceUrl = url;
 });
 
 function selectCurrency(currency: string) {
@@ -180,7 +186,7 @@ function relayStatus(url: string): Promise<Status | undefined> {
 }
 
 const { r$ } = useRegle(
-  { explorerUrl, relayUrl, ipfsGateway },
+  { explorerUrl, relayUrl, ipfsGateway, nameServiceUrl },
   {
     explorerUrl: {
       required: withMessage(required, () => t("settings.global.requiredExplorer")),
@@ -210,6 +216,10 @@ const { r$ } = useRegle(
     },
     ipfsGateway: {
       required: withMessage(required, () => t("settings.global.requiredIpfs")),
+      validUrl
+    },
+    nameServiceUrl: {
+      required: withMessage(required, () => t("settings.global.requiredNameService")),
       validUrl
     }
   },
@@ -410,6 +420,12 @@ const { r$ } = useRegle(
         <FormField :validation="r$.ipfsGateway">
           <Label for="ipfs-gateway">{{ t("settings.global.ipfsGateway") }}</Label>
           <Input id="ipfs-gateway" v-model="ipfsGateway" />
+        </FormField>
+
+        <FormField v-if="MAINNET" :validation="r$.nameServiceUrl">
+          <Label for="name-service-url">{{ t("settings.global.nameService") }}</Label>
+          <Input id="name-service-url" v-model="nameServiceUrl" />
+          <template #description>{{ t("settings.global.nameServiceDesc") }}</template>
         </FormField>
       </CardContent>
     </Card>

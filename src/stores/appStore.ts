@@ -25,6 +25,8 @@ export type Settings = {
   customRelays: string[];
   explorerUrl: string;
   ipfsGateway: string;
+  /** Root of the name resolver's API, which serves `/v1/resolve`. */
+  nameServiceUrl: string;
   hideBalances: boolean;
   blacklistedTokensLists: string[];
   locale: Locale | "auto";
