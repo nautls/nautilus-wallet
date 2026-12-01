@@ -103,6 +103,46 @@ export function chainedOn(txId: string, pending: readonly MempoolTransaction[]):
 }
 
 /**
+ * Orders pending txs so each one sits right above a tx it spends from, keeping the given order
+ * otherwise. A tx spent by several waits under the last of them.
+ */
+export function chainOrder(
+  txIds: readonly string[],
+  parentsOf: (txId: string) => readonly string[]
+): string[] {
+  const listed = new Set(txIds);
+  const parents = new Map(txIds.map((id) => [id, parentsOf(id).filter((x) => listed.has(x))]));
+  const children = new Map<string, number>();
+  for (const ids of parents.values()) {
+    for (const id of ids) children.set(id, (children.get(id) ?? 0) + 1);
+  }
+
+  const order: string[] = [];
+  const place = (txId: string) => {
+    if (order.includes(txId)) return;
+    order.push(txId);
+    for (const parent of parents.get(txId) ?? []) {
+      const left = (children.get(parent) ?? 1) - 1;
+      children.set(parent, left);
+      if (left === 0) place(parent);
+    }
+  };
+
+  for (const txId of txIds) if (!children.get(txId)) place(txId);
+  for (const txId of txIds) place(txId);
+  return order;
+}
+
+/** The pending txs whose outputs `tx` spends, so it can't confirm before them. */
+export function parentsOf(
+  tx: MempoolTransaction,
+  pending: readonly MempoolTransaction[]
+): string[] {
+  const spent = new Set(tx.inputs.map((x) => x.transactionId));
+  return pending.filter((x) => x.id !== tx.id && spent.has(x.id)).map((x) => x.id);
+}
+
+/**
  * How far a history still paging is read: its oldest confirmed tx's height, or `Infinity`
  * before it has read one, as anything may come next. `-Infinity` once it is done.
  */

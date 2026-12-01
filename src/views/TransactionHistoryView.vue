@@ -45,7 +45,7 @@ const { open: openTransactionSignDialog } = useProgrammaticDialog(TransactionSig
 const assets = useAssetsStore();
 const chain = useChainStore();
 const app = useAppStore();
-const { items, loading, available, failed, end, more, retry, chainedOn } = useTxHistory();
+const { items, loading, available, failed, end, more, retry, chainedOn, waitsOn } = useTxHistory();
 const { t, d, n } = useI18n();
 
 const expanded = reactive(new Set<string>());
@@ -64,6 +64,13 @@ const groups = computed(() => {
       result.push(group);
     }
     group.rows.push(row(tx));
+  }
+
+  for (const { rows } of result) {
+    for (let i = 0; i < rows.length - 1; i++) {
+      const [a, b] = [rows[i], rows[i + 1]];
+      a.linkNext = a.waits.includes(b.tx.transactionId) || b.waits.includes(a.tx.transactionId);
+    }
   }
 
   return result;
@@ -86,8 +93,15 @@ function row(tx: TransactionSummary) {
     entries: collapsed ? entries.slice(0, ASSET_LIMIT) : entries,
     hidden: collapsed ? entries.length - ASSET_LIMIT : 0,
     kind: kindOf(entries),
-    status: statusOf(tx)
+    status: statusOf(tx),
+    waits: tx.height === undefined ? waitsOn(tx.transactionId) : [],
+    chained: tx.cancelable ? chainedOn(tx.transactionId).length : 0,
+    linkNext: false
   };
+}
+
+function shortId(txId: string): string {
+  return formatter.string.shorten(txId, 7, "none");
 }
 
 function dayLabel(date: Date, today: Date): string {
@@ -144,13 +158,12 @@ function positive(n: BigNumber): BigNumber {
 }
 
 function cancelTransaction(tx: TransactionSummary) {
-  const shorten = (txId: string) => formatter.string.shorten(txId, 7, "none");
   const chained = chainedOn(tx.transactionId);
-  const txIds = chained.map(shorten).join(", ");
+  const txIds = chained.map(shortId).join(", ");
 
   openTransactionSignDialog({
     transactionBuilder: () => createRBFCancellationTransaction(tx.transactionId),
-    notice: t("transaction.history.cancelNotice", { txId: shorten(tx.transactionId) }),
+    notice: t("transaction.history.cancelNotice", { txId: shortId(tx.transactionId) }),
     warning: chained.length
       ? t("transaction.history.cancelsChained", { count: chained.length, txIds }, chained.length)
       : undefined
@@ -173,11 +186,17 @@ function cancelTransaction(tx: TransactionSummary) {
 
               <ol class="divide-border flex flex-col divide-y">
                 <li
-                  v-for="{ tx, entries, hidden, kind, status } in group.rows"
+                  v-for="{ tx, entries, hidden, kind, status, chained, linkNext } in group.rows"
                   :key="tx.transactionId"
                   :data-tx-id="tx.transactionId"
-                  class="flex gap-3 py-4"
+                  class="relative flex gap-3 py-4"
                 >
+                  <span
+                    v-if="linkNext"
+                    aria-hidden="true"
+                    data-chain-link
+                    class="bg-warning absolute top-13 -bottom-3 left-4 w-px"
+                  />
                   <div aria-hidden="true" class="relative size-8 shrink-0">
                     <span
                       v-if="tx.height === undefined"
@@ -226,12 +245,12 @@ function cancelTransaction(tx: TransactionSummary) {
                         external
                         :aria-label="
                           t('transaction.history.txTitle', {
-                            txId: formatter.string.shorten(tx.transactionId, 7, 'none')
+                            txId: shortId(tx.transactionId)
                           })
                         "
                         :href="getTransactionExplorerUrl(tx.transactionId)"
                       >
-                        {{ formatter.string.shorten(tx.transactionId, 7, "none") }}
+                        {{ shortId(tx.transactionId) }}
                       </Link>
                     </div>
 
@@ -274,7 +293,7 @@ function cancelTransaction(tx: TransactionSummary) {
                       class="mt-3 w-auto self-start"
                       @click="cancelTransaction(tx)"
                     >
-                      {{ t("common.cancel") }}
+                      {{ t("transaction.history.cancelTxs", { count: chained + 1 }, chained + 1) }}
                     </TxActionButton>
                   </div>
                 </li>

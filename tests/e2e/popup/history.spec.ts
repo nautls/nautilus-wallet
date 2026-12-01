@@ -150,10 +150,18 @@ test.describe("transaction history", () => {
     await popup.navigate("history");
     const drawer = page.getByRole("dialog").filter({ hasText: "Transaction review" });
 
-    await page
-      .locator(`[data-tx-id="${first.id}"]`)
-      .getByRole("button", { name: "Cancel" })
-      .click();
+    // the dependent tx sits right above the one it spends from, linked to it, and the parent's
+    // cancel counts both
+    const firstRow = page.locator(`[data-tx-id="${first.id}"]`);
+    const secondRow = page.locator(`[data-tx-id="${second.id}"]`);
+    await expect(page.locator("[data-tx-id]").nth(0)).toHaveAttribute("data-tx-id", second.id);
+    await expect(page.locator("[data-tx-id]").nth(1)).toHaveAttribute("data-tx-id", first.id);
+    await expect(page.locator("[data-chain-link]")).toHaveCount(1);
+    await expect(secondRow.locator("[data-chain-link]")).toHaveCount(1);
+    await expect(firstRow.getByRole("button", { name: "Cancel 2 transactions" })).toBeVisible();
+    await expect(secondRow.getByRole("button", { name: "Cancel", exact: true })).toBeVisible();
+
+    await firstRow.getByRole("button", { name: "Cancel" }).click();
     await expect(drawer.locator("#tx-sign-notice")).toContainText(
       `This replaces transaction ${first.id.slice(0, 7)}`
     );

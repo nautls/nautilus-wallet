@@ -6,9 +6,11 @@ import { useRelayStore } from "@/stores/relayStore";
 import { getPendingTransaction } from "@/chains/ergo/services/hergmesService";
 import {
   chainedOn as chainedOnPending,
+  chainOrder,
   isCancelable,
   mergeHistories,
-  oldestHeight
+  oldestHeight,
+  parentsOf
 } from "@/chains/ergo/transaction/history";
 import { log } from "@/common/logger";
 import { AddressState } from "@/types/internal";
@@ -38,6 +40,7 @@ export function useTxHistory() {
    */
   const pending = shallowRef(new Map<string, MempoolTransaction | null>());
   const reading = new Set<string>();
+  const inFlight = shallowRef(0);
   let generation = 0;
 
   const usedAddresses = computed(() =>
@@ -101,6 +104,7 @@ export function useTxHistory() {
     opened = undefined;
     generation++;
     reading.clear();
+    inFlight.value = 0;
     pending.value = new Map();
     version.value++;
   }
@@ -142,6 +146,7 @@ export function useTxHistory() {
   async function readPending(txId: string) {
     const started = generation;
     reading.add(txId);
+    inFlight.value++;
     try {
       const tx = await getPendingTransaction(txId);
       if (started !== generation) return;
@@ -149,7 +154,10 @@ export function useTxHistory() {
     } catch (e) {
       log.error(`Failed to read pending transaction ${txId}`, e);
     } finally {
-      if (started === generation) reading.delete(txId);
+      if (started === generation) {
+        reading.delete(txId);
+        inFlight.value--;
+      }
     }
   }
 
@@ -157,19 +165,39 @@ export function useTxHistory() {
     () => new Set(wallet.addresses.map((x) => ErgoAddress.decodeUnsafe(x.script).ergoTree))
   );
 
-  /** The merged items, a pending tx cancelable by its inputs and outputs once they are read. */
-  const items = computed(() =>
-    merged.value.items.map((tx) => {
-      const read = tx.height === undefined ? pending.value.get(tx.transactionId) : undefined;
-      if (read === undefined) return tx;
-      return { ...tx, cancelable: read !== null && isCancelable(read, ownTrees.value) };
-    })
-  );
+  /**
+   * The merged items, a pending tx cancelable by its inputs and outputs once every pending tx
+   * is read, and chained pending txs side by side.
+   */
+  const items = computed(() => {
+    const settled = inFlight.value === 0;
+    const list = merged.value.items.map((tx) => {
+      if (tx.height !== undefined) return tx;
+      const read = pending.value.get(tx.transactionId);
+      if (read === undefined) return settled ? tx : { ...tx, cancelable: false };
+      return { ...tx, cancelable: settled && read !== null && isCancelable(read, ownTrees.value) };
+    });
+
+    const unconfirmed = list.filter((x) => x.height === undefined);
+    if (unconfirmed.length < 2) return list;
+    const byId = new Map(unconfirmed.map((x) => [x.transactionId, x]));
+    const order = chainOrder([...byId.keys()], waitsOn).map((id) => byId.get(id)!);
+    return [...order, ...list.filter((x) => x.height !== undefined)];
+  });
 
   /** The wallet's pending txs that canceling `txId` drops too, as they spend its outputs. */
   function chainedOn(txId: string): string[] {
-    const read = [...pending.value.values()].filter((x): x is MempoolTransaction => !!x);
-    return chainedOnPending(txId, read);
+    return chainedOnPending(txId, readPendings());
+  }
+
+  /** The wallet's pending txs that `txId` spends outputs of, so it waits on them to confirm. */
+  function waitsOn(txId: string): string[] {
+    const tx = pending.value.get(txId);
+    return tx ? parentsOf(tx, readPendings()) : [];
+  }
+
+  function readPendings(): MempoolTransaction[] {
+    return [...pending.value.values()].filter((x): x is MempoolTransaction => !!x);
   }
 
   /**
@@ -239,6 +267,7 @@ export function useTxHistory() {
     available: computed(() => !!relayStore.relay),
     more,
     retry,
-    chainedOn
+    chainedOn,
+    waitsOn
   };
 }
