@@ -24,6 +24,8 @@ The first run needs a browser: `pnpm exec playwright install chromium`.
   - `headers.json`: 10 mainnet block headers as the relay's `/v1/headers` serves them, needed to
     build the signing context.
   - `sigmausd.json`: mainnet snapshot of the SigmaUSD bank and oracle boxes.
+  - `names.json`: the Mew Names registrar and record contract trees and the registry NFT, from
+    which `send-to-name.spec.ts` builds a registrar box holding its own test directory of names.
   - `wallets.ts`: deterministic test wallets and address/xpub derivation helpers.
   - `test.ts`: the `chain`, `context`, `extensionId`, `popup` and `dapp` fixtures. Every test gets
     a fresh browser profile.

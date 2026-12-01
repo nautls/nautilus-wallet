@@ -10,6 +10,7 @@ import {
   getAddressBalances,
   getAssetsMetadata,
   getBalances,
+  getBox,
   getHeaders,
   getHeight,
   getBoxSummary,
@@ -293,6 +294,26 @@ describe("getSpendableBoxes", () => {
       { ...BOX, confirmed: true },
       { ...BOX, boxId: "c".repeat(64), confirmed: false }
     ]);
+  });
+});
+
+describe("getBox", () => {
+  it("should read a box a tx can spend now", async () => {
+    reply(`GET /v1/boxes/${BOX.boxId}`, json({ ...BOX, inclusionHeight: 9 }));
+    expect(await getBox(BOX.boxId)).toEqual({ ...BOX, inclusionHeight: 9 });
+  });
+
+  it("should be undefined for a spent or unknown box", async () => {
+    reply(
+      `GET /v1/boxes/${BOX.boxId}`,
+      json({ error: "box_not_found", message: "not found" }, 404)
+    );
+    expect(await getBox(BOX.boxId)).toBeUndefined();
+  });
+
+  it("should throw when the relay fails", async () => {
+    reply(`GET /v1/boxes/${BOX.boxId}`, json({ error: "node_error", message: "node down" }, 500));
+    await expect(getBox(BOX.boxId)).rejects.toThrow();
   });
 });
 

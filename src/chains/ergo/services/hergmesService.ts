@@ -1,6 +1,7 @@
 import type { BlockHeader, Box, SignedTransaction } from "@fleet-sdk/common";
 import {
   type MempoolTransaction,
+  type PoolBox,
   RelayError,
   RestClient,
   type Status,
@@ -129,6 +130,19 @@ export async function submitTransaction(signedTransaction: SignedTransaction): P
 export async function getPendingTransaction(txId: string): Promise<MempoolTransaction | undefined> {
   try {
     return await (await rest()).mempoolTransaction(txId);
+  } catch (e) {
+    if (e instanceof RelayError && e.status === 404) return;
+    throw e;
+  }
+}
+
+/**
+ * A box a tx can spend now, with its `inclusionHeight` once confirmed; `undefined` if it is
+ * spent or the relay doesn't know it.
+ */
+export async function getBox(boxId: string): Promise<PoolBox | undefined> {
+  try {
+    return await (await rest()).box(boxId);
   } catch (e) {
     if (e instanceof RelayError && e.status === 404) return;
     throw e;

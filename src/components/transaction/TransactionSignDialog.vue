@@ -23,6 +23,10 @@ interface Props {
   notice?: string;
   /** A consequence of signing the user could regret, set apart from the notice to be noticed. */
   warning?: string;
+  /** Names the user typed, keyed by the address each one resolved to. */
+  addressNames?: Record<string, string>;
+  /** Runs once the user confirms, right before signing. Signing stops if it throws. */
+  beforeSign?: () => Promise<void>;
 }
 
 interface Emits {
@@ -145,6 +149,8 @@ defineExpose({ open: () => setOpened(true), close: () => setOpened(false) });
       <TransactionSign
         :transaction="transaction"
         :loading="loading"
+        :address-names="props.addressNames"
+        :before-sign="props.beforeSign"
         @success="onSuccess"
         @fail="onFail"
         @refused="setOpened(false)"

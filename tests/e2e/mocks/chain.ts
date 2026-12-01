@@ -454,6 +454,13 @@ export class MockChain {
       return json({ asOf, items: items.slice(0, limit), nextCursor: null });
     }
 
+    const box = url.pathname.match(/^\/v1\/boxes\/([^/]+)$/);
+    if (request.method() === "GET" && box) {
+      const found = this.#box(box[1]);
+      if (!found) return json({ error: "box_not_found", message: "no such unspent box" }, 404);
+      return json(found);
+    }
+
     const balance = url.pathname.match(/^\/v1\/addresses\/([^/]+)\/balance$/);
     if (request.method() === "GET" && balance) {
       return json({
@@ -612,6 +619,16 @@ export class MockChain {
         spent: tx.inputs.filter((i) => matches(i.box)).map((i) => i.box.boxId)
       }))
       .filter((tx) => tx.created.length > 0 || tx.spent.length > 0);
+  }
+
+  /** A box a tx can spend now: confirmed, with its inclusion height, or a mempool output. */
+  #box(boxId: string) {
+    const spent = new Set(this.#mempool.flatMap((tx) => tx.inputs.map((i) => i.box.boxId)));
+    if (spent.has(boxId)) return;
+
+    const confirmed = this.#unspent.find((b) => b.boxId === boxId);
+    if (confirmed) return { ...confirmed, inclusionHeight: confirmed.creationHeight };
+    return this.#mempool.flatMap((tx) => tx.outputs).find((b) => b.boxId === boxId);
   }
 
   /** Confirmed boxes and mempool outputs of `address`, less what mempool txs spend. */

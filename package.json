@@ -30,6 +30,7 @@
   },
   "dependencies": {
     "@download/blockies": "^1.0.3",
+    "@ergots/avltree": "^0.7.0",
     "@fleet-sdk/ageusd-plugin": "^0.1.23",
     "@fleet-sdk/babel-fees-plugin": "^0.1.26",
     "@fleet-sdk/common": "^0.10.0",

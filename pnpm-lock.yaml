@@ -26,6 +26,9 @@ importers:
       '@download/blockies':
         specifier: ^1.0.3
         version: 1.0.3
+      '@ergots/avltree':
+        specifier: ^0.7.0
+        version: 0.7.0
       '@fleet-sdk/ageusd-plugin':
         specifier: ^0.1.23
         version: 0.1.23
@@ -543,6 +546,10 @@ packages:
   '@emnapi/wasi-threads@1.2.2':
     resolution: {integrity: sha512-c95qOXkHdydNKhscBTebqEC1CVAZpyqOfVfBzQ1qgzyl3gfeldUjIggDbIZgDKsHLgnsM+igH7TJ/eAasaVuMA==}
 
+  '@ergots/avltree@0.7.0':
+    resolution: {integrity: sha512-KnAzWrQ2jcnCIB+fCLmtANgBhLTlRNiaL/rfHKxnz5DPa4xFnAEmbUHXJg6n+n/PghK4i1SlvaA88nj4YeH3zA==}
+    engines: {node: '>=20'}
+
   '@esbuild/aix-ppc64@0.25.12':
     resolution: {integrity: sha512-Hhmwd6CInZ3dwpuGTF8fJG6yoWmsToE+vYgD4nytZVxcu1ulHpUQRAB1UJ8+N1Am3Mz4+xOByoQoSZf4D+CpkA==}
     engines: {node: '>=18'}
@@ -1014,6 +1021,10 @@ packages:
   '@noble/hashes@1.8.0':
     resolution: {integrity: sha512-jCs9ldd7NwzpgXDIf6P3+NrHh9/sD6CQdxHyjQI+h/6rDNo88ypBxxz45UDuZHz9r3tNz7N/VInSVoVdtXEI4A==}
     engines: {node: ^14.21.3 || >=16}
+
+  '@noble/hashes@2.2.0':
+    resolution: {integrity: sha512-IYqDGiTXab6FniAgnSdZwgWbomxpy9FtYvLKs7wCUs2a8RkITG+DFGO1DM9cr+E3/RgADRpFjrKVaJ1z6sjtEg==}
+    engines: {node: '>= 20.19.0'}
 
   '@nodelib/fs.scandir@2.1.5':
     resolution: {integrity: sha512-vq24Bq3ym5HEQm2NKCr3yXDwjc7vTsEThRDnkp2DK9p1uqLR+DHurm/NOTo0KG7HYHU7eppKZj3MyqYuMBf62g==}
@@ -5179,6 +5190,10 @@ snapshots:
       tslib: 2.9.1
     optional: true
 
+  '@ergots/avltree@0.7.0':
+    dependencies:
+      '@noble/hashes': 2.2.0
+
   '@esbuild/aix-ppc64@0.25.12':
     optional: true
 
@@ -5617,6 +5632,8 @@ snapshots:
       '@noble/hashes': 1.8.0
 
   '@noble/hashes@1.8.0': {}
+
+  '@noble/hashes@2.2.0': {}
 
   '@nodelib/fs.scandir@2.1.5':
     dependencies:
