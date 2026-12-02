@@ -14,6 +14,8 @@ import { IAssetInfo } from "@/types/database";
 import { AssetStandard, AssetSubtype, AssetType } from "@/types/internal";
 
 export type SpendableBox = Box<string> & { confirmed: boolean };
+/** `pending` while the mint is in the mempool: it can still be dropped or replaced, so don't store it. */
+export type FetchedAssetInfo = IAssetInfo & { pending?: true };
 export type Balances = { nanoErgs: bigint; tokens: Map<string, bigint> };
 export type AddressBalance = {
   address: string;
@@ -96,7 +98,9 @@ export async function getHeaders(): Promise<BlockHeader[]> {
  * Resolves to `undefined` only if the relay couldn't be asked, or didn't answer in time, so
  * callers can try again; tokens the relay doesn't know are left out.
  */
-export async function getAssetsMetadata(tokenIds: string[]): Promise<IAssetInfo[] | undefined> {
+export async function getAssetsMetadata(
+  tokenIds: string[]
+): Promise<FetchedAssetInfo[] | undefined> {
   try {
     const signal = AbortSignal.timeout(METADATA_TIMEOUT_MS);
     const { items } = await (await rest()).tokens(tokenIds, { signal });
@@ -288,8 +292,8 @@ export function isSupportedRelayVersion(version: string): boolean {
   return true;
 }
 
-function parseTokenMetadata(token: TokenMetadata): IAssetInfo {
-  const info: IAssetInfo = {
+function parseTokenMetadata(token: TokenMetadata): FetchedAssetInfo {
+  const info: FetchedAssetInfo = {
     id: token.tokenId,
     mintingBoxId: "",
     mintingTransactionId: token.mintingTxId,
@@ -298,6 +302,7 @@ function parseTokenMetadata(token: TokenMetadata): IAssetInfo {
     type: AssetType.Unknown,
     standard: AssetStandard.Unstandardized
   };
+  if (token.pending) info.pending = true;
 
   if (token.standard !== "eip-4") return info;
 

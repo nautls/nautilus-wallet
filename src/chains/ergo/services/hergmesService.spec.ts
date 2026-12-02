@@ -192,6 +192,26 @@ describe("token metadata", () => {
     ]);
   });
 
+  it("should mark only tokens whose mint is pending", async () => {
+    const token = { mintingTxId: "m", emission: "1", standard: "none" };
+    const eip4 = { ...token, standard: "eip-4", metadata: { name: "B", decimals: 2 } };
+    reply(
+      "GET /v1/tokens/metadata",
+      json({
+        items: [
+          { ...token, tokenId: "t1", pending: true },
+          { ...eip4, tokenId: "t2", pending: true },
+          { ...token, tokenId: "t3" }
+        ]
+      })
+    );
+
+    const [plain, standard, confirmed] = (await getAssetsMetadata(["t1", "t2", "t3"]))!;
+    expect(plain.pending).toBe(true);
+    expect(standard.pending).toBe(true);
+    expect(confirmed).not.toHaveProperty("pending");
+  });
+
   it("should be empty when nothing is known and undefined when the request fails", async () => {
     reply("GET /v1/tokens/metadata", json({ items: [] }));
     expect(await getAssetsMetadata(["t3"])).toEqual([]);
