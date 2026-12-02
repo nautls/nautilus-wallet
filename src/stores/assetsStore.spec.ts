@@ -9,7 +9,8 @@ import { AssetType } from "@/types/internal";
 import { useAssetsStore } from "./assetsStore";
 
 const mocks = vi.hoisted(() => ({
-  initialRelay: { tip: { height: 100 } } as object | undefined,
+  initialRelay: undefined as object | undefined,
+  tipListeners: new Set<() => void>(),
   relay: { relay: undefined as object | undefined },
   getAssetsMetadata: vi.fn(),
   getAnyOf: vi.fn(),
@@ -61,6 +62,14 @@ vi.mock("@/database/assetInfoDbService", () => ({
   assetInfoDbService: { getAnyOf: mocks.getAnyOf, bulkPut: mocks.bulkPut }
 }));
 
+const mockRelay = () => ({
+  tip: { height: 100 },
+  onTip: (listener: () => void) => {
+    mocks.tipListeners.add(listener);
+    return () => mocks.tipListeners.delete(listener);
+  }
+});
+
 const tokenA: IAssetInfo = {
   id: "a",
   mintingBoxId: "",
@@ -73,6 +82,8 @@ describe("loadMetadata", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     setActivePinia(createPinia());
+    mocks.tipListeners.clear();
+    mocks.initialRelay = mockRelay();
     mocks.getAssetsMetadata.mockReset();
     mocks.getAnyOf.mockReset().mockResolvedValue([]);
     mocks.bulkPut.mockReset().mockResolvedValue(undefined);
@@ -124,6 +135,74 @@ describe("loadMetadata", () => {
 
     expect(assets.metadata.get("a")).toEqual(expect.objectContaining({ name: "A" }));
   });
+
+  describe("of a pending mint", () => {
+    const pendingA = { ...tokenA, pending: true };
+    const tokenB = { ...tokenA, id: "b", name: "B" };
+
+    async function nextTip(answer: object[] | undefined) {
+      mocks.getAssetsMetadata.mockResolvedValueOnce(answer);
+      mocks.tipListeners.forEach((listener) => listener());
+      await vi.advanceTimersByTimeAsync(0);
+    }
+
+    async function load(answer: object[], options?: { persist: boolean }) {
+      mocks.getAssetsMetadata.mockResolvedValueOnce(answer);
+      const assets = useAssetsStore();
+      await assets.loadMetadata(["a", "b"], options);
+      return assets;
+    }
+
+    it("is shown but not stored until a block confirms it", async () => {
+      const assets = await load([pendingA, tokenB]);
+      expect(assets.metadata.get("a")).toEqual(expect.objectContaining({ name: "A" }));
+      expect(mocks.bulkPut.mock.calls).toEqual([[[tokenB]]]);
+
+      await nextTip([pendingA]);
+      expect(mocks.bulkPut).toHaveBeenCalledTimes(1);
+
+      await nextTip([tokenA]);
+      expect(mocks.getAssetsMetadata).toHaveBeenLastCalledWith(["a"]);
+      expect(mocks.bulkPut).toHaveBeenLastCalledWith([tokenA]);
+
+      mocks.getAssetsMetadata.mockClear();
+      mocks.tipListeners.forEach((listener) => listener());
+      expect(mocks.getAssetsMetadata).not.toHaveBeenCalled();
+    });
+
+    it("follows a mint replaced by one with other metadata", async () => {
+      const assets = await load([pendingA]);
+      const replaced = { ...tokenA, name: "Other", decimals: 6 };
+
+      await nextTip([replaced]);
+
+      expect(assets.metadata.get("a")).toEqual(
+        expect.objectContaining({ name: "Other", decimals: 6 })
+      );
+      expect(mocks.bulkPut.mock.calls).toEqual([[[replaced]]]);
+    });
+
+    it("is kept when the relay leaves it out or can't be asked", async () => {
+      const assets = await load([pendingA]);
+
+      await nextTip([]);
+      await nextTip(undefined);
+      expect(assets.metadata.get("a")).toEqual(expect.objectContaining({ name: "A" }));
+      expect(assets.unavailable.has("a")).toBe(false);
+
+      await nextTip([tokenA]);
+      expect(mocks.bulkPut).toHaveBeenCalledWith([tokenA]);
+    });
+
+    it("is stored once confirmed only if a caller asked for it", async () => {
+      await load([pendingA, { ...tokenB, pending: true }], { persist: false });
+      await useAssetsStore().loadMetadata(["b"]);
+
+      await nextTip([tokenA, tokenB]);
+
+      expect(mocks.bulkPut.mock.calls).toEqual([[[tokenB]]]);
+    });
+  });
 });
 
 describe("prices", () => {
@@ -174,7 +253,7 @@ describe("prices", () => {
     setActivePinia(createPinia());
     mocks.listeners.clear();
     mocks.stored.clear();
-    mocks.initialRelay = { tip: { height: 100 } };
+    mocks.initialRelay = mockRelay();
     mocks.getAnyOf.mockReset().mockResolvedValue([{ ...tokenA, id: TOKEN }]);
     mocks.getAssetsMetadata.mockReset();
   });
@@ -201,7 +280,7 @@ describe("prices", () => {
     const assets = await pricedStore();
     await vi.advanceTimersByTimeAsync(6_000);
 
-    mocks.relay.relay = { tip: { height: 100 } };
+    mocks.relay.relay = mockRelay();
     await vi.advanceTimersByTimeAsync(0);
     emit(ERGODEX_POOL_TEMPLATE, live("1", [pool]));
     await vi.advanceTimersByTimeAsync(0);

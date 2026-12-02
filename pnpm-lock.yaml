@@ -49,8 +49,8 @@ importers:
         specifier: ^0.12.0
         version: 0.12.0
       '@hergmes/sdk':
-        specifier: ^0.3.1
-        version: 0.3.1
+        specifier: ^0.4.0
+        version: 0.4.0
       '@ledgerhq/hw-transport':
         specifier: ^6.37.0
         version: 6.37.0
@@ -801,8 +801,8 @@ packages:
     peerDependencies:
       vue: '>=3.3.0'
 
-  '@hergmes/sdk@0.3.1':
-    resolution: {integrity: sha512-i78hV6lli9oAfepkORmE05qpHyguBqj7v2FolRakpeaddQy2B2rxSThvNDJSQJvCqM40nMTVr/rjjWeMNXyIjw==}
+  '@hergmes/sdk@0.4.0':
+    resolution: {integrity: sha512-aRbIgk+vVmW13lDaiMYjpoZ+ytpAe50i1taAR3KqVQEz2mv9ON/GR5hLKi9JyJXfFPDPNOseH+23c/dnUnrmgg==}
     engines: {node: '>=22'}
 
   '@humanfs/core@0.19.2':
@@ -5393,7 +5393,7 @@ snapshots:
       '@floating-ui/utils': 0.2.12
       vue: 3.5.46(typescript@6.0.3)
 
-  '@hergmes/sdk@0.3.1':
+  '@hergmes/sdk@0.4.0':
     dependencies:
       '@fleet-sdk/common': 0.10.0
       '@fleet-sdk/serializer': 0.11.0

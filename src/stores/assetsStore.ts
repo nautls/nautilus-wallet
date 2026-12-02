@@ -9,7 +9,7 @@ import {
   wholeTokenRate
 } from "@/chains/ergo/services/assetPricingService";
 import { coinGeckoService } from "@/chains/ergo/services/coinGeckoService";
-import { getAssetsMetadata } from "@/chains/ergo/services/hergmesService";
+import { type FetchedAssetInfo, getAssetsMetadata } from "@/chains/ergo/services/hergmesService";
 import { log } from "@/common/logger";
 import {
   ErgoTokenBlacklist,
@@ -267,6 +267,10 @@ export const useAssetsStore = defineStore("assets", () => {
       persist: true
     });
 
+    if (persist) {
+      for (const id of tokenIds) if (pendingMints.has(id)) pendingMints.set(id, true);
+    }
+
     const unloaded = uniq(tokenIds).filter((x) => !metadata.has(x));
     if (unloaded.length === 0) return;
 
@@ -291,6 +295,31 @@ export const useAssetsStore = defineStore("assets", () => {
   let retryTimer: ReturnType<typeof setTimeout> | undefined;
   let retryDelay = METADATA_RETRY_MS;
 
+  /** Tokens whose mint is in the mempool, and whether to store their metadata once it confirms. */
+  const pendingMints = new Map<string, boolean>();
+  let refreshingMints = false;
+
+  watch(
+    () => relayStore.relay,
+    (relay, _, onCleanup) => {
+      if (relay) onCleanup(relay.onTip(refreshPendingMints));
+    },
+    { immediate: true }
+  );
+
+  async function refreshPendingMints() {
+    if (refreshingMints || pendingMints.size === 0) return;
+
+    refreshingMints = true;
+    try {
+      // a token left out stays as it is: the relay can miss pending mints right after a reorg
+      const fetched = await getAssetsMetadata([...pendingMints.keys()]);
+      if (fetched) await applyFetched(fetched, false);
+    } finally {
+      refreshingMints = false;
+    }
+  }
+
   async function loadRemoteMetadata(missing: string[], persist: boolean) {
     const fetched = await getAssetsMetadata(missing);
     if (!fetched) {
@@ -301,12 +330,28 @@ export const useAssetsStore = defineStore("assets", () => {
 
     const known = new Set(fetched.map((x) => x.id));
     // kept in memory only, so a token the relay hasn't indexed yet is asked for next session
-    patchMetadata([...fetched, ...missing.filter((id) => !known.has(id)).map(unknownMetadata)]);
-    if (persist && fetched.length > 0) {
-      await assetInfoDbService
-        .bulkPut(fetched)
-        .catch((e) => log.error("Failed to store metadata", e));
+    patchMetadata(missing.filter((id) => !known.has(id)).map(unknownMetadata));
+    await applyFetched(fetched, persist);
+  }
+
+  async function applyFetched(fetched: FetchedAssetInfo[], persist: boolean) {
+    patchMetadata(fetched);
+
+    const confirmed: IAssetInfo[] = [];
+    for (const info of fetched) {
+      const store = persist || pendingMints.get(info.id) === true;
+      if (info.pending) {
+        pendingMints.set(info.id, store);
+      } else {
+        pendingMints.delete(info.id);
+        if (store) confirmed.push(info);
+      }
     }
+
+    if (confirmed.length === 0) return;
+    await assetInfoDbService
+      .bulkPut(confirmed)
+      .catch((e) => log.error("Failed to store metadata", e));
   }
 
   function scheduleRetry() {
