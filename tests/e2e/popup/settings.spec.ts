@@ -188,10 +188,27 @@ test.describe("settings", () => {
 
       await pickRelay(page, otherRelay);
       await expect(page.locator("[data-form-error]")).toHaveCount(0);
+      await expect(page.locator("[data-relay-saved]")).toBeVisible();
       await expect.poll(() => savedSettings(page)).toMatchObject({ relayUrl: otherRelay });
+      await expect(page.locator("[data-relay-saved]")).toHaveCount(0);
 
       await page.reload();
       await expect(page.locator("#relay-url")).toHaveText(otherRelay);
+    });
+
+    test("doesn't mark the relay field invalid while checking it", async ({ popup }) => {
+      await popup.goto("/settings");
+      const page = popup.page;
+      const otherRelay = RELAY_URLS[1];
+
+      await page.route(`${otherRelay}/v1/status`, async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        await route.fallback();
+      });
+      await pickRelay(page, otherRelay);
+      await expect(page.locator("#relay-url .animate-spin")).toBeVisible();
+      await expect(page.locator("#relay-url")).not.toHaveAttribute("aria-invalid", "true");
+      await expect(page.locator("[data-relay-saved]")).toBeVisible();
     });
 
     test("only offers to add http and https URLs", async ({ popup }) => {

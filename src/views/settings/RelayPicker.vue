@@ -27,7 +27,7 @@ import { cn } from "@/common/utils";
 type Probe = { status?: Status; latency?: number; done: boolean };
 
 const url = defineModel<string>({ required: true });
-defineProps<{ pending?: boolean }>();
+defineProps<{ pending?: boolean; saved?: boolean }>();
 
 const app = useAppStore();
 const { t } = useI18n();
@@ -160,6 +160,7 @@ function removeHighlighted(event: KeyboardEvent) {
           {{ url || t("settings.global.selectRelay") }}
         </span>
         <Loader2Icon v-if="pending" class="size-4 shrink-0 animate-spin opacity-50" />
+        <CheckIcon v-else-if="saved" data-relay-saved class="text-success size-4 shrink-0" />
         <ChevronsUpDownIcon v-else class="size-4 shrink-0 opacity-50" />
       </Button>
     </PopoverTrigger>
