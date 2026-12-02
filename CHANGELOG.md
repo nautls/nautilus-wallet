@@ -1,5 +1,17 @@
 # nautilus-wallet
 
+## 2.1.0-beta.1
+
+### Minor Changes
+
+- Show which pending transactions wait on others in the history, and how many a cancel drops. ([#432](https://github.com/nautls/nautilus-wallet/pull/432)) Thanks [@arobsn](https://github.com/arobsn)!
+- Group the transaction history by day and collapse transactions with many assets. ([#432](https://github.com/nautls/nautilus-wallet/pull/432)) Thanks [@arobsn](https://github.com/arobsn)!
+
+### Patch Changes
+
+- Measure relay server latency on a warm connection. ([#434](https://github.com/nautls/nautilus-wallet/pull/434)) Thanks [@arobsn](https://github.com/arobsn)!
+- Ignore picks of relay servers that are still being checked, offline, on another network or outdated. ([#434](https://github.com/nautls/nautilus-wallet/pull/434)) Thanks [@arobsn](https://github.com/arobsn)!
+
 ## 2.1.0-beta.0
 
 ### Minor Changes
