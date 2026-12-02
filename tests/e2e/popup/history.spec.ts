@@ -48,7 +48,7 @@ test.describe("transaction history", () => {
 
     // replace-by-fee cancellation
     await page.getByRole("button", { name: "Cancel" }).click();
-    const drawer = page.getByRole("dialog").filter({ hasText: "Transaction review" });
+    const drawer = page.getByRole("dialog").filter({ hasText: "Cancel transaction" });
     await expect(drawer.getByText("Sending to your address").first()).toBeVisible();
     await drawer.getByRole("textbox", { name: / password$/ }).fill(WALLET_A.password);
     await drawer.getByRole("button", { name: "Sign" }).click();
@@ -148,7 +148,7 @@ test.describe("transaction history", () => {
     expect(second.inputs.some((i) => first.outputs.some((o) => o.boxId === i.boxId))).toBe(true);
 
     await popup.navigate("history");
-    const drawer = page.getByRole("dialog").filter({ hasText: "Transaction review" });
+    const drawer = page.getByRole("dialog").filter({ hasText: "Cancel transaction" });
 
     // the dependent tx sits right above the one it spends from, linked to it, and the parent's
     // cancel counts both
@@ -163,10 +163,10 @@ test.describe("transaction history", () => {
 
     await firstRow.getByRole("button", { name: "Cancel" }).click();
     await expect(drawer.locator("#tx-sign-notice")).toContainText(
-      `This replaces transaction ${first.id.slice(0, 7)}`
+      `Sends the funds of ${first.id.slice(0, 7)}`
     );
     await expect(drawer.locator("#tx-sign-warning")).toContainText(
-      `This cancels pending transaction ${second.id.slice(0, 7)}`
+      `This also cancels ${second.id.slice(0, 7)}`
     );
     await page.keyboard.press("Escape");
     await expect(drawer).toBeHidden();
@@ -177,7 +177,7 @@ test.describe("transaction history", () => {
       .click();
     await expect(drawer.getByText("Network fee")).toBeVisible();
     await expect(drawer.locator("#tx-sign-notice")).toContainText(
-      `This replaces transaction ${second.id.slice(0, 7)}`
+      `Sends the funds of ${second.id.slice(0, 7)}`
     );
     await expect(drawer.locator("#tx-sign-warning")).toHaveCount(0);
   });
@@ -205,7 +205,7 @@ test.describe("transaction history", () => {
     const card = page.locator(`[data-tx-id="${tx.transactionId}"]`);
     await expect(card.getByText("0.5", { exact: true })).toBeVisible();
     await card.getByRole("button", { name: "Cancel" }).click();
-    const drawer = page.getByRole("dialog").filter({ hasText: "Transaction review" });
+    const drawer = page.getByRole("dialog").filter({ hasText: "Cancel transaction" });
     await drawer.getByRole("textbox", { name: / password$/ }).fill(WALLET_A.password);
     await drawer.getByRole("button", { name: "Sign" }).click();
     await expect(popup.toast("Transaction sent")).toBeVisible();

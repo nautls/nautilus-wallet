@@ -163,6 +163,7 @@ function cancelTransaction(tx: TransactionSummary) {
 
   openTransactionSignDialog({
     transactionBuilder: () => createRBFCancellationTransaction(tx.transactionId),
+    title: t("transaction.history.cancelTitle"),
     notice: t("transaction.history.cancelNotice", { txId: shortId(tx.transactionId) }),
     warning: chained.length
       ? t("transaction.history.cancelsChained", { count: chained.length, txIds }, chained.length)
