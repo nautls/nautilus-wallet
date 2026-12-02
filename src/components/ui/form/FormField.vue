@@ -29,7 +29,8 @@ const error = computed<string | undefined>(() => {
   return flatErrors(errors as Parameters<typeof flatErrors>[0])[0];
 });
 
-const invalid = computed(() => !!props.validation?.$error);
+// regle reports $error while async rules are pending, before any message exists
+const invalid = computed(() => !!error.value);
 
 provideFormField({
   id,

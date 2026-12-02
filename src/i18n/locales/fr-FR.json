@@ -194,10 +194,15 @@
       "noChange": "Aucune variation de solde",
       "empty": "Vous n'avez pas encore d'historique de transactions.",
       "nextPage": "Charger plus de transactions",
+      "today": "Aujourd'hui",
+      "yesterday": "Hier",
+      "moreAssets": "Afficher {count} autre actif | Afficher {count} autres actifs",
+      "cancelTxs": "Annuler | Annuler {count} transactions",
       "noRelay": "Aucun serveur relais n'est défini, votre historique de transactions ne peut donc pas être chargé.",
       "loadError": "Certaines transactions n'ont pas pu être chargées.",
-      "cancelNotice": "Ceci remplace la transaction {txId} en vous renvoyant ses fonds avec des frais plus élevés. Si l'originale est confirmée en premier, c'est elle qui sera exécutée.",
-      "cancelsChained": "Ceci annule la transaction en attente {txIds}, qui dépense les sorties de cette transaction. | Ceci annule {count} transactions en attente qui dépensent les sorties de cette transaction : {txIds}."
+      "cancelTitle": "Annuler la transaction",
+      "cancelNotice": "Vous renvoie les fonds de {txId} avec des frais plus élevés. Si l'originale est confirmée en premier, c'est elle qui sera exécutée.",
+      "cancelsChained": "Ceci annule aussi {txIds}, qui dépense ses sorties. | Ceci annule aussi {count} transactions qui dépensent ses sorties : {txIds}."
     },
     "send": {
       "recipient": "Destinataire",

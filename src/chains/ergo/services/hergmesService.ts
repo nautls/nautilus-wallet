@@ -63,8 +63,10 @@ async function rest(): Promise<RestClient> {
   return client;
 }
 
+const noStoreFetch: typeof fetch = (input, init) => fetch(input, { ...init, cache: "no-store" });
+
 export async function getRelayStatus(url: string, signal?: AbortSignal): Promise<Status> {
-  return new RestClient(url, { maxAttempts: 1 }).status({ signal });
+  return new RestClient(url, { maxAttempts: 1, fetch: noStoreFetch }).status({ signal });
 }
 
 export async function getHeight(): Promise<number | undefined> {

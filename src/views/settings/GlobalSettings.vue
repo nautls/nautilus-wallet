@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, watch } from "vue";
+import { computed, onMounted, onUnmounted, reactive, ref, watch } from "vue";
 import type { Status } from "@hergmes/sdk";
 import { Maybe, useRegle } from "@regle/core";
 import { required, withAsync, withMessage } from "@regle/rules";
@@ -40,7 +40,7 @@ import {
 } from "@/chains/ergo/services/hergmesService";
 import { MAINNET } from "@/constants/ergo";
 import { TransportType } from "@/common/ledger";
-import { isListedRelay } from "@/common/relays";
+import { isListedRelay, sameRelay } from "@/common/relays";
 import { cn } from "@/common/utils";
 import { LANGUAGE_LABELS, setLocale, SUPPORTED_LOCALES } from "@/i18n";
 import { validUrl } from "@/validators";
@@ -81,6 +81,9 @@ const transportsDisplayName = new Map([
 const explorerUrl = ref(app.settings.explorerUrl);
 const relayUrl = ref(app.settings.relayUrl);
 const ipfsGateway = ref(app.settings.ipfsGateway);
+const relayChecking = ref(false);
+const relaySaved = ref(false);
+let relaySavedTimer: ReturnType<typeof setTimeout> | undefined;
 
 const nsfwBlacklist = computedBlacklist("nsfw");
 const scamBlacklist = computedBlacklist("scam");
@@ -108,14 +111,28 @@ watch(explorerUrl, async (url) => {
 });
 
 watch(relayUrl, async (url) => {
+  clearTimeout(relaySavedTimer);
+  relaySaved.value = false;
+  relayChecking.value = true;
   const { valid } = await r$.relayUrl.$validate();
-  if (!valid || url !== relayUrl.value) return;
+  // a newer pick owns the state from here
+  if (url !== relayUrl.value) return;
+
+  relayChecking.value = false;
+  if (!valid) return;
+
+  if (!sameRelay(url, app.settings.relayUrl)) {
+    relaySaved.value = true;
+    relaySavedTimer = setTimeout(() => (relaySaved.value = false), 2000);
+  }
 
   app.settings.relayUrl = url;
   if (!isListedRelay(url, app.settings.customRelays)) {
     app.settings.customRelays = [...app.settings.customRelays, url];
   }
 });
+
+onUnmounted(() => clearTimeout(relaySavedTimer));
 
 watch(ipfsGateway, async (url) => {
   const { valid } = await r$.ipfsGateway.$validate();
@@ -392,7 +409,7 @@ const { r$ } = useRegle(
       <CardContent class="flex flex-col gap-4">
         <FormField :validation="r$.relayUrl">
           <Label for="relay-url">{{ t("settings.global.relayServer") }}</Label>
-          <RelayPicker v-model="relayUrl" :pending="r$.relayUrl.$pending" />
+          <RelayPicker v-model="relayUrl" :pending="relayChecking" :saved="relaySaved" />
 
           <template v-if="relayStarting && !r$.relayUrl.$error" #description>
             <span id="relay-starting" class="text-warning flex items-start gap-1.5">

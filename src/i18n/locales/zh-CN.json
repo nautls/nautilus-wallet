@@ -194,10 +194,15 @@
       "noChange": "余额无变化",
       "empty": "您尚无交易历史。",
       "nextPage": "加载更多交易",
+      "today": "今天",
+      "yesterday": "昨天",
+      "moreAssets": "显示另外 {count} 项资产",
+      "cancelTxs": "取消 {count} 笔交易",
       "noRelay": "未设置中继服务器，因此无法加载交易历史。",
       "loadError": "部分交易无法加载。",
-      "cancelNotice": "此操作将以更高的手续费把交易 {txId} 的资金退回给您，从而替换该交易。如果原交易先被确认，则原交易生效。",
-      "cancelsChained": "此操作将取消 {count} 笔花费此交易输出的待处理交易：{txIds}。"
+      "cancelTitle": "取消交易",
+      "cancelNotice": "以更高的手续费将 {txId} 的资金退回给您。如果原交易先被确认，则原交易生效。",
+      "cancelsChained": "此操作还将取消 {count} 笔花费其输出的交易：{txIds}。"
     },
     "send": {
       "recipient": "接收者",

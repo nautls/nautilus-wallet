@@ -194,10 +194,15 @@
       "noChange": "Tidak ada perubahan saldo",
       "empty": "Anda belum memiliki riwayat transaksi.",
       "nextPage": "Muat lebih banyak transaksi",
+      "today": "Hari ini",
+      "yesterday": "Kemarin",
+      "moreAssets": "Tampilkan {count} aset lainnya",
+      "cancelTxs": "Batalkan {count} transaksi",
       "noRelay": "Server relay belum diatur, sehingga riwayat transaksi Anda tidak dapat dimuat.",
       "loadError": "Beberapa transaksi tidak dapat dimuat.",
-      "cancelNotice": "Ini menggantikan transaksi {txId} dengan mengirim dananya kembali kepada Anda dengan biaya yang lebih tinggi. Jika transaksi aslinya dikonfirmasi lebih dulu, transaksi itulah yang dijalankan.",
-      "cancelsChained": "Ini membatalkan {count} transaksi tertunda yang membelanjakan output transaksi ini: {txIds}."
+      "cancelTitle": "Batalkan transaksi",
+      "cancelNotice": "Mengirim dana {txId} kembali kepada Anda dengan biaya yang lebih tinggi. Jika transaksi aslinya dikonfirmasi lebih dulu, transaksi itulah yang dijalankan.",
+      "cancelsChained": "Ini juga membatalkan {count} transaksi yang membelanjakan outputnya: {txIds}."
     },
     "send": {
       "recipient": "Penerima",

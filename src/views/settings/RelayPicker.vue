@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/command";
 import { useFormField } from "@/components/ui/form/useFormField";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   getRelayStatus,
   isSupportedRelayVersion,
@@ -27,7 +28,7 @@ import { cn } from "@/common/utils";
 type Probe = { status?: Status; latency?: number; done: boolean };
 
 const url = defineModel<string>({ required: true });
-defineProps<{ pending?: boolean }>();
+defineProps<{ pending?: boolean; saved?: boolean }>();
 
 const app = useAppStore();
 const { t } = useI18n();
@@ -65,15 +66,21 @@ watch([open, relays], ([isOpen], [wasOpen]) => {
 
 async function probe(url: string) {
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), RELAY_STATUS_TIMEOUT);
+  let timer = setTimeout(() => ctrl.abort(), RELAY_STATUS_TIMEOUT);
   probing.add(ctrl);
   probes.set(url, { done: false });
-  const start = performance.now();
 
-  let result: Probe = { done: true };
+  const result: Probe = { done: true };
   try {
-    const status = await getRelayStatus(url, ctrl.signal);
-    result = { status, latency: performance.now() - start, done: true };
+    result.status = await getRelayStatus(url, ctrl.signal);
+    if (probing.has(ctrl)) probes.set(url, { status: result.status, done: false });
+
+    // the first request paid for DNS, TCP and TLS; the second only times the warm connection
+    clearTimeout(timer);
+    timer = setTimeout(() => ctrl.abort(), RELAY_STATUS_TIMEOUT);
+    const start = performance.now();
+    await getRelayStatus(url, ctrl.signal);
+    result.latency = performance.now() - start;
   } catch {
     // unreachable, timed out, or the list was closed
   } finally {
@@ -83,9 +90,27 @@ async function probe(url: string) {
   if (probing.delete(ctrl)) probes.set(url, result);
 }
 
+/** What a relay's check is still waiting for, if anything. */
+function probeStage(url: string): "status" | "latency" | undefined {
+  const probe = probes.get(url);
+  if (probe?.done) return;
+  return probe?.status ? "latency" : "status";
+}
+
+/** Only relays whose check finished and found them usable can be picked from the list. */
+function canPick(url: string) {
+  const probe = probes.get(url);
+  if (!probe?.done || !probe.status) return false;
+
+  const { status } = probe;
+  return (
+    status.network === (MAINNET ? "mainnet" : "testnet") && isSupportedRelayVersion(status.version)
+  );
+}
+
 function pills(url: string) {
   const probe = probes.get(url);
-  if (!probe?.done) return [];
+  if (!probe || probeStage(url) === "status") return [];
 
   const { status, latency } = probe;
   if (!status) return [{ label: t("settings.global.relayOffline"), tone: "destructive" }];
@@ -121,6 +146,11 @@ function displayUrl(url: string) {
 function select(selected: string) {
   open.value = false;
   url.value = selected;
+}
+
+function selectListed(selected: string, event: Event) {
+  if (canPick(selected)) return select(selected);
+  event.preventDefault();
 }
 
 function isRemovable(relay: { url: string; custom: boolean }) {
@@ -160,6 +190,7 @@ function removeHighlighted(event: KeyboardEvent) {
           {{ url || t("settings.global.selectRelay") }}
         </span>
         <Loader2Icon v-if="pending" class="size-4 shrink-0 animate-spin opacity-50" />
+        <CheckIcon v-else-if="saved" data-relay-saved class="text-success size-4 shrink-0" />
         <ChevronsUpDownIcon v-else class="size-4 shrink-0 opacity-50" />
       </Button>
     </PopoverTrigger>
@@ -204,14 +235,17 @@ function removeHighlighted(event: KeyboardEvent) {
               :title="relay.url"
               :aria-keyshortcuts="isRemovable(relay) ? 'Delete' : undefined"
               class="gap-2"
-              @select="select(relay.url)"
+              @select="(e: Event) => selectListed(relay.url, e)"
             >
               <span class="flex min-w-0 grow flex-col gap-1">
                 <span class="truncate">{{ displayUrl(relay.url) }}</span>
                 <span
                   class="text-muted-foreground flex h-4 flex-wrap items-center gap-x-2 gap-y-1 overflow-hidden text-xs leading-4"
                 >
-                  <Loader2Icon v-if="!probes.get(relay.url)?.done" class="size-3 animate-spin" />
+                  <template v-if="probeStage(relay.url) === 'status'">
+                    <Skeleton data-relay-probing class="h-3 w-10" />
+                    <Skeleton class="h-3 w-8" />
+                  </template>
                   <span
                     v-for="pill in pills(relay.url)"
                     :key="pill.label"
@@ -228,6 +262,7 @@ function removeHighlighted(event: KeyboardEvent) {
                   >
                     {{ pill.label }}
                   </span>
+                  <Skeleton v-if="probeStage(relay.url) === 'latency'" class="h-3 w-8" />
                 </span>
               </span>
 
