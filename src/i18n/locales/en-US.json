@@ -194,10 +194,15 @@
       "noChange": "No balance change",
       "empty": "You have no transaction history yet.",
       "nextPage": "Load more transactions",
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "moreAssets": "Show {count} more asset | Show {count} more assets",
+      "cancelTxs": "Cancel | Cancel {count} transactions",
       "noRelay": "No relay server is set, so your transaction history can't be loaded.",
       "loadError": "Some transactions couldn't be loaded.",
-      "cancelNotice": "This replaces transaction {txId} by sending its funds back to you at a higher fee. If the original is confirmed first, it goes through instead.",
-      "cancelsChained": "This cancels pending transaction {txIds}, which spends this transaction's outputs. | This cancels {count} pending transactions that spend this transaction's outputs: {txIds}."
+      "cancelTitle": "Cancel transaction",
+      "cancelNotice": "Sends the funds of {txId} back to you at a higher fee. If the original confirms first, it goes through instead.",
+      "cancelsChained": "This also cancels {txIds}, which spends its outputs. | This also cancels {count} transactions that spend its outputs: {txIds}."
     },
     "send": {
       "recipient": "Recipient",

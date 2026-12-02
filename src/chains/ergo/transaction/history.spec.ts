@@ -2,7 +2,7 @@ import type { Box } from "@fleet-sdk/common";
 import { FEE_CONTRACT } from "@fleet-sdk/core";
 import type { HistoryItem, HistoryState, MempoolTransaction } from "@hergmes/sdk";
 import { describe, expect, it } from "vitest";
-import { chainedOn, isCancelable, mergeHistories } from "./history";
+import { chainedOn, chainOrder, isCancelable, mergeHistories, parentsOf } from "./history";
 
 const TOKEN = "t".repeat(64);
 
@@ -168,5 +168,44 @@ describe("chainedOn", () => {
 
   it("should list nothing for a tx no other spends from", () => {
     expect(chainedOn("c", [a, b, c, unrelated])).toEqual([]);
+  });
+});
+
+describe("parentsOf", () => {
+  const a = pendingTx("a", [output(OWN, "confirmed")], [OTHER, OWN]);
+  const b = pendingTx("b", [output(OWN, "x")], [OTHER, OWN]);
+  const c = pendingTx("c", [output(OWN, "a", 1), output(OWN, "b", 1)], [OTHER]);
+  const d = pendingTx("d", [output(OWN, "c", 0)], [OTHER]);
+
+  it("should list the pending txs whose outputs a tx spends directly", () => {
+    expect(parentsOf(c, [a, b, c, d])).toEqual(["a", "b"]);
+    expect(parentsOf(d, [a, b, c, d])).toEqual(["c"]);
+  });
+
+  it("should list nothing for a tx spending only confirmed outputs", () => {
+    expect(parentsOf(a, [a, b, c, d])).toEqual([]);
+  });
+});
+
+describe("chainOrder", () => {
+  const parents: Record<string, string[]> = { b: ["a"], c: ["b"], y: ["x"] };
+  const of = (txId: string) => parents[txId] ?? [];
+
+  it("should put each tx right above the one it spends from", () => {
+    expect(chainOrder(["a", "u", "c", "b"], of)).toEqual(["u", "c", "b", "a"]);
+    expect(chainOrder(["x", "u", "y"], of)).toEqual(["u", "y", "x"]);
+  });
+
+  it("should keep the order of unrelated txs", () => {
+    expect(chainOrder(["u", "v", "w"], of)).toEqual(["u", "v", "w"]);
+  });
+
+  it("should place a tx spent by several under the last of them", () => {
+    const twice = (txId: string) => (txId === "a" ? [] : ["a"]);
+    expect(chainOrder(["a", "b", "c"], twice)).toEqual(["b", "c", "a"]);
+  });
+
+  it("should ignore parents that aren't listed", () => {
+    expect(chainOrder(["c", "u"], of)).toEqual(["c", "u"]);
   });
 });
