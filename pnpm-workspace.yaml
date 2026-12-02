@@ -5,6 +5,7 @@ allowBuilds:
 minimumReleaseAge: 10080 # 7 days
 minimumReleaseAgeExclude:
   - "@hergmes/sdk"
+  - cross-spawn@7.1.0
 overrides:
   webextension-polyfill@<0.12.0: ^0.12.0 # avoid multiple versions of the same thing
   adm-zip@<0.6.1: ^0.6.1
@@ -14,6 +15,7 @@ overrides:
   vitepress>vite: ^6.4.3
   glob@>=9.0.0 <=14.0.1: ^14.0.2
   minimatch@>=7.0.0 <11.0.1: ^11.0.1
+  cross-spawn@>=7.0.0 <7.1.0: ^7.1.0
 patchedDependencies:
   webext-bridge@6.0.1: patches/webext-bridge@6.0.1.patch
   "@types/cleave.js@1.4.12": patches/@types__cleave.js@1.4.12.patch
