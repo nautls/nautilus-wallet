@@ -30,10 +30,17 @@ async function openRelays(page: Page) {
   await page.locator("#relay-url").click();
 }
 
-/** Picks `url` in the relay field, adding it when it isn't listed. */
-async function pickRelay(page: Page, url: string) {
+/**
+ * Picks `url` in the relay field, adding it when it isn't listed. A listed relay can only be picked
+ * once the list has checked it; `breakRelay` runs after that, so the pick still reaches the field's
+ * validation.
+ */
+async function pickRelay(page: Page, url: string, breakRelay?: () => unknown) {
   await openRelays(page);
   await page.locator("#relay-search").fill(url);
+  const listed = page.locator(`[data-relay-url="${url}"]`);
+  if (await listed.count()) await expect(listed.locator("[data-slot=skeleton]")).toHaveCount(0);
+  await breakRelay?.();
   await page.locator(`#relay-add, [data-relay-url="${url}"]`).first().click();
 }
 
@@ -175,8 +182,7 @@ test.describe("settings", () => {
       ).toBeVisible();
 
       chain.network = "mainnet";
-      chain.relayVersion = "0.2.9";
-      await pickRelay(page, defaultRelay);
+      await pickRelay(page, defaultRelay, () => (chain.relayVersion = "0.2.9"));
       await expect(
         page.getByText("Enter a relay server running version 0.3.0 or later")
       ).toBeVisible();
@@ -194,6 +200,47 @@ test.describe("settings", () => {
 
       await page.reload();
       await expect(page.locator("#relay-url")).toHaveText(otherRelay);
+    });
+
+    test("ignores picks of offline or unsupported relays", async ({ popup, chain }) => {
+      await popup.goto("/settings");
+      const page = popup.page;
+      const [defaultRelay, otherRelay] = RELAY_URLS;
+      const item = (url: string) => page.locator(`[data-relay-url="${url}"]`);
+
+      await pickRelay(page, otherRelay);
+      await expect.poll(() => savedSettings(page)).toMatchObject({ relayUrl: otherRelay });
+
+      chain.relayVersion = "0.2.9";
+      await openRelays(page);
+      await expect(item(defaultRelay)).toContainText("Outdated");
+      await item(defaultRelay).click();
+      await expect(item(defaultRelay)).toBeVisible();
+      await page.locator("#relay-url").click();
+      await expect(page.locator("#relay-url")).toHaveText(otherRelay);
+
+      chain.relayVersion = "0.3.0";
+      await pickRelay(page, defaultRelay);
+      await expect.poll(() => savedSettings(page)).toMatchObject({ relayUrl: defaultRelay });
+
+      await page.route(`${otherRelay}/v1/status`, (route) => route.abort());
+      await openRelays(page);
+      await expect(item(otherRelay)).toContainText("Offline");
+      await item(otherRelay).click();
+      await expect(item(otherRelay)).toBeVisible();
+      await page.locator("#relay-url").click();
+      await expect(page.locator("#relay-url")).toHaveText(defaultRelay);
+      await expect(page.locator("[data-form-error]")).toHaveCount(0);
+
+      // nor while the relay is still being checked
+      await page.unroute(`${otherRelay}/v1/status`);
+      await page.route(`${otherRelay}/v1/status`, () => {});
+      await openRelays(page);
+      await expect(item(otherRelay).locator("[data-slot=skeleton]").first()).toBeVisible();
+      await item(otherRelay).click();
+      await expect(item(otherRelay)).toBeVisible();
+      await page.locator("#relay-url").click();
+      await expect(page.locator("#relay-url")).toHaveText(defaultRelay);
     });
 
     test("doesn't mark the relay field invalid while checking it", async ({ popup }) => {
@@ -270,8 +317,9 @@ test.describe("settings", () => {
       await pickRelay(page, defaultRelay);
       await expect.poll(() => savedSettings(page)).toMatchObject({ relayUrl: defaultRelay });
 
-      await page.route(`${otherRelay}/v1/status`, (route) => route.abort());
-      await pickRelay(page, otherRelay);
+      await pickRelay(page, otherRelay, () =>
+        page.route(`${otherRelay}/v1/status`, (route) => route.abort())
+      );
       await expect(page.getByText("Enter the URL of a reachable relay server")).toBeVisible();
 
       await openRelays(page);
