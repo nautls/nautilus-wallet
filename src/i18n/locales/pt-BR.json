@@ -194,10 +194,15 @@
       "noChange": "Sem alteração de saldo",
       "empty": "Você ainda não tem histórico de transações.",
       "nextPage": "Carregar mais transações",
+      "today": "Hoje",
+      "yesterday": "Ontem",
+      "moreAssets": "Mostrar mais {count} ativo | Mostrar mais {count} ativos",
+      "cancelTxs": "Cancelar | Cancelar {count} transações",
       "noRelay": "Nenhum servidor relay está definido, então seu histórico de transações não pode ser carregado.",
       "loadError": "Algumas transações não puderam ser carregadas.",
-      "cancelNotice": "Isso substitui a transação {txId}, devolvendo os fundos para você com uma taxa maior. Se a original for confirmada primeiro, ela é que será efetivada.",
-      "cancelsChained": "Isso cancela a transação pendente {txIds}, que gasta as saídas desta transação. | Isso cancela {count} transações pendentes que gastam as saídas desta transação: {txIds}."
+      "cancelTitle": "Cancelar transação",
+      "cancelNotice": "Devolve os fundos de {txId} para você com uma taxa maior. Se a original for confirmada primeiro, ela é que será efetivada.",
+      "cancelsChained": "Isso também cancela {txIds}, que gasta as saídas dela. | Isso também cancela {count} transações que gastam as saídas dela: {txIds}."
     },
     "send": {
       "recipient": "Destinatário",

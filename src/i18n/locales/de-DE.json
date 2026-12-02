@@ -194,10 +194,15 @@
       "noChange": "Keine Guthabenänderung",
       "empty": "Du hast noch keine Transaktionshistorie.",
       "nextPage": "Weitere Transaktionen laden",
+      "today": "Heute",
+      "yesterday": "Gestern",
+      "moreAssets": "{count} weiteres Asset anzeigen | {count} weitere Assets anzeigen",
+      "cancelTxs": "Abbrechen | {count} Transaktionen abbrechen",
       "noRelay": "Es ist kein Relay-Server festgelegt, daher kann deine Transaktionshistorie nicht geladen werden.",
       "loadError": "Einige Transaktionen konnten nicht geladen werden.",
-      "cancelNotice": "Dies ersetzt die Transaktion {txId}, indem ihre Beträge mit einer höheren Gebühr an dich zurückgesendet werden. Wird die ursprüngliche Transaktion zuerst bestätigt, wird stattdessen sie ausgeführt.",
-      "cancelsChained": "Dies bricht die ausstehende Transaktion {txIds} ab, die Ausgaben dieser Transaktion verwendet. | Dies bricht {count} ausstehende Transaktionen ab, die Ausgaben dieser Transaktion verwenden: {txIds}."
+      "cancelTitle": "Transaktion abbrechen",
+      "cancelNotice": "Sendet die Beträge von {txId} mit einer höheren Gebühr an dich zurück. Wird das Original zuerst bestätigt, wird stattdessen dieses ausgeführt.",
+      "cancelsChained": "Dies bricht auch {txIds} ab, die ihre Ausgaben verwendet. | Dies bricht auch {count} Transaktionen ab, die ihre Ausgaben verwenden: {txIds}."
     },
     "send": {
       "recipient": "Empfänger",

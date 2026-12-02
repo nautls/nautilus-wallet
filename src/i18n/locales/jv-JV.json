@@ -194,10 +194,15 @@
       "noChange": "Mboten wonten ewahipun saldo",
       "empty": "Panjenengan dereng gadhah riwayat transaksi.",
       "nextPage": "Muat langkung kathah transaksi",
+      "today": "Dinten punika",
+      "yesterday": "Kala wingi",
+      "moreAssets": "Tampilaken {count} aset sanesipun",
+      "cancelTxs": "Batalaken {count} transaksi",
       "noRelay": "Dereng wonten server relay ingkang dipuntetepaken, dados riwayat transaksi panjenengan mboten saged dipunmuat.",
       "loadError": "Sawetawis transaksi mboten saged dipunmuat.",
-      "cancelNotice": "Punika nggantos transaksi {txId} kanthi ngintunaken danaipun wangsul dhateng panjenengan kanthi biaya ingkang langkung inggil. Menawi transaksi asli dipunkonfirmasi rumiyin, transaksi punika ingkang lumampah.",
-      "cancelsChained": "Punika mbatalaken {count} transaksi pending ingkang ngginakaken output transaksi punika: {txIds}."
+      "cancelTitle": "Batalaken transaksi",
+      "cancelNotice": "Ngintunaken dana {txId} wangsul dhateng panjenengan kanthi biaya ingkang langkung inggil. Menawi transaksi asli dipunkonfirmasi rumiyin, transaksi punika ingkang lumampah.",
+      "cancelsChained": "Punika ugi mbatalaken {count} transaksi ingkang ngginakaken outputipun: {txIds}."
     },
     "send": {
       "recipient": "Panampi",

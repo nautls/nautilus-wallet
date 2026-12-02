@@ -194,10 +194,15 @@
       "noChange": "Tiada perubahan baki",
       "empty": "Anda belum mempunyai sejarah transaksi lagi.",
       "nextPage": "Muat lebih banyak transaksi",
+      "today": "Hari ini",
+      "yesterday": "Semalam",
+      "moreAssets": "Tunjukkan {count} lagi aset",
+      "cancelTxs": "Batalkan {count} transaksi",
       "noRelay": "Tiada pelayan relay ditetapkan, jadi sejarah transaksi anda tidak dapat dimuatkan.",
       "loadError": "Sesetengah transaksi tidak dapat dimuatkan.",
-      "cancelNotice": "Ini menggantikan transaksi {txId} dengan menghantar dananya kembali kepada anda pada yuran yang lebih tinggi. Jika transaksi asal disahkan dahulu, transaksi itu yang akan dilaksanakan.",
-      "cancelsChained": "Ini membatalkan {count} transaksi menunggu yang membelanjakan output transaksi ini: {txIds}."
+      "cancelTitle": "Batalkan transaksi",
+      "cancelNotice": "Menghantar dana {txId} kembali kepada anda pada yuran yang lebih tinggi. Jika transaksi asal disahkan dahulu, transaksi itu yang akan dilaksanakan.",
+      "cancelsChained": "Ini juga membatalkan {count} transaksi yang membelanjakan outputnya: {txIds}."
     },
     "send": {
       "recipient": "Penerima",
