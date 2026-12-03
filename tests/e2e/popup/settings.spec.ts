@@ -69,9 +69,7 @@ function countDbRows(page: Page, table: string, walletId: number) {
 
 /** Address rows in the receive screen, newest first. */
 function addressRows(page: Page): Locator {
-  return page
-    .getByRole("checkbox")
-    .locator("xpath=ancestor::div[contains(@class, 'justify-between')][1]");
+  return page.locator("[data-address-row]");
 }
 
 async function resyncWallet(page: Page) {
@@ -886,10 +884,11 @@ test.describe("settings", () => {
 
         await popup.navigate("receive");
         await expect(rows).toHaveCount(3);
-        await page.locator("button:has(svg.lucide-circle-plus)").click();
+        await page.locator("[data-new-address]").click();
         await expect(rows).toHaveCount(4);
-        await rows.nth(0).getByRole("button").first().click();
-        await expect(rows.nth(0).getByRole("checkbox")).toBeChecked();
+        await rows.nth(0).locator("[data-address-menu]").click();
+        await page.locator("[data-set-default]").click();
+        await expect(rows.nth(0).locator("[data-default-badge]")).toBeVisible();
 
         await popup.menu("Settings");
         await resyncWallet(page);
@@ -897,7 +896,7 @@ test.describe("settings", () => {
 
         await popup.navigate("receive");
         await expect(rows).toHaveCount(4);
-        await expect(rows.nth(0).getByRole("checkbox")).toBeChecked();
+        await expect(rows.nth(0).locator("[data-default-badge]")).toBeVisible();
         await expect(page.getByText(await addressOf(WALLET_A, 3), { exact: true })).toBeVisible();
       });
 

@@ -833,7 +833,7 @@ function diffAssets(current: IDbAsset[], next: IDbAsset[]) {
  * @returns A negative number if `a` should be ranked higher, a positive number if `b` should be ranked higher,
  *          or zero if they are considered equal in ranking.
  */
-function rankAssets(a: AssetInfo, b: AssetInfo) {
+export function rankAssets(a: AssetInfo, b: AssetInfo) {
   if (a.tokenId === ERG_TOKEN_ID) return -1;
   if (b.tokenId === ERG_TOKEN_ID) return 1;
   if (KNOWN_ASSETS.has(a.tokenId) && !KNOWN_ASSETS.has(b.tokenId)) return -1;

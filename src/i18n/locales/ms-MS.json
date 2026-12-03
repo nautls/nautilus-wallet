@@ -85,7 +85,6 @@
     }
   },
   "header": {
-    "copyAddress": "Salin alamat",
     "relay": {
       "connected": "Disambungkan ke relay",
       "loading": "Menyambung ke relay",
@@ -170,10 +169,6 @@
       "verifyOnLedger": "Sahkan pada peranti Ledger",
       "newAddressError": "Penjanaan alamat gagal",
       "newAddressErrorFallbackMessage": "Tidak dapat menjana alamat baharu."
-    },
-    "qrCode": {
-      "title": "Kod QR Alamat",
-      "description": "Imbas kod QR ini untuk menerima aset dalam {address}."
     },
     "verify": {
       "title": "Pengesahan alamat",

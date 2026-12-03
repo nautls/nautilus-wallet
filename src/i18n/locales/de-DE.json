@@ -85,7 +85,6 @@
     }
   },
   "header": {
-    "copyAddress": "Adresse kopieren",
     "relay": {
       "connected": "Mit dem Relay verbunden",
       "loading": "Verbindung zum Relay wird hergestellt",
@@ -170,10 +169,6 @@
       "verifyOnLedger": "Auf Ledger verifizieren",
       "newAddressError": "Adressenerstellung fehlgeschlagen",
       "newAddressErrorFallbackMessage": "Neue Adresse konnte nicht erzeugt werden."
-    },
-    "qrCode": {
-      "title": "Adress-QR-Code",
-      "description": "Scanne diesen QR-Code, um Assets an {address} zu empfangen."
     },
     "verify": {
       "title": "Adressverifizierung",

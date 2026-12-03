@@ -85,7 +85,6 @@
     }
   },
   "header": {
-    "copyAddress": "Copiar endereço",
     "relay": {
       "connected": "Conectado ao relay",
       "loading": "Conectando ao relay",
@@ -170,10 +169,6 @@
       "verifyOnLedger": "Verificar no dispositivo Ledger",
       "newAddressError": "Falha ao gerar endereço",
       "newAddressErrorFallbackMessage": "Não foi possível gerar um novo endereço."
-    },
-    "qrCode": {
-      "title": "QR code do endereço",
-      "description": "Escaneie este QR code para receber ativos em {address}."
     },
     "verify": {
       "title": "Verificação de endereço",

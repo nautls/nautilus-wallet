@@ -377,7 +377,6 @@ async function toggleViewMode() {
       <CopyButton
         :content="address"
         :icon="false"
-        :label="t('header.copyAddress')"
         class="text-muted-foreground hover:bg-accent hover:text-foreground -mx-1 rounded-sm px-1 text-xs leading-tight font-normal"
       >
         {{ shortAddress }}
