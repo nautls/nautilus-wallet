@@ -61,6 +61,14 @@ async function enableService(popup: Popup, origin: string) {
   await expect(page.getByRole("dialog")).toHaveCount(0);
 }
 
+/** Both elements' positions in the same frame, as they may be moving with an opening drawer. */
+async function measure(a: Locator, b: Locator) {
+  return a.evaluate(
+    (a, b) => [a, b!].map((x) => x.getBoundingClientRect().toJSON() as DOMRect),
+    await b.elementHandle()
+  );
+}
+
 /** Opens the warning of a resolved name and checks that the address can still be read. */
 async function expectWarningOffAddress(info: Locator, shown: Locator) {
   const page = info.page();
@@ -69,11 +77,8 @@ async function expectWarningOffAddress(info: Locator, shown: Locator) {
     "Nautilus doesn't check third-party results"
   );
 
-  const tooltip = (await page.locator("[data-slot=tooltip-content]").boundingBox())!;
-  const address = (await shown.boundingBox())!;
-  expect(tooltip.y + tooltip.height <= address.y || tooltip.y >= address.y + address.height).toBe(
-    true
-  );
+  const [tooltip, address] = await measure(page.locator("[data-slot=tooltip-content]"), shown);
+  expect(tooltip.bottom <= address.top || tooltip.top >= address.bottom).toBe(true);
 
   await page.mouse.move(0, 0);
   await expect(page.getByRole("tooltip")).toHaveCount(0);
@@ -170,9 +175,8 @@ test.describe("name services", () => {
     const expectDisclosure = async (info: Locator, address: Locator) => {
       await expect(info).toContainText('You entered "NEMO.ERG", resolved as "nemo.erg"');
       await expect(address).toHaveText(RECIPIENT_ADDRESS);
-      expect((await address.boundingBox())!.y).toBeLessThan(
-        (await info.getByText("You entered").boundingBox())!.y
-      );
+      const [above, below] = await measure(address, info.getByText("You entered"));
+      expect(above.top).toBeLessThan(below.top);
       await expect(info).toContainText("Resolved by Test Names");
       await expectWarningOffAddress(info, address);
     };
