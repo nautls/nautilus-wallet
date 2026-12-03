@@ -1,5 +1,22 @@
 # nautilus-wallet
 
+## 2.1.0-beta.2
+
+### Minor Changes
+
+- Show the total value of each address when receiving, with its assets listed in the address details. ([#439](https://github.com/nautls/nautilus-wallet/pull/439)) Thanks [@arobsn](https://github.com/arobsn)!
+- Redesign the transaction history with compact rows that open each transaction's details. ([#440](https://github.com/nautls/nautilus-wallet/pull/440)) Thanks [@arobsn](https://github.com/arobsn)!
+- Add sending to names through third-party name services you enable in settings. ([#438](https://github.com/nautls/nautilus-wallet/pull/438)) Thanks [@arobsn](https://github.com/arobsn)!
+- Redesign the receive screen, with address actions moved to a menu. ([#439](https://github.com/nautls/nautilus-wallet/pull/439)) Thanks [@arobsn](https://github.com/arobsn)!
+
+### Patch Changes
+
+- Add an option to show the full address and script hash of contracts when reviewing transactions. ([#439](https://github.com/nautls/nautilus-wallet/pull/439)) Thanks [@arobsn](https://github.com/arobsn)!
+- Highlight the first and last characters of full addresses. ([#439](https://github.com/nautls/nautilus-wallet/pull/439)) Thanks [@arobsn](https://github.com/arobsn)!
+- Show the index of your own addresses when receiving and reviewing transactions. ([#439](https://github.com/nautls/nautilus-wallet/pull/439)) Thanks [@arobsn](https://github.com/arobsn)!
+- Show the name and decimals of tokens whose mint is still pending. ([#436](https://github.com/nautls/nautilus-wallet/pull/436)) Thanks [@arobsn](https://github.com/arobsn)!
+- Sort tokens by the value you hold, with known tokens first. ([#439](https://github.com/nautls/nautilus-wallet/pull/439)) Thanks [@arobsn](https://github.com/arobsn)!
+
 ## 2.1.0-beta.1
 
 ### Minor Changes
