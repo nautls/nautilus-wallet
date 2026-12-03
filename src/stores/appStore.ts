@@ -5,6 +5,7 @@ import { useColorMode } from "@vueuse/core";
 import { Locale } from "vue-i18n";
 import { useRouter } from "vue-router";
 import HdKey from "@/chains/ergo/hdKey";
+import type { NameService } from "@/chains/ergo/services/nameService";
 import { PRELOADED_SETTINGS } from "@/boot/preload";
 import { log } from "@/common/logger";
 import { hdKeyPool } from "@/common/objectPool";
@@ -23,6 +24,7 @@ export type Settings = {
   devMode: boolean;
   relayUrl: string;
   customRelays: string[];
+  nameServices: NameService[];
   explorerUrl: string;
   ipfsGateway: string;
   hideBalances: boolean;

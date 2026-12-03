@@ -1,3 +1,4 @@
+import type { NameService } from "@/chains/ergo/services/nameService";
 import { MAINNET } from "./ergo";
 
 /** Testnet has no public relay, so users set their own. */
@@ -11,6 +12,7 @@ export const DEFAULT_SETTINGS = {
   devMode: !MAINNET,
   relayUrl: DEFAULT_RELAY_URL,
   customRelays: [] as string[],
+  nameServices: [] as NameService[],
   explorerUrl: MAINNET ? "https://explorer.ergoplatform.com" : "https://testnet.ergoplatform.com",
   ipfsGateway: "https://ipfs.io/ipfs/",
   hideBalances: false,

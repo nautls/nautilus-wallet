@@ -23,6 +23,15 @@ export function addressFromErgoTree(ergoTree: string) {
   return ErgoAddress.fromErgoTree(ergoTree, NETWORK).toString();
 }
 
-export function validateAddress(address: string) {
-  return ErgoAddress.validate(address) && ErgoAddress.getNetworkType(address) === NETWORK;
+/** Whether `text` is an Ergo address of any network. */
+export function isErgoAddress(text: string): boolean {
+  try {
+    return ErgoAddress.validate(text);
+  } catch {
+    return false; // it throws on characters outside Base58
+  }
+}
+
+export function validateAddress(address: string): boolean {
+  return isErgoAddress(address) && ErgoAddress.getNetworkType(address) === NETWORK;
 }

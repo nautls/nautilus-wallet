@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from "vue";
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { isEmpty } from "@fleet-sdk/common";
 import { mergeRegles, useRegle } from "@regle/core";
 import { required, withMessage } from "@regle/rules";
@@ -9,6 +9,7 @@ import { useRoute } from "vue-router";
 import { AssetBalance, useWalletStore } from "@/stores/walletStore";
 import { AssetInput, AssetSelect } from "@/components/asset";
 import ActionFooter from "@/components/ActionFooter.vue";
+import { AddressInput } from "@/components/address";
 import {
   TransactionFeeConfig,
   TransactionSignDialog,
@@ -18,9 +19,10 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { CommandItem, CommandSeparator } from "@/components/ui/command";
 import { Form, FormField } from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import ScrollArea from "@/components/ui/scroll-area/ScrollArea.vue";
+import { validateAddress } from "@/chains/ergo/addresses";
+import type { NameResolution } from "@/chains/ergo/services/nameService";
 import {
   createP2PTransaction,
   estimateRecipientBoxValue,
@@ -34,9 +36,9 @@ import { useProgrammaticDialog } from "@/composables/useProgrammaticDialog";
 import { useCollectChildValidations } from "@/composables/useValidationScope";
 import { ERG_DECIMALS, ERG_TOKEN_ID, MIN_BOX_VALUE, SAFE_MIN_FEE_VALUE } from "@/constants/ergo";
 import { FeeSettings } from "@/types/internal";
-import { validErgoAddress } from "@/validators";
 
-type Recipient = TxRecipient & { id: number };
+type Recipient = TxRecipient & { id: number; resolution?: NameResolution };
+type AddressInputInstance = { resolve(): Promise<void> };
 type AssetSelectInstance = { close(): void; clearSearch(): void };
 
 const INITIAL_FEE_VAL = decimalize(bn(SAFE_MIN_FEE_VALUE), ERG_DECIMALS);
@@ -49,20 +51,20 @@ const { t } = useI18n();
 const { open: openTransactionSignDialog } = useProgrammaticDialog(TransactionSignDialog);
 const txReady = useTxReady();
 
+const addressInputs = new Map<number, AddressInputInstance>();
 const assetSelectors = new Map<number, AssetSelectInstance>();
 const recipients = ref<Recipient[]>([]);
 const fee = ref<FeeSettings>({ tokenId: ERG_TOKEN_ID, value: INITIAL_FEE_VAL });
 let nextRecipientId = 0;
+/** While set, recipients can't be edited, so the names being resolved are the ones sent to. */
+const submitting = ref(false);
+let unmounted = false;
 
 const { r$ } = useRegle(
   { recipients },
   {
     recipients: {
       $each: {
-        address: {
-          required: withMessage(required, () => t("transaction.send.emptyAddressError")),
-          validErgoAddress
-        },
         assets: {
           required: withMessage(required, () => t("transaction.send.noSelectedAssetsError"))
         }
@@ -72,9 +74,11 @@ const { r$ } = useRegle(
   { autoDirty: false }
 );
 
-// collects child components validations, like asset amounts and fee settings
+// collects child components validations, like addresses, asset amounts and fee settings
 const { r$: children$ } = useCollectChildValidations();
 const form$ = mergeRegles({ r$, children$ });
+
+onUnmounted(() => (unmounted = true));
 
 onMounted(() => {
   const address = typeof route.query.recipient === "string" ? route.query.recipient : "";
@@ -143,7 +147,10 @@ const feeFundedBoxesValue = computed(() => {
 
   return recipients.value
     .filter((r) => !r.assets.some((a) => isErg(a.asset.tokenId) && a.amount?.gt(0)))
-    .reduce((total, r) => total.plus(estimateRecipientBoxValue(r)), bn(0));
+    .reduce(
+      (total, r) => total.plus(estimateRecipientBoxValue({ ...r, address: addressOf(r) })),
+      bn(0)
+    );
 });
 
 watch(
@@ -217,6 +224,10 @@ function getAllocatedAmount(tokenId: string, exceptRecipientId: number): BigNumb
   return total;
 }
 
+function addressOf(recipient: Recipient): string {
+  return recipient.resolution?.address ?? recipient.address;
+}
+
 async function scrollToErrorElement() {
   await nextTick();
   const errorEl = document.querySelector("[data-form-error]");
@@ -227,13 +238,27 @@ async function scrollToErrorElement() {
 
 async function sendTransaction() {
   if (!txReady.value) return; // Enter submits the form even while the footer's button is disabled
+  if (submitting.value) return;
+  submitting.value = true;
+  try {
+    await Promise.all([...addressInputs.values()].map((input) => input.resolve()));
+  } finally {
+    submitting.value = false;
+  }
+  if (unmounted) return;
+
   const { valid } = await form$.$validate();
   if (!valid) return scrollToErrorElement();
 
+  // a name edited while the others were resolving has no address yet
+  const outputs = recipients.value.map((r) => ({ address: addressOf(r), assets: r.assets }));
+  if (!outputs.every((output) => validateAddress(output.address))) return;
+
   openTransactionSignDialog({
+    resolutions: recipients.value.flatMap((r) => r.resolution ?? []),
     transactionBuilder: async () =>
       createP2PTransaction({
-        recipients: recipients.value.map(({ address, assets }) => ({ address, assets })),
+        recipients: outputs,
         fee: fee.value,
         walletType: wallet.type
       }),
@@ -310,6 +335,11 @@ function removeDisposableSelections(recipient: Recipient) {
   }
 }
 
+function setAddressInput(id: number, el: unknown) {
+  if (el) addressInputs.set(id, el as AddressInputInstance);
+  else addressInputs.delete(id);
+}
+
 function setAssetSelector(id: number, el: unknown) {
   if (el) assetSelectors.set(id, el as AssetSelectInstance);
   else assetSelectors.delete(id);
@@ -329,7 +359,13 @@ function isFeeAsset(tokenId: string): boolean {
         :data-recipient="index"
         class="px-4"
       >
-        <FormField :validation="r$.recipients.$each[index]?.address">
+        <AddressInput
+          :id="`recipient-${index}`"
+          :ref="(el) => setAddressInput(recipient.id, el)"
+          v-model="recipient.address"
+          v-model:resolution="recipient.resolution"
+          :readonly="submitting"
+        >
           <div class="flex h-5 items-center justify-between">
             <Label :for="`recipient-${index}`">{{
               recipients.length > 1
@@ -349,15 +385,7 @@ function isFeeAsset(tokenId: string): boolean {
               <XIcon />
             </Button>
           </div>
-          <Input
-            :id="`recipient-${index}`"
-            v-model="recipient.address"
-            type="text"
-            spellcheck="false"
-            class="w-full"
-            @blur="r$.recipients.$each[index]?.address.$touch()"
-          />
-        </FormField>
+        </AddressInput>
 
         <FormField>
           <Label>{{ t("transaction.send.assets") }}</Label>
