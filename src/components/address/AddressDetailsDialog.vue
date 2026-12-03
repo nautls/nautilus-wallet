@@ -9,6 +9,7 @@ import HiddenAmount from "@/components/HiddenAmount.vue";
 import { Button } from "@/components/ui/button";
 import {
   Drawer,
+  DrawerClose,
   DrawerContent,
   DrawerFooter,
   DrawerHeader,
@@ -110,8 +111,13 @@ defineExpose({ open: () => setOpened(true), close: () => setOpened(false) });
         </ul>
       </ScrollArea>
 
-      <DrawerFooter class="pt-0">
-        <Button data-open-explorer variant="outline" @click="openExplorer">
+      <DrawerFooter class="flex-row flex-wrap gap-4 pt-0">
+        <DrawerClose as-child>
+          <Button data-close-details class="flex-1" variant="outline">{{
+            t("common.close")
+          }}</Button>
+        </DrawerClose>
+        <Button data-open-explorer class="flex-2" variant="outline" @click="openExplorer">
           {{ t("common.openInExplorer") }}
           <ExternalLinkIcon />
         </Button>
