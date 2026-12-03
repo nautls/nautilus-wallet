@@ -4,7 +4,7 @@ import { CirclePlusIcon, ExternalLinkIcon, QrCodeIcon, ShieldCheckIcon } from "@
 import { useI18n } from "vue-i18n";
 import { useAppStore } from "@/stores/appStore";
 import { StateAddress, useWalletStore } from "@/stores/walletStore";
-import { AddressQrCodeDialog, AddressVerifyDialog } from "@/components/address";
+import { AddressQrCodeDialog, AddressText, AddressVerifyDialog } from "@/components/address";
 import HiddenAmount from "@/components/HiddenAmount.vue";
 import { Button } from "@/components/ui/button";
 import { Card, CardTitle } from "@/components/ui/card";
@@ -89,7 +89,7 @@ function openExplorer(address: string | undefined) {
               :content="wallet.changeAddress?.script"
               class="text-foreground hover:bg-accent hover:text-foreground -mx-1.5 -my-1 inline w-auto rounded-md px-1.5 py-1 text-left text-sm font-normal break-all whitespace-normal [&_svg]:mb-0.5 [&_svg]:ml-1.5 [&_svg]:inline [&_svg]:size-3.5"
             >
-              {{ wallet.changeAddress?.script }}
+              <AddressText :address="wallet.changeAddress?.script" />
             </CopyButton>
           </div>
         </div>
@@ -136,9 +136,12 @@ function openExplorer(address: string | undefined) {
               <span class="text-foreground font-mono whitespace-nowrap">{{
                 format.string.shorten(address.script, 10)
               }}</span>
+              <span data-address-index class="text-muted-foreground text-xs tabular-nums">{{
+                t("address.label.index", { index: address.index })
+              }}</span>
             </Button>
 
-            <div class="space-x-1.5 pb-1">
+            <div class="shrink-0 space-x-1.5 pb-1 whitespace-nowrap">
               <CopyButton :content="address.script" class="size-4 align-middle [&_svg]:size-4" />
 
               <TooltipProvider :delay-duration="100">

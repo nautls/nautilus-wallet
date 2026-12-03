@@ -39,6 +39,7 @@ test.describe("receive", () => {
     await expect(rows.nth(1)).toContainText(shorten(addr1));
     await expect(rows.nth(1)).toContainText(/2\.50* ERG/);
     await expect(rows.nth(2)).toContainText(shorten(addr0));
+    await expect(page.locator("[data-address-index]")).toHaveText(["#2", "#1", "#0"]);
     await expect(rows.nth(2)).toContainText(/10(\.0+)? ERG\s*\+2/);
 
     await expect(rows.nth(2).getByRole("checkbox")).toBeChecked();

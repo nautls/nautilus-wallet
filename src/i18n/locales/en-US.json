@@ -164,8 +164,10 @@
       "address": "Address",
       "path": "Path",
       "current": "Current address",
-      "default": "Default address"
+      "default": "Default address",
+      "index": "#{index}"
     },
+    "details": "Address details",
     "receive": {
       "verifyOnLedger": "Verify on the Ledger device",
       "newAddressError": "Address generation failed",

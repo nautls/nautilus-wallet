@@ -297,6 +297,18 @@ test.describe("dApps", () => {
 
       const drawer = page.getByRole("dialog").filter({ hasText: "Transaction review" });
       await expect(drawer.getByText("Sending to contract").first()).toBeVisible();
+
+      const contract = ErgoAddress.fromErgoTree(SIGMA_USD_PARAMETERS.contract);
+      const address = drawer.locator("[data-output-address]").first();
+      const details = drawer.getByRole("button", { name: "Address details" }).first();
+      const scriptHash = drawer.locator("[data-script-hash]");
+      await expect(address).toHaveText(/^\w{16}…\w{16}$/);
+      await expect(scriptHash).toHaveCount(0);
+      await details.click();
+      await expect(address).toHaveText(contract.encode());
+      await expect(scriptHash).toContainText(contract.toP2SH());
+      await details.click();
+      await expect(address).toHaveText(/^\w{16}…\w{16}$/);
       await drawer.getByRole("textbox", { name: / password$/ }).fill(WALLET_A.password);
       await drawer.getByRole("button", { name: "Sign" }).click();
       await expect(popup.toast("Transaction sent")).toBeVisible();
@@ -441,6 +453,10 @@ test("a token fee pays for the minting box", async ({ chain, popup }) => {
 
   await page.getByRole("button", { name: "Mint", exact: true }).click();
   const drawer = page.getByRole("dialog").filter({ hasText: "Transaction review" });
+  for (const title of ["Babel Fee swap", "Network fee"]) {
+    const card = drawer.locator("[data-slot=card]").filter({ hasText: title });
+    await expect(card.locator("[data-output-address]")).toHaveText(/^\w{16}…\w{16}$/);
+  }
   await drawer.getByRole("textbox", { name: / password$/ }).fill(WALLET_A.password);
   await drawer.getByRole("button", { name: "Sign" }).click();
   await expect(popup.toast("Transaction sent")).toBeVisible();

@@ -1,12 +1,11 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { CopyButton } from "@/components/ui/copy-button";
 import type { NameResolution } from "@/chains/ergo/services/nameService";
+import AddressText from "./AddressText.vue";
 import UnverifiedNameWarning from "./UnverifiedNameWarning.vue";
 
 const props = defineProps<{
   resolution: NameResolution;
-  /** Shown under the field that holds the name, so it's only repeated if it resolved as another. */
   inForm?: boolean;
 }>();
 
@@ -17,6 +16,8 @@ const inlineService = computed(() => !renamed.value && !props.inForm);
 <template>
   <!-- names are isolated, as direction characters in them could reorder the text around -->
   <span data-name-resolution class="text-muted-foreground flex flex-col gap-1 text-xs leading-4">
+    <AddressText v-if="inForm" data-resolved-address :address="resolution.address" />
+
     <i18n-t
       v-if="renamed"
       keypath="nameService.enteredAs"
@@ -44,15 +45,8 @@ const inlineService = computed(() => !renamed.value && !props.inForm);
       <template #service
         ><bdi>{{ resolution.service.name }}</bdi></template
       >
-      <template #warning><UnverifiedNameWarning side="top" /></template>
+      <template #warning><UnverifiedNameWarning /></template>
     </i18n-t>
-
-    <span class="text-foreground font-mono break-all">
-      <span data-resolved-address>{{ resolution.address }}</span>
-      <span v-if="!inForm" data-copy-resolved-address class="ml-1.5">
-        <CopyButton :content="resolution.address" class="size-2.5" />
-      </span>
-    </span>
 
     <span v-if="!inlineService" class="flex items-center gap-1">
       <i18n-t keypath="nameService.resolvedBy" tag="span" scope="global" class="wrap-anywhere">
@@ -60,7 +54,7 @@ const inlineService = computed(() => !renamed.value && !props.inForm);
           ><bdi>{{ resolution.service.name }}</bdi></template
         >
       </i18n-t>
-      <UnverifiedNameWarning side="bottom" />
+      <UnverifiedNameWarning />
     </span>
   </span>
 </template>

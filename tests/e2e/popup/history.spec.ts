@@ -50,6 +50,12 @@ test.describe("transaction history", () => {
     await page.getByRole("button", { name: "Cancel" }).click();
     const drawer = page.getByRole("dialog").filter({ hasText: "Cancel transaction" });
     await expect(drawer.getByText("Sending to your address").first()).toBeVisible();
+    await expect(drawer.locator("[data-address-index]").first()).toHaveText("#0");
+    const own = drawer.locator("[data-output-recipient]").first();
+    await expect(own.locator("[data-output-address]")).toHaveText(/^\w{16}…\w{16}$/);
+    await own.getByRole("button", { name: "Address details" }).click();
+    await expect(own.locator("[data-output-address]")).toHaveText(await addressOf(WALLET_A, 0));
+    await expect(own.locator("[data-script-hash]")).toHaveCount(0);
     await drawer.getByRole("textbox", { name: / password$/ }).fill(WALLET_A.password);
     await drawer.getByRole("button", { name: "Sign" }).click();
     await expect(popup.toast("Transaction sent")).toBeVisible();
