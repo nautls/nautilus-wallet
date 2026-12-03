@@ -181,7 +181,6 @@
   },
   "transaction": {
     "history": {
-      "txTitle": "Transaksi {txId}",
       "txState": "Menunggu | {count} pengesahan | {count} pengesahan",
       "received": "Diterima",
       "sent": "Dihantar",
@@ -191,8 +190,6 @@
       "nextPage": "Muat lebih banyak transaksi",
       "today": "Hari ini",
       "yesterday": "Semalam",
-      "moreAssets": "Tunjukkan {count} lagi aset",
-      "cancelTxs": "Batalkan {count} transaksi",
       "noRelay": "Tiada pelayan relay ditetapkan, jadi sejarah transaksi anda tidak dapat dimuatkan.",
       "loadError": "Sesetengah transaksi tidak dapat dimuatkan.",
       "cancelTitle": "Batalkan transaksi",

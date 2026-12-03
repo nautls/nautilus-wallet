@@ -3,7 +3,6 @@ import { computed, ref } from "vue";
 import { ExternalLinkIcon } from "@lucide/vue";
 import { useI18n } from "vue-i18n";
 import { useAppStore } from "@/stores/appStore";
-import { useAssetsStore } from "@/stores/assetsStore";
 import { StateAddress, useWalletStore } from "@/stores/walletStore";
 import { AssetIcon } from "@/components/asset";
 import HiddenAmount from "@/components/HiddenAmount.vue";
@@ -18,9 +17,8 @@ import {
 import { QrCode } from "@/components/ui/qr-code";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
-import { isErg } from "@/common/utils";
 import { useFormat } from "@/composables";
-import { type AddressAsset, useAddressAssets } from "@/composables/useAddressAssets";
+import { useAddressAssets } from "@/composables/useAddressAssets";
 import { DERIVATION_PATH } from "@/constants/ergo";
 import CopyableAddress from "./CopyableAddress.vue";
 
@@ -28,10 +26,9 @@ const props = defineProps<{ address: StateAddress }>();
 const emit = defineEmits(["close"]);
 
 const app = useAppStore();
-const assetsStore = useAssetsStore();
 const wallet = useWalletStore();
 const format = useFormat();
-const { assetsOf, formatValue } = useAddressAssets();
+const { assetsOf, hasValue, formatValue } = useAddressAssets();
 const { t } = useI18n();
 
 const opened = ref(true);
@@ -39,12 +36,6 @@ const path = computed(() => `${DERIVATION_PATH}/${props.address.index}`);
 const assets = computed(() =>
   assetsOf(wallet.addresses.find((a) => a.script === props.address.script) ?? props.address)
 );
-
-function hasValue(asset: AddressAsset): boolean {
-  if (!assetsStore.pricesLoaded || asset.value.isZero()) return false;
-  // without a fiat rate, ERG's value is its own amount
-  return assetsStore.ergPrice > 0 || !isErg(asset.tokenId);
-}
 
 function openExplorer() {
   const url = new URL(`/addresses/${props.address.script}`, app.settings.explorerUrl).toString();

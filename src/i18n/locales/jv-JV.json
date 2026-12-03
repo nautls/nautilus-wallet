@@ -181,7 +181,6 @@
   },
   "transaction": {
     "history": {
-      "txTitle": "Transaksi {txId}",
       "txState": "Pending | {count} konfirmasi | {count} konfirmasi",
       "received": "Dipuntampi",
       "sent": "Dipunkintun",
@@ -191,8 +190,6 @@
       "nextPage": "Muat langkung kathah transaksi",
       "today": "Dinten punika",
       "yesterday": "Kala wingi",
-      "moreAssets": "Tampilaken {count} aset sanesipun",
-      "cancelTxs": "Batalaken {count} transaksi",
       "noRelay": "Dereng wonten server relay ingkang dipuntetepaken, dados riwayat transaksi panjenengan mboten saged dipunmuat.",
       "loadError": "Sawetawis transaksi mboten saged dipunmuat.",
       "cancelTitle": "Batalaken transaksi",
