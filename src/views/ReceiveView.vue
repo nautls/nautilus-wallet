@@ -83,7 +83,11 @@ function getTokens(address: StateAddress) {
         !assetsStore.blacklist.includes(a.tokenId) &&
         a.confirmedAmount.plus(a.unconfirmedAmount ?? 0).gt(0)
     )
-    .sort(rankAssets);
+    .sort(
+      rankAssets((a) =>
+        a.confirmedAmount.plus(a.unconfirmedAmount ?? 0).times(assetsStore.ergRate(a.tokenId))
+      )
+    );
 }
 
 function openExplorer(address: StateAddress) {

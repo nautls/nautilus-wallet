@@ -1,9 +1,11 @@
 import { createPinia, setActivePinia } from "pinia";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { bn } from "@/common/bigNumber";
+import { ERG_TOKEN_ID } from "@/constants/ergo";
+import { assetIconMap } from "@/mappers/assetIconMap";
 import { IDbAddress, IDbAsset, IDbWallet, NotNullId } from "@/types/database";
 import { AddressState, AddressType } from "@/types/internal";
-import { incomingAmount, useWalletStore } from "./walletStore";
+import { incomingAmount, rankAssets, useWalletStore } from "./walletStore";
 
 const mocks = vi.hoisted(() => ({
   appStore: {
@@ -13,6 +15,7 @@ const mocks = vi.hoisted(() => ({
     updateWallet: vi.fn(async () => {})
   },
   loadMetadata: vi.fn(async () => {}),
+  ergRate: vi.fn<(tokenId: string) => number>(() => 0),
   getAssetsByWalletId: vi.fn(),
   getAddressesByWalletId: vi.fn(),
   getLastSynced: vi.fn(),
@@ -33,6 +36,7 @@ vi.mock("./assetsStore", () => ({
   useAssetsStore: () => ({
     metadata: new Map(),
     blacklist: [],
+    ergRate: mocks.ergRate,
     loadMetadata: mocks.loadMetadata
   })
 }));
@@ -137,6 +141,79 @@ describe("incomingAmount", () => {
   it("keeps what is left over after a spend", () => {
     const assets = [{ unconfirmedAmount: bn(-10) }, { unconfirmedAmount: bn(25) }];
     expect(incomingAmount(assets)?.toString()).toBe("15");
+  });
+});
+
+describe("rankAssets", () => {
+  const [KNOWN_A, KNOWN_B] = assetIconMap.keys().filter((id) => id !== ERG_TOKEN_ID);
+
+  const asset = (tokenId: string, value = 0, name?: string) => ({
+    tokenId,
+    value: bn(value),
+    metadata: name ? { name } : undefined
+  });
+
+  function ranked(...assets: ReturnType<typeof asset>[]) {
+    const ids = (list: typeof assets) =>
+      list.sort(rankAssets((x) => x.value)).map((x) => x.tokenId);
+    const result = ids([...assets]);
+    expect(ids([...assets].reverse())).toEqual(result);
+
+    return result;
+  }
+
+  it("puts ERG first, then known assets, whatever the others are worth", () => {
+    expect(ranked(asset("x", 1_000), asset(KNOWN_A), asset(ERG_TOKEN_ID))).toEqual([
+      ERG_TOKEN_ID,
+      KNOWN_A,
+      "x"
+    ]);
+  });
+
+  it("sorts each group by value, highest first", () => {
+    expect(
+      ranked(
+        asset("x", 0, "A"),
+        asset("y", 2, "B"),
+        asset("z", 10, "C"),
+        asset(KNOWN_A, 1, "A"),
+        asset(KNOWN_B, 5, "B")
+      )
+    ).toEqual([KNOWN_B, KNOWN_A, "z", "y", "x"]);
+  });
+
+  it("sorts assets of the same value by name, or token ID without one", () => {
+    expect(ranked(asset("x", 1, "Beta"), asset("y", 1, "Alpha"), asset("azure", 1))).toEqual([
+      "y",
+      "azure",
+      "x"
+    ]);
+  });
+
+  it("sorts assets of the same value and name by token ID", () => {
+    expect(ranked(asset("b", 1, "Same"), asset("a", 1, "Same"))).toEqual(["a", "b"]);
+  });
+});
+
+describe("walletStore.balance", () => {
+  it("is ranked by the value of the whole holding", async () => {
+    setActivePinia(createPinia());
+    mocks.appStore.wallets = [makeWallet(1)];
+    mocks.getAddressesByWalletId.mockResolvedValue([makeAddress(1, "addr")]);
+    mocks.getAssetsByWalletId.mockResolvedValue([
+      { ...makeAsset(1, "addr", "pricey"), confirmedAmount: "1" },
+      { ...makeAsset(1, "addr", "plenty"), confirmedAmount: "100" },
+      makeAsset(1, "addr", "unpriced")
+    ]);
+    mocks.getLastSynced.mockResolvedValue(undefined);
+    mocks.getHealthByWalletId.mockResolvedValue(undefined);
+    const rates: Record<string, number> = { pricey: 10, plenty: 1 };
+    mocks.ergRate.mockImplementation((tokenId) => rates[tokenId] ?? 0);
+
+    const wallet = useWalletStore();
+    await wallet.load(1, { syncInBackground: true });
+
+    expect(wallet.balance.map((x) => x.tokenId)).toEqual(["plenty", "pricey", "unpriced"]);
   });
 });
 

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, HTMLAttributes, onMounted, ref, shallowRef, watch } from "vue";
 import { type BabelBox, extractTokenIdFromBabelContract } from "@fleet-sdk/babel-fees-plugin";
-import { areEqualBy, isEmpty } from "@fleet-sdk/common";
+import { isEmpty } from "@fleet-sdk/common";
 import { withMessage } from "@regle/rules";
 import { groupBy } from "es-toolkit";
 import { ChevronsUpDownIcon, SlidersHorizontalIcon } from "@lucide/vue";
@@ -137,11 +137,13 @@ watch(() => feeAmount.value, emitSelected);
 watch(() => props.boxesValue.toString(), recalculateMinRequired);
 
 watch(
-  () => ({ walletId: wallet.id, assets: wallet.nonArtworkBalance }),
-  (newVal, oldVal) => {
-    if (areEqualBy(newVal.assets, oldVal.assets, (asset) => asset.tokenId)) return;
-    loadAssets();
-  }
+  // sorted, as loading resets the selected fee and prices can reorder the balance at any time
+  () =>
+    wallet.nonArtworkBalance
+      .map((x) => x.tokenId)
+      .sort()
+      .join(),
+  loadAssets
 );
 
 onMounted(loadAssets);
@@ -190,7 +192,8 @@ async function loadAssets() {
     (box) => extractTokenIdFromBabelContract(box.ergoTree)
   );
 
-  const newAssets = Object.keys(groups)
+  const newAssets = tokenIds
+    .filter((tokenId) => groups[tokenId])
     .map((tokenId): FeeAsset => {
       const price = groups[tokenId]
         .map((box) => getNanoErgsPerTokenRate(box))
@@ -204,9 +207,7 @@ async function loadAssets() {
     })
     .filter((asset) => asset.nanoErgsPerToken.gt(0));
 
-  assets.value = assets.value.concat(
-    newAssets.sort((a, b) => a.nanoErgsPerToken.comparedTo(b.nanoErgsPerToken) ?? 0)
-  );
+  assets.value = assets.value.concat(newAssets);
 
   loading.value = false;
 }
