@@ -1,5 +1,14 @@
+import type { Page } from "@playwright/test";
 import { expect, fundWallet, test } from "../fixtures/test";
 import { addressOf, RECIPIENT_ADDRESS, WALLET_A, WALLET_B } from "../fixtures/wallets";
+
+/** Opens a listed tx's details, and returns their drawer. */
+async function openDetails(page: Page, txId: string) {
+  await page.locator(`[data-tx-id="${txId}"] [data-open-tx]`).click();
+  const details = page.locator("[data-tx-details]");
+  await expect(details.locator(`[data-tx-full-id="${txId}"]`)).toBeVisible();
+  return details;
+}
 
 test.describe("transaction history", () => {
   test("lists confirmed transactions", async ({ chain, popup }) => {
@@ -8,15 +17,23 @@ test.describe("transaction history", () => {
     await popup.navigate("history");
 
     const page = popup.page;
-    const links = page.getByRole("link", { name: /^Transaction / });
-    await expect(links).toHaveCount(2);
+    const rows = page.locator("[data-tx-id]");
+    await expect(rows).toHaveCount(2);
     await expect(page.locator('[data-confirmations="11"]')).toHaveCount(2);
+    await expect(rows.filter({ hasText: "2.5" })).toContainText("Received");
 
-    // received amounts
-    await expect(page.getByText("TestToken")).toBeVisible();
-    await expect(page.getByText("1,000", { exact: true })).toBeVisible();
-    await expect(page.getByText("2.5", { exact: true })).toBeVisible();
-    await expect(page.getByText("10", { exact: true })).toBeVisible();
+    // the row leads with one asset, and the details list them all
+    const several = rows.filter({ has: page.locator("[data-stacked-asset]") });
+    await expect(several.locator("[data-stacked-asset]")).toHaveCount(2);
+    const details = await openDetails(page, (await several.getAttribute("data-tx-id"))!);
+    await expect(details.locator("[data-tx-asset]")).toHaveCount(3);
+    await expect(details.getByText("TestToken")).toBeVisible();
+    await expect(details.getByText("1,000", { exact: true })).toBeVisible();
+    await expect(details.getByText("10", { exact: true })).toBeVisible();
+    await expect(details.getByText("11 confirmations")).toBeVisible();
+    // the sender paid it
+    await expect(details.locator("[data-tx-fee]")).toHaveCount(0);
+    await expect(details.locator("[data-cancel-tx]")).toHaveCount(0);
   });
 
   test("shows an empty state", async ({ popup }) => {
@@ -42,12 +59,13 @@ test.describe("transaction history", () => {
     const [sent] = chain.submitted;
 
     await popup.navigate("history");
-    const pending = page.getByRole("link", { name: `Transaction ${sent.id.slice(0, 7)}` });
-    await expect(pending).toBeVisible();
-    await expect(page.getByText("Pending")).toBeVisible();
+    await expect(page.locator(`[data-tx-id="${sent.id}"]`)).toContainText("Pending");
 
     // replace-by-fee cancellation
-    await page.getByRole("button", { name: "Cancel" }).click();
+    const details = await openDetails(page, sent.id);
+    await expect(details.locator("[data-tx-fee]")).toHaveText("0.0011 ERG");
+    await details.getByRole("button", { name: "Cancel transaction" }).click();
+    await expect(details).toHaveCount(0);
     const drawer = page.getByRole("dialog").filter({ hasText: "Cancel transaction" });
     await expect(drawer.getByText("Sending to your address").first()).toBeVisible();
     await expect(drawer.locator("[data-address-index]").first()).toHaveText("#0");
@@ -76,8 +94,8 @@ test.describe("transaction history", () => {
     await popup.importWallet(WALLET_A);
     await popup.navigate("history");
     const page = popup.page;
-    const links = page.getByRole("link", { name: /^Transaction / });
-    await expect(links).toHaveCount(2);
+    const rows = page.locator("[data-tx-id]");
+    await expect(rows).toHaveCount(2);
 
     const tx = chain.receivePending([
       [await addressOf(WALLET_A, 0), { nanoErgs: 1_000_000_000n }],
@@ -89,8 +107,9 @@ test.describe("transaction history", () => {
     await expect(card).toHaveCount(1);
     await expect(card.getByText("Pending")).toBeVisible();
     await expect(card.getByText("3", { exact: true })).toBeVisible();
-    await expect(card.getByRole("button", { name: "Cancel" })).toHaveCount(0);
-    await expect(links).toHaveCount(3);
+    await expect(rows).toHaveCount(3);
+    const details = await openDetails(page, tx.transactionId);
+    await expect(details.locator("[data-cancel-tx]")).toHaveCount(0);
   });
 
   test("pages through several addresses' histories in order", async ({ chain, popup }) => {
@@ -156,18 +175,13 @@ test.describe("transaction history", () => {
     await popup.navigate("history");
     const drawer = page.getByRole("dialog").filter({ hasText: "Cancel transaction" });
 
-    // the dependent tx sits right above the one it spends from, linked to it, and the parent's
-    // cancel counts both
-    const firstRow = page.locator(`[data-tx-id="${first.id}"]`);
-    const secondRow = page.locator(`[data-tx-id="${second.id}"]`);
+    // the dependent tx sits right above the one it spends from
     await expect(page.locator("[data-tx-id]").nth(0)).toHaveAttribute("data-tx-id", second.id);
     await expect(page.locator("[data-tx-id]").nth(1)).toHaveAttribute("data-tx-id", first.id);
-    await expect(page.locator("[data-chain-link]")).toHaveCount(1);
-    await expect(secondRow.locator("[data-chain-link]")).toHaveCount(1);
-    await expect(firstRow.getByRole("button", { name: "Cancel 2 transactions" })).toBeVisible();
-    await expect(secondRow.getByRole("button", { name: "Cancel", exact: true })).toBeVisible();
 
-    await firstRow.getByRole("button", { name: "Cancel" }).click();
+    const details = await openDetails(page, first.id);
+    await details.getByRole("button", { name: "Cancel transaction" }).click();
+    await expect(details).toHaveCount(0);
     await expect(drawer.locator("#tx-sign-notice")).toContainText(
       `Sends the funds of ${first.id.slice(0, 7)}`
     );
@@ -177,10 +191,9 @@ test.describe("transaction history", () => {
     await page.keyboard.press("Escape");
     await expect(drawer).toBeHidden();
 
-    await page
-      .locator(`[data-tx-id="${second.id}"]`)
-      .getByRole("button", { name: "Cancel" })
-      .click();
+    await openDetails(page, second.id);
+    await details.getByRole("button", { name: "Cancel transaction", exact: true }).click();
+    await expect(details).toHaveCount(0);
     await expect(drawer.getByText("Network fee")).toBeVisible();
     await expect(drawer.locator("#tx-sign-notice")).toContainText(
       `Sends the funds of ${second.id.slice(0, 7)}`
@@ -210,7 +223,9 @@ test.describe("transaction history", () => {
 
     const card = page.locator(`[data-tx-id="${tx.transactionId}"]`);
     await expect(card.getByText("0.5", { exact: true })).toBeVisible();
-    await card.getByRole("button", { name: "Cancel" }).click();
+    const details = await openDetails(page, tx.transactionId);
+    await details.locator("[data-cancel-tx]").click();
+    await expect(details).toHaveCount(0);
     const drawer = page.getByRole("dialog").filter({ hasText: "Cancel transaction" });
     await drawer.getByRole("textbox", { name: / password$/ }).fill(WALLET_A.password);
     await drawer.getByRole("button", { name: "Sign" }).click();

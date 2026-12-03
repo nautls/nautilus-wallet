@@ -181,7 +181,6 @@
   },
   "transaction": {
     "history": {
-      "txTitle": "Transaction {txId}",
       "txState": "En attente | {count} confirmation | {count} confirmations",
       "received": "Reçu",
       "sent": "Envoyé",
@@ -191,8 +190,6 @@
       "nextPage": "Charger plus de transactions",
       "today": "Aujourd'hui",
       "yesterday": "Hier",
-      "moreAssets": "Afficher {count} autre actif | Afficher {count} autres actifs",
-      "cancelTxs": "Annuler | Annuler {count} transactions",
       "noRelay": "Aucun serveur relais n'est défini, votre historique de transactions ne peut donc pas être chargé.",
       "loadError": "Certaines transactions n'ont pas pu être chargées.",
       "cancelTitle": "Annuler la transaction",

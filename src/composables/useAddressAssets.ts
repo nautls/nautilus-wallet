@@ -3,6 +3,7 @@ import { useAppStore } from "@/stores/appStore";
 import { useAssetsStore } from "@/stores/assetsStore";
 import { rankAssets, type StateAddress } from "@/stores/walletStore";
 import { bn } from "@/common/bigNumber";
+import { isErg } from "@/common/utils";
 import type { AssetInfo } from "@/types/internal";
 import { useFormat } from "./useFormat";
 
@@ -32,6 +33,12 @@ export function useAddressAssets() {
     return assets.reduce((acc, a) => acc.plus(a.value), bn(0));
   }
 
+  function hasValue({ tokenId, value }: { tokenId: string; value: BigNumber }): boolean {
+    if (!assetsStore.pricesLoaded || value.isZero()) return false;
+    // without a fiat rate, ERG's value is its own amount
+    return assetsStore.ergPrice > 0 || !isErg(tokenId);
+  }
+
   /** Formats an ERG value in the conversion currency, or in ERG while it has no rate. */
   function formatValue(value: BigNumber): string {
     return assetsStore.ergPrice > 0
@@ -43,5 +50,5 @@ export function useAddressAssets() {
       : format.number.currency(value, "erg", 2);
   }
 
-  return { assetsOf, totalOf, formatValue };
+  return { assetsOf, totalOf, hasValue, formatValue };
 }

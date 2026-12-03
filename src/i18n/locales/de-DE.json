@@ -181,7 +181,6 @@
   },
   "transaction": {
     "history": {
-      "txTitle": "Transaktion {txId}",
       "txState": "Ausstehend | {count} Bestätigung | {count} Bestätigungen",
       "received": "Empfangen",
       "sent": "Gesendet",
@@ -191,8 +190,6 @@
       "nextPage": "Weitere Transaktionen laden",
       "today": "Heute",
       "yesterday": "Gestern",
-      "moreAssets": "{count} weiteres Asset anzeigen | {count} weitere Assets anzeigen",
-      "cancelTxs": "Abbrechen | {count} Transaktionen abbrechen",
       "noRelay": "Es ist kein Relay-Server festgelegt, daher kann deine Transaktionshistorie nicht geladen werden.",
       "loadError": "Einige Transaktionen konnten nicht geladen werden.",
       "cancelTitle": "Transaktion abbrechen",

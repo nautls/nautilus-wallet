@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed, ref, shallowRef, watch } from "vue";
 import {
   ArrowDownRightIcon,
   ArrowUpDownIcon,
@@ -6,74 +7,80 @@ import {
   ClockIcon,
   EqualIcon
 } from "@lucide/vue";
-import type BigNumber from "bignumber.js";
-import { computed, reactive, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useAppStore } from "@/stores/appStore";
 import { useAssetsStore } from "@/stores/assetsStore";
 import { useChainStore } from "@/stores/chainStore";
-import { AssetIcon } from "@/components/asset";
+import { AssetIcon, AssetIconStack } from "@/components/asset";
 import HiddenAmount from "@/components/HiddenAmount.vue";
-import { TransactionSignDialog, TxActionButton } from "@/components/transaction";
+import {
+  SignedAmount,
+  TransactionDetailsDrawer,
+  TransactionSignDialog
+} from "@/components/transaction";
 import { Button } from "@/components/ui/button";
-import { Link } from "@/components/ui/link";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { createRBFCancellationTransaction } from "@/chains/ergo/transaction/builder";
-import { bn, decimalize } from "@/common/bigNumber";
+import { summarizeChanges } from "@/chains/ergo/transaction/historyChange";
+import { dbn } from "@/common/bigNumber";
 import { useFormat, useProgrammaticDialog } from "@/composables";
+import { useAddressAssets } from "@/composables/useAddressAssets";
 import { useTxHistory } from "@/composables/useTxHistory";
-import { ERG_TOKEN_ID } from "@/constants/ergo";
+import { ERG_DECIMALS, ERG_TOKEN_ID } from "@/constants/ergo";
 import type { TransactionSummary } from "@/types/transactions";
-
-const SETTLED_CONFIRMATIONS = 20;
-const ASSET_LIMIT = 3;
-
-type Kind = "received" | "sent" | "mixed" | "noChange";
 
 const KIND_ICONS = {
   received: ArrowDownRightIcon,
   sent: ArrowUpRightIcon,
+  swapped: ArrowUpDownIcon,
   mixed: ArrowUpDownIcon,
   noChange: EqualIcon
 };
 
-const formatter = useFormat();
+type Row = ReturnType<typeof row>;
+
+const format = useFormat();
+const { hasValue, formatValue } = useAddressAssets();
 const { open: openTransactionSignDialog } = useProgrammaticDialog(TransactionSignDialog);
 
 const assets = useAssetsStore();
 const chain = useChainStore();
 const app = useAppStore();
-const { items, loading, available, failed, end, more, retry, chainedOn, waitsOn } = useTxHistory();
-const { t, d, n } = useI18n();
+const { items, loading, available, failed, end, more, retry, chainedOn } = useTxHistory();
+const { t, d } = useI18n();
 
-const expanded = reactive(new Set<string>());
-
-// pending txs have no block time yet, so they join today's group
+const rows = computed(() => items.value.map(row));
 const groups = computed(() => {
   const today = new Date();
-  const result: { key: string; label: string; rows: ReturnType<typeof row>[] }[] = [];
+  const result: { key: string; label: string; rows: Row[] }[] = [];
 
-  for (const tx of items.value) {
-    const date = new Date(tx.timestamp ?? today);
-    const key = date.toDateString();
+  for (const row of rows.value) {
+    const date = row.tx.timestamp ? new Date(row.tx.timestamp) : undefined;
+    const key = date ? `${date.getFullYear()}-${date.getMonth()}` : "pending";
     let group = result.at(-1);
     if (group?.key !== key) {
-      group = { key, label: dayLabel(date, today), rows: [] };
+      const label = date ? monthLabel(date, today) : t("transaction.history.txState", 0);
+      group = { key, label, rows: [] };
       result.push(group);
     }
-    group.rows.push(row(tx));
-  }
-
-  for (const { rows } of result) {
-    for (let i = 0; i < rows.length - 1; i++) {
-      const [a, b] = [rows[i], rows[i + 1]];
-      a.linkNext = a.waits.includes(b.tx.transactionId) || b.waits.includes(a.tx.transactionId);
-    }
+    group.rows.push(row);
   }
 
   return result;
+});
+
+const detailsOpen = ref(false);
+/** Kept while the drawer closes, and when a tx leaves the list with its details open. */
+const details = shallowRef<Row>();
+
+watch(rows, (rows) => {
+  const id = details.value?.tx.transactionId;
+  if (!id || !detailsOpen.value) return;
+
+  const current = rows.find((x) => x.tx.transactionId === id);
+  if (current) details.value = current;
+  else detailsOpen.value = false;
 });
 
 watch(
@@ -86,78 +93,59 @@ watch(
 );
 
 function row(tx: TransactionSummary) {
-  const entries = mapDelta(tx.delta);
-  const collapsed = !expanded.has(tx.transactionId) && entries.length > ASSET_LIMIT + 1;
+  const changes = [...tx.delta.tokens].map(([tokenId, amount]) => change(tokenId, amount));
+  if (tx.delta.nanoErgs !== 0n) changes.push(change(ERG_TOKEN_ID, tx.delta.nanoErgs));
+  const summary = summarizeChanges(changes, dbn(tx.fee ?? 0n, ERG_DECIMALS));
+
   return {
+    ...summary,
     tx,
-    entries: collapsed ? entries.slice(0, ASSET_LIMIT) : entries,
-    hidden: collapsed ? entries.length - ASSET_LIMIT : 0,
-    kind: kindOf(entries),
-    status: statusOf(tx),
-    waits: tx.height === undefined ? waitsOn(tx.transactionId) : [],
-    chained: tx.cancelable ? chainedOn(tx.transactionId).length : 0,
-    linkNext: false
+    changes: summary.main ? [summary.main, ...changes.filter((x) => x !== summary.main)] : changes
   };
+}
+
+function change(tokenId: string, rawAmount: bigint) {
+  const metadata = assets.metadata.get(tokenId);
+  const amount = dbn(rawAmount, metadata?.decimals);
+  return { tokenId, metadata, amount, value: amount.abs().times(assets.ergRate(tokenId)) };
+}
+
+function confirmationsOf({ height }: TransactionSummary): number {
+  return height === undefined ? 0 : Math.max(chain.height - height + 1, 1);
 }
 
 function shortId(txId: string): string {
-  return formatter.string.shorten(txId, 7, "none");
+  return format.string.shorten(txId, 7, "none");
 }
 
-function dayLabel(date: Date, today: Date): string {
-  const yesterday = new Date(today);
-  yesterday.setDate(today.getDate() - 1);
-
-  if (date.toDateString() === today.toDateString()) return t("transaction.history.today");
-  if (date.toDateString() === yesterday.toDateString()) return t("transaction.history.yesterday");
-  return date.getFullYear() === today.getFullYear()
-    ? d(date, { weekday: "short", month: "short", day: "numeric" })
-    : d(date, { dateStyle: "medium" });
+function monthLabel(date: Date, today: Date): string {
+  const sameYear = date.getFullYear() === today.getFullYear();
+  return d(date, sameYear ? { month: "long" } : { month: "long", year: "numeric" });
 }
 
-function mapDelta(delta: TransactionSummary["delta"]) {
-  const tokens = [...delta.tokens].map(([tokenId, amount]) => token(tokenId, amount));
-  return delta.nanoErgs === 0n ? tokens : [token(ERG_TOKEN_ID, delta.nanoErgs), ...tokens];
+function timeLabel({ timestamp }: TransactionSummary): string {
+  if (!timestamp) return t("transaction.history.txState", 0);
+
+  const date = new Date(timestamp);
+  const yesterday = new Date();
+  const today = yesterday.toDateString();
+  yesterday.setDate(yesterday.getDate() - 1);
+
+  const time = d(date, { timeStyle: "short" });
+  if (date.toDateString() === today) return `${t("transaction.history.today")}, ${time}`;
+  if (date.toDateString() === yesterday.toDateString()) {
+    return `${t("transaction.history.yesterday")}, ${time}`;
+  }
+  return d(date, { month: "short", day: "numeric", hour: "numeric", minute: "numeric" });
 }
 
-function token(tokenId: string, amount: bigint) {
-  const metadata = assets.metadata.get(tokenId);
-  return {
-    tokenId,
-    amount: decimalize(bn(amount.toString()), metadata?.decimals),
-    metadata
-  };
-}
-
-function kindOf(entries: { amount: BigNumber }[]): Kind {
-  const out = entries.some((x) => x.amount.isNegative());
-  const into = entries.some((x) => !x.amount.isNegative());
-  if (out && into) return "mixed";
-  if (out) return "sent";
-  if (into) return "received";
-  return "noChange";
-}
-
-function getTransactionExplorerUrl(txId: string): string {
-  return new URL(`/transactions/${txId}`, app.settings.explorerUrl).toString();
-}
-
-function statusOf(tx: TransactionSummary) {
-  const confirmations = tx.height === undefined ? 0 : Math.max(chain.height - tx.height + 1, 1);
-  const count = t("transaction.history.txState", { count: n(confirmations) }, confirmations);
-  if (!tx.timestamp) return { confirmations, label: count };
-
-  const time = d(tx.timestamp, { timeStyle: "short" });
-  return confirmations >= SETTLED_CONFIRMATIONS
-    ? { confirmations, label: time, hint: count }
-    : { confirmations, label: count, hint: time };
-}
-
-function positive(n: BigNumber): BigNumber {
-  return n.isNegative() ? n.negated() : n;
+function openDetails(row: Row) {
+  details.value = row;
+  detailsOpen.value = true;
 }
 
 function cancelTransaction(tx: TransactionSummary) {
+  detailsOpen.value = false;
   const chained = chainedOn(tx.transactionId);
   const txIds = chained.map(shortId).join(", ");
 
@@ -176,158 +164,127 @@ function cancelTransaction(tx: TransactionSummary) {
   <ScrollArea type="scroll">
     <Transition name="slide-up" appear>
       <div class="flex flex-col gap-4 px-4 pb-4" :class="{ 'pt-4': !groups.length && !loading }">
-        <TooltipProvider :delay-duration="100">
-          <div v-if="groups.length || loading" class="flex flex-col">
-            <section v-for="group in groups" :key="group.key">
-              <h2
-                class="bg-background text-muted-foreground sticky top-0 z-10 -mx-4 px-4 pt-4 pb-1 text-xs font-medium"
-              >
-                {{ group.label }}
-              </h2>
+        <div v-if="groups.length || loading" class="flex flex-col">
+          <section v-for="group in groups" :key="group.key">
+            <h2
+              class="bg-background text-muted-foreground sticky top-0 z-10 -mx-1 px-4 pt-4 pb-1 text-xs font-medium first-letter:uppercase"
+            >
+              {{ group.label }}
+            </h2>
 
-              <ol class="divide-border flex flex-col divide-y">
-                <li
-                  v-for="{ tx, entries, hidden, kind, status, chained, linkNext } in group.rows"
-                  :key="tx.transactionId"
-                  :data-tx-id="tx.transactionId"
-                  class="relative flex gap-3 py-4"
+            <ol class="flex flex-col">
+              <li
+                v-for="item in group.rows"
+                :key="item.tx.transactionId"
+                :data-tx-id="item.tx.transactionId"
+              >
+                <button
+                  type="button"
+                  data-open-tx
+                  aria-haspopup="dialog"
+                  class="hover:bg-accent dark:hover:bg-accent/50 focus-visible:ring-ring/50 flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-left text-sm transition-colors outline-none focus-visible:ring-3"
+                  @click="openDetails(item)"
                 >
-                  <span
-                    v-if="linkNext"
-                    aria-hidden="true"
-                    data-chain-link
-                    class="bg-warning absolute top-13 -bottom-3 left-4 w-px"
-                  />
-                  <div aria-hidden="true" class="relative size-8 shrink-0">
-                    <span
-                      v-if="tx.height === undefined"
-                      class="bg-warning/40 motion-safe:animate-ripple absolute inset-0 rounded-full"
+                  <span aria-hidden="true" class="relative size-9 shrink-0">
+                    <AssetIcon
+                      v-if="item.main"
+                      class="size-9 rounded-full"
+                      :token-id="item.main.tokenId"
+                      :type="item.main.metadata?.type"
                     />
                     <span
-                      class="relative flex size-8 items-center justify-center rounded-full border [&_svg]:size-4"
-                      :class="[
-                        tx.height === undefined
-                          ? 'border-warning bg-background'
-                          : 'bg-accent border-transparent',
-                        {
-                          'text-success': kind === 'received',
-                          'text-destructive': kind === 'sent',
-                          'text-muted-foreground': kind === 'mixed' || kind === 'noChange'
-                        }
-                      ]"
+                      v-else
+                      class="bg-muted text-muted-foreground flex size-9 items-center justify-center rounded-full"
                     >
-                      <component :is="KIND_ICONS[kind]" />
+                      <EqualIcon class="size-4" />
                     </span>
-                  </div>
 
-                  <div class="flex min-w-0 grow flex-col">
-                    <p class="text-sm font-semibold">{{ t(`transaction.history.${kind}`) }}</p>
-
-                    <div
-                      class="text-muted-foreground flex flex-wrap items-baseline gap-x-1.5 text-xs"
-                    >
-                      <Tooltip :disabled="!status.hint">
-                        <TooltipTrigger
-                          :data-confirmations="status.confirmations"
-                          :tabindex="status.hint ? undefined : -1"
-                          class="focus-visible:ring-ring/50 cursor-default rounded-xs whitespace-nowrap outline-none focus-visible:ring-3"
-                          :class="{ 'text-warning-text font-medium': status.confirmations === 0 }"
-                        >
-                          {{ status.label }}
-                        </TooltipTrigger>
-                        <TooltipContent>{{ status.hint }}</TooltipContent>
-                      </Tooltip>
+                    <span v-if="item.main" class="absolute -right-1 -bottom-1 size-4.5">
                       <span
-                        aria-hidden="true"
-                        class="size-0.5 shrink-0 self-center rounded-full bg-current"
+                        v-if="item.tx.height === undefined"
+                        class="bg-warning/40 motion-safe:animate-ripple absolute inset-0 rounded-full"
                       />
-                      <Link
-                        class="hover:text-foreground text-nowrap"
-                        external
-                        :aria-label="
-                          t('transaction.history.txTitle', {
-                            txId: shortId(tx.transactionId)
-                          })
+                      <span
+                        class="border-background relative flex size-full items-center justify-center rounded-full border-2"
+                        :class="
+                          item.tx.height === undefined
+                            ? 'bg-warning text-warning-foreground'
+                            : item.kind === 'received'
+                              ? 'bg-success text-success-foreground'
+                              : 'bg-secondary text-secondary-foreground'
                         "
-                        :href="getTransactionExplorerUrl(tx.transactionId)"
                       >
-                        {{ shortId(tx.transactionId) }}
-                      </Link>
-                    </div>
+                        <component :is="KIND_ICONS[item.kind]" class="size-2.5 stroke-3" />
+                      </span>
+                    </span>
+                  </span>
 
-                    <ul v-if="entries.length" class="mt-3 flex flex-col gap-2">
-                      <li
-                        v-for="asset in entries"
-                        :key="asset.tokenId"
-                        class="flex items-center gap-2 text-sm"
-                      >
-                        <AssetIcon class="size-5 min-w-5" :token-id="asset.tokenId" />
-                        <span class="min-w-0 grow truncate">
-                          {{ asset.metadata?.name ?? formatter.string.shorten(asset.tokenId, 10) }}
-                        </span>
+                  <span class="flex shrink-0 flex-col gap-0.5">
+                    <span>{{ t(`transaction.history.${item.kind}`) }}</span>
+                    <span
+                      class="text-xs"
+                      :class="
+                        item.tx.height === undefined
+                          ? 'text-warning-text font-medium'
+                          : 'text-muted-foreground'
+                      "
+                      :data-confirmations="confirmationsOf(item.tx)"
+                    >
+                      {{ timeLabel(item.tx) }}
+                    </span>
+                  </span>
+
+                  <span v-if="item.main" class="flex min-w-0 grow flex-col items-end gap-0.5">
+                    <span class="flex max-w-full gap-1">
+                      <HiddenAmount v-if="app.settings.hideBalances" />
+                      <SignedAmount v-else :amount="item.main.amount" />
+                      <span class="min-w-0 truncate">{{ format.asset.name(item.main) }}</span>
+                    </span>
+
+                    <span class="text-muted-foreground flex max-w-full gap-1 text-xs tabular-nums">
+                      <template v-if="item.others.length === 1">
                         <HiddenAmount v-if="app.settings.hideBalances" />
-                        <span
-                          v-else
-                          class="font-medium whitespace-nowrap tabular-nums"
-                          :class="{ 'text-success': !asset.amount.isNegative() }"
-                        >
-                          <span class="mr-px">{{ asset.amount.isNegative() ? "−" : "+" }}</span>
-                          <span>{{ formatter.number.decimal(positive(asset.amount)) }}</span>
-                        </span>
-                      </li>
-                    </ul>
+                        <SignedAmount v-else :amount="item.others[0].amount" />
+                        <span class="min-w-0 truncate">{{
+                          format.asset.name(item.others[0])
+                        }}</span>
+                      </template>
+                      <AssetIconStack
+                        v-else-if="item.others.length"
+                        class="text-[11px] leading-4"
+                        :assets="item.others"
+                      />
+                      <template v-else-if="hasValue(item.main) && !app.settings.hideBalances">
+                        {{ formatValue(item.main.value) }}
+                      </template>
+                    </span>
+                  </span>
+                </button>
+              </li>
+            </ol>
+          </section>
 
-                    <button
-                      v-if="hidden"
-                      type="button"
-                      data-show-more-assets
-                      class="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 mt-1 -mb-1 self-start rounded-xs py-1 text-xs font-medium transition-colors outline-none focus-visible:ring-3"
-                      @click="expanded.add(tx.transactionId)"
-                    >
-                      {{ t("transaction.history.moreAssets", { count: hidden }, hidden) }}
-                    </button>
-
-                    <TxActionButton
-                      v-if="tx.cancelable"
-                      variant="outline"
-                      size="sm"
-                      class="mt-3 w-auto self-start"
-                      @click="cancelTransaction(tx)"
-                    >
-                      {{ t("transaction.history.cancelTxs", { count: chained + 1 }, chained + 1) }}
-                    </TxActionButton>
-                  </div>
-                </li>
-              </ol>
-            </section>
-
-            <div v-if="loading" aria-hidden="true">
-              <Skeleton v-if="!items.length" class="mt-4 mb-2 h-3.5 w-14" />
-              <ol
-                class="divide-border flex flex-col divide-y"
-                :class="{ 'border-t': items.length }"
+          <div v-if="loading" aria-hidden="true">
+            <Skeleton v-if="!items.length" class="mx-3 mt-4.5 mb-1.5 h-3 w-13" />
+            <ol class="flex flex-col">
+              <li
+                v-for="i in items.length ? 1 : 8"
+                :key="`skeleton-${i}`"
+                class="flex items-center gap-3 px-3 py-2.5"
               >
-                <li
-                  v-for="i in items.length ? 1 : 5"
-                  :key="`skeleton-${i}`"
-                  class="flex gap-3 py-4"
-                >
-                  <Skeleton class="size-8 shrink-0 rounded-full" />
-                  <div class="flex grow flex-col gap-1.5">
-                    <Skeleton class="h-4 w-20" />
-                    <Skeleton class="h-3.5 w-32" />
-                    <div class="mt-3 flex items-center gap-2">
-                      <Skeleton class="size-5 rounded-full" />
-                      <Skeleton class="h-4 w-16" />
-                      <div class="grow"></div>
-                      <Skeleton class="h-4 w-12" />
-                    </div>
-                  </div>
-                </li>
-              </ol>
-            </div>
+                <Skeleton class="size-9 shrink-0 rounded-full" />
+                <div class="flex grow flex-col gap-0.5">
+                  <Skeleton class="my-0.75 h-3.5 w-14.5" />
+                  <Skeleton class="my-0.5 h-3 w-21" />
+                </div>
+                <div class="flex flex-col items-end gap-0.5">
+                  <Skeleton class="my-0.75 h-3.5 w-21" />
+                  <Skeleton class="my-0.5 h-3 w-8" />
+                </div>
+              </li>
+            </ol>
           </div>
-        </TooltipProvider>
+        </div>
 
         <template v-if="!loading">
           <div v-if="!available" class="text-muted-foreground mt-28 text-center text-sm">
@@ -364,4 +321,14 @@ function cancelTransaction(tx: TransactionSummary) {
       </div>
     </Transition>
   </ScrollArea>
+
+  <TransactionDetailsDrawer
+    v-if="details"
+    v-model:open="detailsOpen"
+    :tx="details.tx"
+    :kind="details.kind"
+    :changes="details.changes"
+    :confirmations="confirmationsOf(details.tx)"
+    @cancel="cancelTransaction(details.tx)"
+  />
 </template>

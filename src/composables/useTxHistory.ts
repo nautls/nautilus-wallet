@@ -267,7 +267,6 @@ export function useTxHistory() {
     available: computed(() => !!relayStore.relay),
     more,
     retry,
-    chainedOn,
-    waitsOn
+    chainedOn
   };
 }

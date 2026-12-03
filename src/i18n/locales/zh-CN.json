@@ -181,7 +181,6 @@
   },
   "transaction": {
     "history": {
-      "txTitle": "交易 {txId}",
       "txState": "待处理 | {count} 次确认 | {count} 次确认",
       "received": "已收到",
       "sent": "已发送",
@@ -191,8 +190,6 @@
       "nextPage": "加载更多交易",
       "today": "今天",
       "yesterday": "昨天",
-      "moreAssets": "显示另外 {count} 项资产",
-      "cancelTxs": "取消 {count} 笔交易",
       "noRelay": "未设置中继服务器，因此无法加载交易历史。",
       "loadError": "部分交易无法加载。",
       "cancelTitle": "取消交易",
