@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { CopyButton } from "@/components/ui/copy-button";
 import {
   Drawer,
+  DrawerClose,
   DrawerContent,
   DrawerDescription,
   DrawerFooter,
@@ -120,7 +121,7 @@ function focusContent(event: Event) {
         </div>
       </dl>
 
-      <DrawerFooter class="pt-0">
+      <DrawerFooter class="gap-4 pt-0">
         <TxActionButton
           v-if="tx.cancelable"
           data-cancel-tx
@@ -130,10 +131,17 @@ function focusContent(event: Event) {
         >
           {{ t("transaction.history.cancelTitle") }}
         </TxActionButton>
-        <Button data-open-explorer variant="outline" @click="openExplorer">
-          {{ t("common.openInExplorer") }}
-          <ExternalLinkIcon />
-        </Button>
+        <div class="flex flex-wrap gap-4">
+          <DrawerClose as-child>
+            <Button data-close-details class="flex-1" variant="outline">{{
+              t("common.close")
+            }}</Button>
+          </DrawerClose>
+          <Button data-open-explorer class="flex-2" variant="outline" @click="openExplorer">
+            {{ t("common.openInExplorer") }}
+            <ExternalLinkIcon />
+          </Button>
+        </div>
       </DrawerFooter>
     </DrawerContent>
   </Drawer>

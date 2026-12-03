@@ -34,6 +34,9 @@ test.describe("transaction history", () => {
     // the sender paid it
     await expect(details.locator("[data-tx-fee]")).toHaveCount(0);
     await expect(details.locator("[data-cancel-tx]")).toHaveCount(0);
+
+    await details.locator("[data-close-details]").click();
+    await expect(details).toHaveCount(0);
   });
 
   test("shows an empty state", async ({ popup }) => {

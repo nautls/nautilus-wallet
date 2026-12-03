@@ -250,7 +250,7 @@ test.describe("receive", () => {
     await rows.nth(0).locator("[data-address]").click();
     await expect(dialog).toBeVisible();
     await expect(assets).toHaveCount(0);
-    await page.keyboard.press("Escape");
+    await dialog.locator("[data-close-details]").click();
     await expect(dialog).toHaveCount(0);
 
     await rows.nth(2).locator("[data-address]").click();
