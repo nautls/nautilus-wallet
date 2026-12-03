@@ -11,7 +11,7 @@ import {
 import { useI18n } from "vue-i18n";
 import { useAppStore } from "@/stores/appStore";
 import { useAssetsStore } from "@/stores/assetsStore";
-import { rankAssets, StateAddress, useWalletStore } from "@/stores/walletStore";
+import { StateAddress, useWalletStore } from "@/stores/walletStore";
 import { AddressDetailsDialog, AddressVerifyDialog, CopyableAddress } from "@/components/address";
 import { AssetIconStack } from "@/components/asset";
 import HiddenAmount from "@/components/HiddenAmount.vue";
@@ -25,13 +25,13 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { QrCode } from "@/components/ui/qr-code";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/components/ui/toast";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { bn } from "@/common/bigNumber";
 import { useFormat } from "@/composables";
+import { useAddressAssets } from "@/composables/useAddressAssets";
 import { useProgrammaticDialog } from "@/composables/useProgrammaticDialog";
-import { ERG_TOKEN_ID } from "@/constants/ergo";
 import { AddressState } from "@/types/internal";
 
 const ADDRESS_LENGTH = 13;
@@ -40,13 +40,21 @@ const app = useAppStore();
 const assetsStore = useAssetsStore();
 const wallet = useWalletStore();
 const format = useFormat();
+const { assetsOf, totalOf, formatValue } = useAddressAssets();
 const { t } = useI18n();
 
 /** Index of the address whose menu is open. */
 const openMenu = ref<number>();
 
 const isLedger = computed(() => wallet.type === "ledger");
-const addresses = computed(() => wallet.filteredAddresses.slice().reverse());
+const rows = computed(() =>
+  wallet.filteredAddresses
+    .map((address) => {
+      const assets = assetsOf(address);
+      return { address, assets, total: totalOf(assets) };
+    })
+    .reverse()
+);
 const canAddNewAddress = computed(() => wallet.settings.addressFilter !== "active");
 
 const { open: openDetailsDialog } = useProgrammaticDialog(AddressDetailsDialog);
@@ -66,28 +74,6 @@ async function newAddress() {
       description: (e as Error)?.message ?? t("address.receive.newAddressErrorFallbackMessage")
     });
   }
-}
-
-function getFormattedErgBalance(address: StateAddress, decimals = 3): string {
-  const asset = address.assets?.find((a) => a.tokenId === ERG_TOKEN_ID);
-  const erg = asset ? asset.confirmedAmount.plus(asset.unconfirmedAmount ?? 0) : bn(0);
-
-  return `${format.number.decimal(erg, decimals, 1_000)} ERG`;
-}
-
-function getTokens(address: StateAddress) {
-  return address.assets
-    .filter(
-      (a) =>
-        a.tokenId !== ERG_TOKEN_ID &&
-        !assetsStore.blacklist.includes(a.tokenId) &&
-        a.confirmedAmount.plus(a.unconfirmedAmount ?? 0).gt(0)
-    )
-    .sort(
-      rankAssets((a) =>
-        a.confirmedAmount.plus(a.unconfirmedAmount ?? 0).times(assetsStore.ergRate(a.tokenId))
-      )
-    );
 }
 
 function openExplorer(address: StateAddress) {
@@ -152,7 +138,7 @@ function openExplorer(address: StateAddress) {
       <Transition name="slide-up" appear>
         <div class="-mt-2 flex flex-col">
           <div
-            v-for="address in addresses"
+            v-for="{ address, assets, total } in rows"
             :key="address.script"
             data-address-row
             class="hover:bg-accent dark:hover:bg-accent/50 relative flex h-13.5 items-center gap-3 rounded-md px-2 transition-colors"
@@ -270,9 +256,10 @@ function openExplorer(address: StateAddress) {
                 >{{ t("address.state.unused") }}</span
               >
               <HiddenAmount v-else-if="app.settings.hideBalances" />
+              <Skeleton v-else-if="!assetsStore.pricesLoaded" class="h-4 w-16" />
               <template v-else>
-                <span class="leading-5">{{ getFormattedErgBalance(address) }}</span>
-                <AssetIconStack class="text-[11px] leading-4" :assets="getTokens(address)" />
+                <span class="leading-5">{{ formatValue(total) }}</span>
+                <AssetIconStack class="text-[11px] leading-4" :assets="assets" />
               </template>
             </div>
           </div>

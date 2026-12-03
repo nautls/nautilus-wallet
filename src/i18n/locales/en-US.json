@@ -167,6 +167,7 @@
       "index": "#{index}"
     },
     "details": "Address details",
+    "assets": "Assets",
     "receive": {
       "newAddress": "New address",
       "options": "Options",

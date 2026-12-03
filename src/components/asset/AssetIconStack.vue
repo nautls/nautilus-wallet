@@ -3,7 +3,7 @@ import { useFormat } from "@/composables/useFormat";
 import { AssetInfo } from "@/types/internal";
 import AssetIcon from "./AssetIcon.vue";
 
-const MAX_ICONS = 3;
+const MAX_ICONS = 4;
 
 defineProps<{ assets: AssetInfo[] }>();
 
@@ -12,12 +12,13 @@ const format = useFormat();
 
 <template>
   <span v-if="assets.length > 0" class="inline-flex items-center gap-1">
-    <span class="-my-px flex items-center -space-x-1">
+    <span class="isolate -my-px flex items-center -space-x-1">
       <span
-        v-for="asset in assets.slice(0, MAX_ICONS)"
+        v-for="(asset, index) in assets.slice(0, MAX_ICONS)"
         :key="asset.tokenId"
         data-stacked-asset
-        class="bg-background rounded-full p-px"
+        class="bg-background relative rounded-full p-px"
+        :style="{ zIndex: MAX_ICONS - index }"
       >
         <AssetIcon
           class="size-3.5 rounded-full"

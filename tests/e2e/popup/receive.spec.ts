@@ -41,11 +41,12 @@ test.describe("receive", () => {
     await expect(rows.nth(0)).toContainText(shorten(addr2));
     await expect(rows.nth(0)).toContainText("Unused");
     await expect(rows.nth(1)).toContainText(shorten(addr1));
-    await expect(rows.nth(1)).toContainText(/2\.50* ERG/);
+    await expect(rows.nth(1)).toContainText(/\$\s?5\.00/);
     await expect(rows.nth(2)).toContainText(shorten(addr0));
     await expect(page.locator("[data-address-index]")).toHaveText(["#2", "#1", "#0"]);
-    await expect(rows.nth(2)).toContainText(/10(\.0+)? ERG/);
+    await expect(rows.nth(2)).toContainText(/\$\s?20\.00/);
     await expect(rows.nth(2).locator("[data-stacked-asset]")).toHaveText([
+      "ERG",
       "Nautilus NFT",
       "TestToken"
     ]);
@@ -240,6 +241,47 @@ test.describe("receive", () => {
     await explorer;
   });
 
+  test("lists the assets of an address in its details", async ({ chain, popup }) => {
+    const page = popup.page;
+    const rows = addressRows(page);
+    const dialog = page.getByRole("dialog");
+    const assets = dialog.locator("[data-address-asset]");
+
+    await rows.nth(0).locator("[data-address]").click();
+    await expect(dialog).toBeVisible();
+    await expect(assets).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+
+    await rows.nth(2).locator("[data-address]").click();
+    await expect(assets).toHaveText([
+      /ERG\s*10\s*\$\s?20\.00/,
+      /Nautilus NFT\s*1$/,
+      /TestToken\s*1,000$/
+    ]);
+
+    // follows the balance while open
+    chain.fund(await addressOf(WALLET_A, 0), { nanoErgs: 1_000_000_000n });
+    await expect(assets.first()).toHaveText(/ERG\s*11\s*\$\s?22\.00/);
+  });
+
+  test("hides the balances of addresses", async ({ popup }) => {
+    const page = popup.page;
+    await popup.navigate("assets");
+    await page.locator("#toggle-balances").click();
+    await popup.navigate("receive");
+
+    const row = addressRows(page).nth(2);
+    await expect(row.locator("[data-hidden-amount]")).toBeVisible();
+    await expect(row.locator("[data-stacked-asset]")).toHaveCount(0);
+
+    await row.locator("[data-address]").click();
+    const assets = page.getByRole("dialog").locator("[data-address-asset]");
+    await expect(assets).toHaveCount(3);
+    await expect(assets.locator("[data-hidden-amount]")).toHaveCount(3);
+    await expect(assets.first()).not.toContainText("10");
+  });
+
   test("opens an address in the explorer", async ({ popup, context }) => {
     const page = popup.page;
     const addr0 = await addressOf(WALLET_A, 0);
@@ -309,7 +351,23 @@ test.describe("receive with blacklisted tokens", () => {
     await popup.navigate("receive");
 
     await expect(addressRows(popup.page).nth(2).locator("[data-stacked-asset]")).toHaveText([
+      "ERG",
       "Nautilus NFT"
     ]);
+  });
+});
+
+test.describe("receive without a fiat rate", () => {
+  test.use({ serviceOptions: { failPrices: true } });
+
+  test("shows the value of addresses in ERG", async ({ chain, popup }) => {
+    await fundWallet(chain, WALLET_A);
+    await popup.importWallet(WALLET_A);
+    await popup.navigate("receive");
+
+    const row = addressRows(popup.page).nth(1);
+    await expect(row).toContainText(/Σ\s?2\.50/);
+    await row.locator("[data-address]").click();
+    await expect(popup.page.locator("[data-address-asset]")).toHaveText([/^\s*ERG\s*2\.5\s*$/]);
   });
 });
