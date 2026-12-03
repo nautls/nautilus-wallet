@@ -1,15 +1,15 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from "vue";
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { isEmpty } from "@fleet-sdk/common";
-import { Maybe, mergeRegles, useRegle } from "@regle/core";
-import { required, withMessage, withParams } from "@regle/rules";
-import { CheckCheckIcon, Loader2Icon, UserPlusIcon, XIcon } from "@lucide/vue";
+import { mergeRegles, useRegle } from "@regle/core";
+import { required, withMessage } from "@regle/rules";
+import { CheckCheckIcon, UserPlusIcon, XIcon } from "@lucide/vue";
 import { useI18n } from "vue-i18n";
 import { useRoute } from "vue-router";
 import { AssetBalance, useWalletStore } from "@/stores/walletStore";
 import { AssetInput, AssetSelect } from "@/components/asset";
 import ActionFooter from "@/components/ActionFooter.vue";
-import { NameResolutionInfo } from "@/components/address";
+import { AddressInput } from "@/components/address";
 import {
   TransactionFeeConfig,
   TransactionSignDialog,
@@ -19,15 +19,10 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { CommandItem, CommandSeparator } from "@/components/ui/command";
 import { Form, FormField } from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import ScrollArea from "@/components/ui/scroll-area/ScrollArea.vue";
 import { validateAddress } from "@/chains/ergo/addresses";
-import {
-  NameResolution,
-  ResolutionError,
-  ResolutionErrorCode
-} from "@/chains/ergo/services/nameService";
+import type { NameResolution } from "@/chains/ergo/services/nameService";
 import {
   createP2PTransaction,
   estimateRecipientBoxValue,
@@ -35,20 +30,15 @@ import {
   TxRecipient
 } from "@/chains/ergo/transaction/builder";
 import { type BigNumber, bn, decimalize } from "@/common/bigNumber";
-import { log } from "@/common/logger";
-import { cn, isErg } from "@/common/utils";
-import { useNameServices } from "@/composables/useNameServices";
+import { isErg } from "@/common/utils";
 import { useTxReady } from "@/composables/useWalletBoxes";
 import { useProgrammaticDialog } from "@/composables/useProgrammaticDialog";
 import { useCollectChildValidations } from "@/composables/useValidationScope";
 import { ERG_DECIMALS, ERG_TOKEN_ID, MIN_BOX_VALUE, SAFE_MIN_FEE_VALUE } from "@/constants/ergo";
 import { FeeSettings } from "@/types/internal";
 
-type Recipient = TxRecipient & {
-  id: number;
-  resolution?: NameResolution;
-  resolutionError?: string;
-};
+type Recipient = TxRecipient & { id: number; resolution?: NameResolution };
+type AddressInputInstance = { resolve(): Promise<void> };
 type AssetSelectInstance = { close(): void; clearSearch(): void };
 
 const INITIAL_FEE_VAL = decimalize(bn(SAFE_MIN_FEE_VALUE), ERG_DECIMALS);
@@ -60,8 +50,8 @@ const route = useRoute();
 const { t } = useI18n();
 const { open: openTransactionSignDialog } = useProgrammaticDialog(TransactionSignDialog);
 const txReady = useTxReady();
-const names = useNameServices();
 
+const addressInputs = new Map<number, AddressInputInstance>();
 const assetSelectors = new Map<number, AssetSelectInstance>();
 const recipients = ref<Recipient[]>([]);
 const fee = ref<FeeSettings>({ tokenId: ERG_TOKEN_ID, value: INITIAL_FEE_VAL });
@@ -69,38 +59,22 @@ let nextRecipientId = 0;
 /** While set, recipients can't be edited, so the names being resolved are the ones sent to. */
 const submitting = ref(false);
 let unmounted = false;
-const pendingResolutions = reactive(
-  new Map<number, { request: number; name: string; done: Promise<void> }>()
-);
-let lastRequest = 0;
 
 const { r$ } = useRegle(
   { recipients },
   {
     recipients: {
-      $each: (recipient) => ({
-        address: {
-          required: withMessage(required, () => t("transaction.send.emptyAddressError")),
-          validErgoAddress: withMessage(
-            (value: Maybe<string>) =>
-              !value || names.isName(value.trim()) || validateAddress(value),
-            () => t("validation.invalidAddress")
-          ),
-          resolved: withMessage(
-            withParams((_, error) => !error, [() => recipient.value.resolutionError]),
-            () => recipient.value.resolutionError ?? ""
-          )
-        },
+      $each: {
         assets: {
           required: withMessage(required, () => t("transaction.send.noSelectedAssetsError"))
         }
-      })
+      }
     }
   },
   { autoDirty: false }
 );
 
-// collects child components validations, like asset amounts and fee settings
+// collects child components validations, like addresses, asset amounts and fee settings
 const { r$: children$ } = useCollectChildValidations();
 const form$ = mergeRegles({ r$, children$ });
 
@@ -254,92 +228,6 @@ function addressOf(recipient: Recipient): string {
   return recipient.resolution?.address ?? recipient.address;
 }
 
-/** Whether the name now in the field is resolving, rather than one it held before an edit. */
-function isResolving(recipient: Recipient): boolean {
-  return pendingResolutions.get(recipient.id)?.name === recipient.address.trim();
-}
-
-function clearResolution(recipient: Recipient) {
-  recipient.resolution = undefined;
-  recipient.resolutionError = undefined;
-}
-
-/** Resolves the recipient's name, if it holds one that wasn't resolved since it was entered. */
-async function resolveRecipient(recipient: Recipient): Promise<void> {
-  const name = recipient.address.trim();
-  const origin = recipient.resolution?.service.origin;
-  // its service may have been disabled since, from another page
-  if (origin && !names.isEnabled(origin)) clearResolution(recipient);
-  if (recipient.resolution || !names.isName(name)) return;
-
-  const pending = pendingResolutions.get(recipient.id);
-  if (pending?.name === name) return pending.done;
-
-  const request = ++lastRequest;
-  const done = requestResolution(recipient, name, request);
-  pendingResolutions.set(recipient.id, { request, name, done });
-  await done;
-}
-
-async function requestResolution(recipient: Recipient, name: string, request: number) {
-  let resolution: NameResolution | undefined;
-  let error: string | undefined;
-  try {
-    resolution = await names.resolve(name);
-  } catch (e) {
-    log.error(e);
-    error =
-      e instanceof ResolutionError
-        ? resolutionErrorText(e.code, e.service)
-        : resolutionErrorText("failed");
-  }
-
-  // a newer request owns the recipient from here
-  if (pendingResolutions.get(recipient.id)?.request !== request) return;
-  pendingResolutions.delete(recipient.id);
-
-  // edited while it was resolving
-  if (recipient.address.trim() !== name) return;
-  recipient.resolution = resolution;
-  recipient.resolutionError = error;
-}
-
-function resolutionErrorText(code: ResolutionErrorCode, service = ""): string {
-  switch (code) {
-    case "ambiguous":
-      return t("nameService.errors.ambiguous");
-    case "invalid_name":
-      return t("nameService.errors.invalidName");
-    case "not_registered":
-      return t("nameService.errors.notRegistered");
-    case "unresolvable":
-      return t("nameService.errors.unresolvable", { service });
-    case "expired":
-      return t("nameService.errors.expired");
-    case "rate_limited":
-      return t("nameService.errors.rateLimited", { service });
-    case "unavailable":
-      return t("nameService.errors.unavailable", { service });
-    case "disabled":
-      return t("nameService.errors.disabled", { service });
-    default:
-      return t("nameService.errors.failed", { service });
-  }
-}
-
-async function commitRecipient(recipient: Recipient, index: number) {
-  r$.recipients.$each[index]?.address.$touch();
-  await resolveRecipient(recipient);
-}
-
-/** Enter resolves a name first, so its address is seen before the form is submitted. */
-function onRecipientEnter(event: KeyboardEvent, recipient: Recipient, index: number) {
-  if (recipient.resolution || !names.isName(recipient.address.trim())) return;
-
-  event.preventDefault();
-  if (!event.isComposing) commitRecipient(recipient, index);
-}
-
 async function scrollToErrorElement() {
   await nextTick();
   const errorEl = document.querySelector("[data-form-error]");
@@ -353,7 +241,7 @@ async function sendTransaction() {
   if (submitting.value) return;
   submitting.value = true;
   try {
-    await Promise.all(recipients.value.map(resolveRecipient));
+    await Promise.all([...addressInputs.values()].map((input) => input.resolve()));
   } finally {
     submitting.value = false;
   }
@@ -447,6 +335,11 @@ function removeDisposableSelections(recipient: Recipient) {
   }
 }
 
+function setAddressInput(id: number, el: unknown) {
+  if (el) addressInputs.set(id, el as AddressInputInstance);
+  else addressInputs.delete(id);
+}
+
 function setAssetSelector(id: number, el: unknown) {
   if (el) assetSelectors.set(id, el as AssetSelectInstance);
   else assetSelectors.delete(id);
@@ -466,7 +359,13 @@ function isFeeAsset(tokenId: string): boolean {
         :data-recipient="index"
         class="px-4"
       >
-        <FormField :validation="r$.recipients.$each[index]?.address">
+        <AddressInput
+          :id="`recipient-${index}`"
+          :ref="(el) => setAddressInput(recipient.id, el)"
+          v-model="recipient.address"
+          v-model:resolution="recipient.resolution"
+          :readonly="submitting"
+        >
           <div class="flex h-5 items-center justify-between">
             <Label :for="`recipient-${index}`">{{
               recipients.length > 1
@@ -486,32 +385,7 @@ function isFeeAsset(tokenId: string): boolean {
               <XIcon />
             </Button>
           </div>
-          <div class="relative">
-            <Input
-              :id="`recipient-${index}`"
-              v-model="recipient.address"
-              type="text"
-              spellcheck="false"
-              :readonly="submitting"
-              :class="cn('w-full', isResolving(recipient) && 'pr-9')"
-              @update:model-value="clearResolution(recipient)"
-              @keydown.enter="onRecipientEnter($event, recipient, index)"
-              @blur="commitRecipient(recipient, index)"
-            />
-            <Loader2Icon
-              v-if="isResolving(recipient)"
-              data-resolving-name
-              class="pointer-events-none absolute inset-y-0 end-3 my-auto size-4 animate-spin opacity-50"
-              aria-hidden="true"
-            />
-            <span role="status" class="sr-only">{{
-              isResolving(recipient) ? t("nameService.resolving") : ""
-            }}</span>
-          </div>
-          <template v-if="recipient.resolution" #description>
-            <NameResolutionInfo :resolution="recipient.resolution" in-form />
-          </template>
-        </FormField>
+        </AddressInput>
 
         <FormField>
           <Label>{{ t("transaction.send.assets") }}</Label>
