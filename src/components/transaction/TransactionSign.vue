@@ -13,7 +13,7 @@ import { useI18n } from "vue-i18n";
 import { useAppStore } from "@/stores/appStore";
 import { useAssetsStore } from "@/stores/assetsStore";
 import { useWalletStore } from "@/stores/walletStore";
-import { NameResolutionInfo } from "@/components/address";
+import { AddressText, CollapsibleAddress, NameResolutionInfo } from "@/components/address";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -32,7 +32,6 @@ import { cn, extractErrorMessage } from "@/common/utils";
 import { InputSigners } from "@/types/connector";
 import { useActivationDelay } from "@/composables/useActivationDelay";
 import { usePasswordPrompt } from "@/composables/usePasswordPrompt";
-import { useFormat } from "@/composables";
 import ActionFooter from "../ActionFooter.vue";
 import { TransactionEntry } from ".";
 import LedgerDevice from "../LedgerDevice.vue";
@@ -76,7 +75,6 @@ const prompt = usePasswordPrompt(
 );
 const activated = useActivationDelay(() => (props.loading ? undefined : props.transaction));
 const assets = useAssetsStore();
-const format = useFormat();
 
 const { t } = useI18n();
 
@@ -140,8 +138,17 @@ function resolutionsOf(output: OutputInterpreter): NameResolution[] {
   return props.resolutions.filter((r) => r.address === output.receiver);
 }
 
+function ownIndexOf(output: OutputInterpreter): number | undefined {
+  return wallet.addresses.find((a) => a.script === output.receiver)?.index;
+}
+
 function isP2S(output: OutputInterpreter): boolean {
   return output.receiverAddressType === AddressType.P2S;
+}
+
+/** External recipients stay in full to be checked, as own addresses on Ledger, which shows them. */
+function isCollapsible(output: OutputInterpreter): boolean {
+  return isP2S(output) || (output.isReceiving && !isLedger.value);
 }
 
 async function sign() {
@@ -285,36 +292,42 @@ const { r$ } = useRegle(
         >
           <p>
             {{ getOutputTitle(output) }}
+            <span
+              v-if="ownIndexOf(output) !== undefined"
+              data-address-index
+              class="text-muted-foreground font-normal tabular-nums"
+              >{{ t("address.label.index", { index: ownIndexOf(output) }) }}</span
+            >
           </p>
-          <template v-if="!output.isBabelSwap" #subheader>
-            <div class="text-foreground flex flex-col gap-2 font-mono break-all">
+          <template #subheader>
+            <div data-output-recipient class="flex flex-col gap-1">
+              <CollapsibleAddress
+                v-if="isCollapsible(output)"
+                :address="output.receiver"
+                :script-hash="isP2S(output) ? output.scriptHash : undefined"
+                :show-hash="isLedger"
+              />
+              <p v-else>
+                <AddressText data-output-address :address="output.receiver" />
+                <CopyButton :content="output.receiver" class="ml-1.5 size-2.5" />
+              </p>
               <NameResolutionInfo
                 v-for="(resolution, i) in resolutionsOf(output)"
                 :key="i"
                 :resolution="resolution"
-                class="font-sans"
               />
-              <p v-if="!resolutionsOf(output).length">
-                {{ format.string.shorten(output.receiver, 60) }}
-                <CopyButton
-                  :content="output.receiver"
-                  variant="minimal"
-                  size="condensed"
-                  class="size-2.5"
-                />
-              </p>
-              <p v-if="isLedger && isP2S(output)">
-                <span class="font-sans font-semibold" v-once>{{
-                  t("transaction.sign.scriptHash") + ":"
-                }}</span>
-                {{ output.scriptHash }}
-              </p>
             </div>
           </template>
         </TransactionEntry>
 
         <TransactionEntry v-if="parsedTx?.fee" :assets="parsedTx.fee.assets" type="negative">
           {{ t("transaction.sign.networkFee") }}
+          <template #subheader>
+            <CollapsibleAddress
+              :address="parsedTx.fee.receiver"
+              :script-hash="parsedTx.fee.scriptHash"
+            />
+          </template>
         </TransactionEntry>
 
         <JsonViewer v-if="app.settings.devMode" :data="props.transaction" />

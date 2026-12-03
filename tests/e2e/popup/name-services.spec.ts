@@ -62,7 +62,7 @@ async function enableService(popup: Popup, origin: string) {
 }
 
 /** Opens the warning of a resolved name and checks that the address can still be read. */
-async function expectWarningOffAddress(info: Locator) {
+async function expectWarningOffAddress(info: Locator, shown: Locator) {
   const page = info.page();
   await info.getByRole("button", { name: "Unverified third-party result" }).hover();
   await expect(page.getByRole("tooltip")).toContainText(
@@ -70,7 +70,7 @@ async function expectWarningOffAddress(info: Locator) {
   );
 
   const tooltip = (await page.locator("[data-slot=tooltip-content]").boundingBox())!;
-  const address = (await info.locator("[data-resolved-address]").boundingBox())!;
+  const address = (await shown.boundingBox())!;
   expect(tooltip.y + tooltip.height <= address.y || tooltip.y >= address.y + address.height).toBe(
     true
   );
@@ -167,17 +167,28 @@ test.describe("name services", () => {
     expect(service.requested).toEqual([]);
     await page.getByPlaceholder("0").first().fill("1.5");
 
-    const expectDisclosure = async (info: ReturnType<Page["locator"]>) => {
+    const expectDisclosure = async (info: Locator, address: Locator) => {
       await expect(info).toContainText('You entered "NEMO.ERG", resolved as "nemo.erg"');
-      await expect(info.locator("[data-resolved-address]")).toHaveText(RECIPIENT_ADDRESS);
+      await expect(address).toHaveText(RECIPIENT_ADDRESS);
+      expect((await address.boundingBox())!.y).toBeLessThan(
+        (await info.getByText("You entered").boundingBox())!.y
+      );
       await expect(info).toContainText("Resolved by Test Names");
-      await expectWarningOffAddress(info);
+      await expectWarningOffAddress(info, address);
     };
-    await expectDisclosure(page.locator('[data-recipient="0"] [data-name-resolution]'));
+    const recipient = page.locator('[data-recipient="0"]');
+    await expectDisclosure(
+      recipient.locator("[data-name-resolution]"),
+      recipient.locator("[data-resolved-address]")
+    );
 
     await page.getByRole("button", { name: "Send", exact: true }).click();
     const drawer = reviewDrawer(page);
-    await expectDisclosure(drawer.locator("[data-name-resolution]"));
+    const output = drawer.locator("[data-output-recipient]");
+    await expectDisclosure(
+      output.locator("[data-name-resolution]"),
+      output.locator("[data-output-address]")
+    );
 
     await drawer.getByRole("textbox", { name: / password$/ }).fill(WALLET_A.password);
     await drawer.getByRole("button", { name: "Sign" }).click();
@@ -211,17 +222,15 @@ test.describe("name services", () => {
     );
     await page.getByRole("button", { name: "Send", exact: true }).click();
 
-    const resolutions = reviewDrawer(page).locator("[data-name-resolution]");
-    await expect(resolutions.filter({ hasText: "bob.erg" })).toContainText(RECIPIENT_ADDRESS);
-    await expect(resolutions.filter({ hasText: "bob.erg" })).toContainText(
-      "bob.erg (resolved by Test Names"
-    );
-    await expect(resolutions.locator("[data-unverified-name]")).toHaveCount(1);
-    await expectWarningOffAddress(resolutions.filter({ hasText: "bob.erg" }));
+    const outputs = reviewDrawer(page).locator("[data-output-recipient]");
+    const bob = outputs.filter({ hasText: "bob.erg" });
+    await expect(bob).toContainText(RECIPIENT_ADDRESS);
+    await expect(bob).toContainText("bob.erg (resolved by Test Names");
+    await expect(outputs.locator("[data-unverified-name]")).toHaveCount(1);
+    await expectWarningOffAddress(bob, bob.locator("[data-output-address]"));
 
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-    const bob = resolutions.filter({ hasText: "bob.erg" });
-    await bob.locator("[data-copy-resolved-address] button").click();
+    await bob.getByRole("button", { name: "Copy" }).click();
     await expect
       .poll(() => page.evaluate(() => navigator.clipboard.readText()))
       .toBe(RECIPIENT_ADDRESS);
@@ -270,9 +279,9 @@ test.describe("name services", () => {
     await expect(field).not.toBeEditable();
 
     answer();
-    await expect(reviewDrawer(page).locator("[data-resolved-address]")).toHaveText(
-      RECIPIENT_ADDRESS
-    );
+    await expect(
+      reviewDrawer(page).locator("[data-output-recipient] [data-output-address]")
+    ).toHaveText(RECIPIENT_ADDRESS);
     await expect(field).toBeEditable();
   });
 

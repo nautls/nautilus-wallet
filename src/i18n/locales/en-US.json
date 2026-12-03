@@ -85,7 +85,6 @@
     }
   },
   "header": {
-    "copyAddress": "Copy address",
     "relay": {
       "connected": "Connected to the relay",
       "loading": "Connecting to the relay",
@@ -162,18 +161,21 @@
     },
     "label": {
       "address": "Address",
-      "path": "Path",
+      "path": "Derivation path",
       "current": "Current address",
-      "default": "Default address"
+      "default": "Default address",
+      "index": "#{index}"
     },
+    "details": "Address details",
+    "assets": "Assets",
     "receive": {
+      "newAddress": "New address",
+      "options": "Options",
+      "default": "Default",
+      "setAsDefault": "Set as default",
       "verifyOnLedger": "Verify on the Ledger device",
       "newAddressError": "Address generation failed",
       "newAddressErrorFallbackMessage": "Unable to generate a new address."
-    },
-    "qrCode": {
-      "title": "Address QR code",
-      "description": "Scan this QR code to receive assets in {address}."
     },
     "verify": {
       "title": "Address verification",

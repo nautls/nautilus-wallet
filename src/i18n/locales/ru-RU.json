@@ -85,7 +85,6 @@
     }
   },
   "header": {
-    "copyAddress": "Копировать адрес",
     "relay": {
       "connected": "Подключено к ретранслятору",
       "loading": "Подключение к ретранслятору",
@@ -170,10 +169,6 @@
       "verifyOnLedger": "Проверить на устройстве Ledger",
       "newAddressError": "Не удалось создать адрес",
       "newAddressErrorFallbackMessage": "Не удалось сгенерировать новый адрес."
-    },
-    "qrCode": {
-      "title": "QR-код адреса",
-      "description": "Отсканируйте этот QR-код, чтобы получить активы на {address}."
     },
     "verify": {
       "title": "Проверка адреса",

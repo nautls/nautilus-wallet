@@ -21,6 +21,7 @@ export const assetSignIconVariants = cva(
 export type AssetSignIconVariants = VariantProps<typeof assetSignIconVariants>;
 export { default as AssetSignIcon } from "./AssetSignIcon.vue";
 export { default as AssetIcon } from "./AssetIcon.vue";
+export { default as AssetIconStack } from "./AssetIconStack.vue";
 export { default as AssetInput } from "./AssetInput.vue";
 export { default as AssetSelect } from "./AssetSelect.vue";
 export { default as AssetInfoDialog } from "./AssetInfoDialog.vue";

@@ -9,6 +9,7 @@ import type { JsonObject } from "type-fest";
 import { useI18n } from "vue-i18n";
 import { useAppStore } from "@/stores/appStore";
 import { useWalletStore } from "@/stores/walletStore";
+import { AddressText } from "@/components/address";
 import ActionFooter from "@/components/ActionFooter.vue";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -187,7 +188,7 @@ function refuse() {
             <CardTitle>{{ t("connector.signData.signingAddress") }}</CardTitle>
           </CardHeader>
 
-          <CardContent class="font-mono text-xs break-all">{{ request.data.address }}</CardContent>
+          <CardContent><AddressText :address="request.data.address" /></CardContent>
         </Card>
 
         <Card>

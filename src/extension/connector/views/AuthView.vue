@@ -6,6 +6,7 @@ import { AlertCircleIcon } from "@lucide/vue";
 import { useI18n } from "vue-i18n";
 import { useAppStore } from "@/stores/appStore";
 import { useWalletStore } from "@/stores/walletStore";
+import { AddressText } from "@/components/address";
 import ActionFooter from "@/components/ActionFooter.vue";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -138,7 +139,7 @@ function refuse() {
           <CardTitle>{{ t("connector.auth.selectedAddress") }}</CardTitle>
         </CardHeader>
 
-        <CardContent class="break-all">{{ request?.data.address }}</CardContent>
+        <CardContent><AddressText :address="request?.data.address" /></CardContent>
       </Card>
     </div>
 

@@ -234,7 +234,7 @@ export const useWalletStore = defineStore("wallet", () => {
 
   function summarizeBalance(hidden?: Set<string>): AssetBalance[] {
     const groupedAssets = groupBy(assets.value, (x) => x.tokenId);
-    let summary = [] as AssetBalance[];
+    const summary = [] as AssetBalance[];
 
     for (const tokenId in groupedAssets) {
       if (hidden?.has(tokenId)) continue;
@@ -263,13 +263,7 @@ export const useWalletStore = defineStore("wallet", () => {
 
     if (summary.length <= 1) return summary;
 
-    // sort alphabetically
-    summary = summary.sort((a, b) =>
-      (a.metadata?.name ?? a.tokenId).localeCompare(b.metadata?.name ?? b.tokenId)
-    );
-
-    // rank assets and return
-    return summary.sort(rankAssets);
+    return summary.sort(rankAssets((x) => x.balance.times(assetsStore.ergRate(x.tokenId))));
   }
 
   const health = computed(() => {
@@ -820,25 +814,22 @@ function diffAssets(current: IDbAsset[], next: IDbAsset[]) {
 }
 
 /**
- * Compares two assets and ranks them based on predefined criteria.
+ * Creates a comparator that puts ERG first, then known assets, then all the others. Each group is
+ * sorted by value, highest first, then by name and token ID.
  *
- * The ranking criteria are as follows:
- * 1. The asset with the token ID matching `ERG_TOKEN_ID` is ranked higher.
- * 2. If one asset's token ID is in the `KNOWN_ASSETS` set and the other is not, the known asset is ranked higher.
- * 3. If both assets are either known or unknown, they are compared alphabetically by their metadata name.
- *    If the metadata name is not available, the token ID is used for comparison.
- *
- * @param a - The first asset to compare.
- * @param b - The second asset to compare.
- * @returns A negative number if `a` should be ranked higher, a positive number if `b` should be ranked higher,
- *          or zero if they are considered equal in ranking.
+ * @param valueOf - Returns what the held amount of an asset is worth, zero if it has no price.
  */
-function rankAssets(a: AssetInfo, b: AssetInfo) {
-  if (a.tokenId === ERG_TOKEN_ID) return -1;
-  if (b.tokenId === ERG_TOKEN_ID) return 1;
-  if (KNOWN_ASSETS.has(a.tokenId) && !KNOWN_ASSETS.has(b.tokenId)) return -1;
-  if (KNOWN_ASSETS.has(b.tokenId) && !KNOWN_ASSETS.has(a.tokenId)) return 1;
-  return (a.metadata?.name ?? a.tokenId).localeCompare(b.metadata?.name ?? b.tokenId);
+export function rankAssets<T extends AssetInfo>(valueOf: (asset: T) => BigNumber) {
+  return (a: T, b: T): number =>
+    tier(a) - tier(b) ||
+    (valueOf(b).comparedTo(valueOf(a)) ?? 0) ||
+    (a.metadata?.name ?? a.tokenId).localeCompare(b.metadata?.name ?? b.tokenId) ||
+    a.tokenId.localeCompare(b.tokenId);
+}
+
+function tier({ tokenId }: AssetInfo): number {
+  if (tokenId === ERG_TOKEN_ID) return 0;
+  return KNOWN_ASSETS.has(tokenId) ? 1 : 2;
 }
 
 function getOrDerive(derived: IndexedAddress[], deriver: HdKey, count: number, offset: number) {

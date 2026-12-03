@@ -22,6 +22,7 @@ import { createTransport } from "@/common/ledger";
 import { log } from "@/common/logger";
 import { extractErrorMessage } from "@/common/utils";
 import { DERIVATION_PATH, MAINNET } from "@/constants/ergo";
+import AddressText from "./AddressText.vue";
 
 const emit = defineEmits(["accepted", "refused", "close"]);
 const props = defineProps<{ address: StateAddress }>();
@@ -111,7 +112,7 @@ defineExpose({ open: () => setOpened(true), close: () => setOpened(false) });
 
       <Alert v-once>
         <AlertTitle>{{ t("address.label.address") }}</AlertTitle>
-        <AlertDescription class="break-all">{{ address.script }}</AlertDescription>
+        <AlertDescription><AddressText :address="address.script" /></AlertDescription>
       </Alert>
 
       <Alert v-once>

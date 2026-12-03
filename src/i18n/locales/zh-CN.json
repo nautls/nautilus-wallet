@@ -85,7 +85,6 @@
     }
   },
   "header": {
-    "copyAddress": "复制地址",
     "relay": {
       "connected": "已连接到中继",
       "loading": "正在连接中继",
@@ -170,10 +169,6 @@
       "verifyOnLedger": "在 Ledger 设备上验证",
       "newAddressError": "地址生成失败",
       "newAddressErrorFallbackMessage": "无法生成新地址。"
-    },
-    "qrCode": {
-      "title": "地址二维码",
-      "description": "扫描此二维码以接收资产到 {address}。"
     },
     "verify": {
       "title": "地址验证",

@@ -3,9 +3,6 @@ import { TriangleAlertIcon } from "@lucide/vue";
 import { useI18n } from "vue-i18n";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
-/** `side` is where the tooltip opens, to keep it off the address it asks to check. */
-defineProps<{ side: "top" | "bottom" }>();
-
 const { t } = useI18n();
 </script>
 
@@ -22,7 +19,8 @@ const { t } = useI18n();
           <TriangleAlertIcon class="size-3.5" aria-hidden="true" />
         </button>
       </TooltipTrigger>
-      <TooltipContent :side="side" class="max-w-68 text-wrap">{{
+      <!-- opens away from the address above, which it asks to check -->
+      <TooltipContent side="bottom" class="max-w-68 text-wrap">{{
         t("nameService.unverifiedDesc")
       }}</TooltipContent>
     </Tooltip>

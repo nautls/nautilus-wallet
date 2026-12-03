@@ -85,7 +85,6 @@
     }
   },
   "header": {
-    "copyAddress": "Salin alamat",
     "relay": {
       "connected": "Sampun kasambung dhateng relay",
       "loading": "Nembe nyambung dhateng relay",
@@ -170,10 +169,6 @@
       "verifyOnLedger": "Verifikasi ing piranti Ledger",
       "newAddressError": "Gagal ngasilaken alamat",
       "newAddressErrorFallbackMessage": "Mboten saged ngasilaken alamat enggal."
-    },
-    "qrCode": {
-      "title": "Kode QR Alamat",
-      "description": "Pindai kode QR punika kangge nampi aset ing {address}."
     },
     "verify": {
       "title": "Verifikasi alamat",

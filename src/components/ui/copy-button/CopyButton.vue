@@ -15,9 +15,12 @@ interface Props extends PrimitiveProps {
   class?: HTMLAttributes["class"];
   content?: string;
   tooltip?: boolean;
+  /** Closes the tooltip as the pointer leaves the button, for ones with another button beside. */
+  disableHoverableTooltip?: boolean;
   icon?: boolean;
-  label?: string;
 }
+
+defineOptions({ inheritAttrs: false });
 
 const props = withDefaults(defineProps<Props>(), {
   variant: "minimal",
@@ -29,9 +32,7 @@ const props = withDefaults(defineProps<Props>(), {
 
 const { t } = useI18n({ useScope: "global" });
 const { copy, copied } = useClipboard({ copiedDuring: 2_000, legacy: true });
-const label = computed(() =>
-  copied.value ? t("common.copied") : (props.label ?? t("common.copy"))
-);
+const label = computed(() => (copied.value ? t("common.copied") : t("common.copy")));
 
 function onClick(e: MouseEvent) {
   // avoid triggering parent click handlers, like collapsibles or list items
@@ -43,9 +44,14 @@ function onClick(e: MouseEvent) {
 <template>
   <TooltipProvider :delay-duration="100">
     <!-- keep the tooltip open on click so the "copied" feedback is visible -->
-    <Tooltip disable-closing-trigger :disabled="!props.tooltip">
+    <Tooltip
+      disable-closing-trigger
+      :disable-hoverable-content="props.disableHoverableTooltip"
+      :disabled="!props.tooltip"
+    >
       <TooltipTrigger as-child>
         <Button
+          v-bind="$attrs"
           :as="props.as"
           :as-child="props.asChild"
           :variant="props.variant"
@@ -56,7 +62,7 @@ function onClick(e: MouseEvent) {
           :class="cn('align-middle transition-colors', props.class)"
           @click="onClick"
         >
-          <slot v-if="$slots.default" />
+          <slot v-if="$slots.default" :copied="copied" />
           <template v-if="props.icon">
             <CopyCheckIcon v-if="copied" class="size-auto" />
             <CopyIcon v-else class="size-auto" />
