@@ -12,6 +12,7 @@ import {
   DrawerTitle
 } from "@/components/ui/drawer";
 import { ToastAction, useToast } from "@/components/ui/toast";
+import type { NameResolution } from "@/chains/ergo/services/nameService";
 import { extractErrorMessage } from "@/common/utils";
 import { TransactionBuilderFunction } from "@/types/internal";
 import TransactionSign from "./TransactionSign.vue";
@@ -23,6 +24,8 @@ interface Props {
   notice?: string;
   /** A consequence of signing the user could regret, set apart from the notice to be noticed. */
   warning?: string;
+  /** Names the recipients were resolved from, shown next to their addresses. */
+  resolutions?: NameResolution[];
 }
 
 interface Emits {
@@ -144,6 +147,7 @@ defineExpose({ open: () => setOpened(true), close: () => setOpened(false) });
       <TransactionSign
         :transaction="transaction"
         :loading="loading"
+        :resolutions="resolutions"
         @success="onSuccess"
         @fail="onFail"
         @refused="setOpened(false)"

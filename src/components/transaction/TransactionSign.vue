@@ -13,6 +13,7 @@ import { useI18n } from "vue-i18n";
 import { useAppStore } from "@/stores/appStore";
 import { useAssetsStore } from "@/stores/assetsStore";
 import { useWalletStore } from "@/stores/walletStore";
+import { NameResolutionInfo } from "@/components/address";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -22,6 +23,7 @@ import { PasswordInput } from "@/components/ui/input";
 import { JsonViewer } from "@/components/ui/json-viewer";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
+import type { NameResolution } from "@/chains/ergo/services/nameService";
 import { submitTransaction } from "@/chains/ergo/services/hergmesService";
 import { signTransaction } from "@/chains/ergo/signing";
 import { OutputInterpreter, TransactionInterpreter } from "@/chains/ergo/transaction/interpreter";
@@ -42,6 +44,7 @@ interface Props {
   walletId?: number;
   loading?: boolean;
   broadcast?: boolean;
+  resolutions?: NameResolution[];
   class?: HTMLAttributes["class"];
 }
 
@@ -56,7 +59,8 @@ const props = withDefaults(defineProps<Props>(), {
   transaction: undefined,
   inputsToSign: undefined,
   signers: undefined,
-  walletId: undefined
+  walletId: undefined,
+  resolutions: () => []
 });
 
 const emit = defineEmits<Emits>();
@@ -130,6 +134,10 @@ function getOutputTitle(output: OutputInterpreter): string {
   } else {
     return t("transaction.sign.sendingToExternalAddress");
   }
+}
+
+function resolutionsOf(output: OutputInterpreter): NameResolution[] {
+  return props.resolutions.filter((r) => r.address === output.receiver);
 }
 
 function isP2S(output: OutputInterpreter): boolean {
@@ -279,8 +287,14 @@ const { r$ } = useRegle(
             {{ getOutputTitle(output) }}
           </p>
           <template v-if="!output.isBabelSwap" #subheader>
-            <div class="flex flex-col gap-2 font-mono break-all">
-              <p>
+            <div class="text-foreground flex flex-col gap-2 font-mono break-all">
+              <NameResolutionInfo
+                v-for="(resolution, i) in resolutionsOf(output)"
+                :key="i"
+                :resolution="resolution"
+                class="font-sans"
+              />
+              <p v-if="!resolutionsOf(output).length">
                 {{ format.string.shorten(output.receiver, 60) }}
                 <CopyButton
                   :content="output.receiver"

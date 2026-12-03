@@ -45,6 +45,7 @@ import { cn } from "@/common/utils";
 import { LANGUAGE_LABELS, setLocale, SUPPORTED_LOCALES } from "@/i18n";
 import { validUrl } from "@/validators";
 import MasterPasswordSettings from "./MasterPasswordSettings.vue";
+import NameServiceSettings from "./NameServiceSettings.vue";
 import RelayPicker from "./RelayPicker.vue";
 import UnlockSessionSettings from "./UnlockSessionSettings.vue";
 
@@ -430,6 +431,8 @@ const { r$ } = useRegle(
         </FormField>
       </CardContent>
     </Card>
+
+    <NameServiceSettings />
 
     <Card>
       <CardHeader>
