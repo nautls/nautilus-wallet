@@ -39,4 +39,21 @@ describe("mergeSettings", () => {
     );
     expect(custom.customRelays).toEqual(["https://own.relay"]);
   });
+
+  it.each([
+    "https://ipfs.io/ipfs/",
+    "https://ipfs.io/ipfs",
+    "https://ipfs.io",
+    "https://dweb.link/ipfs/"
+  ])("should replace the retired IPFS gateway %s", (ipfsGateway) => {
+    const merged = mergeSettings({ ipfsGateway }, DEFAULT_SETTINGS);
+    expect(merged.ipfsGateway).toBe("https://ipfs.orbitor.dev/ipfs/");
+  });
+
+  it.each(["https://own.gateway/ipfs/", "https://ipfs.io.example/ipfs/"])(
+    "should keep the custom IPFS gateway %s",
+    (ipfsGateway) => {
+      expect(mergeSettings({ ipfsGateway }, DEFAULT_SETTINGS).ipfsGateway).toBe(ipfsGateway);
+    }
+  );
 });
