@@ -128,7 +128,7 @@ defineExpose({ open: () => setOpened(true), close: () => setOpened(false) });
 
 <template>
   <Drawer v-model:open="opened" @update:open="handleOpenUpdates">
-    <DrawerContent class="max-h-[90vh] gap-0 p-0">
+    <DrawerContent class="max-h-[90dvh] gap-0 p-0">
       <DrawerHeader class="px-4 pt-6">
         <DrawerTitle>{{ title ?? t("transaction.sign.reviewTx") }}</DrawerTitle>
         <DrawerDescription :id="notice ? 'tx-sign-notice' : undefined">

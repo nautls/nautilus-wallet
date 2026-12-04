@@ -7,6 +7,8 @@ type RemovedListener = (windowId: number) => void;
 const mocks = vi.hoisted(() => ({
   handlers: new Map<string, Handler>(),
   removedListeners: new Set<(windowId: number) => void>(),
+  tabRemovedListeners: new Set<(tabId: number) => void>(),
+  updateTab: vi.fn(),
   sendMessage: vi.fn(),
   createWindow: vi.fn(),
   checkConnection: vi.fn(),
@@ -36,7 +38,14 @@ vi.mock("@/common/browser", () => ({
       onStartup: { addListener: (fn: () => void) => mocks.startupListeners.add(fn) }
     },
     storage: { local: { setAccessLevel: mocks.setAccessLevel } },
-    tabs: { get: async () => ({ favIconUrl: "favicon.png" }) },
+    tabs: {
+      get: async () => ({ favIconUrl: "favicon.png" }),
+      update: mocks.updateTab,
+      onRemoved: {
+        addListener: (fn: RemovedListener) => mocks.tabRemovedListeners.add(fn),
+        removeListener: (fn: RemovedListener) => mocks.tabRemovedListeners.delete(fn)
+      }
+    },
     windows: {
       onRemoved: {
         addListener: (fn: RemovedListener) => mocks.removedListeners.add(fn),
@@ -87,8 +96,12 @@ beforeEach(async () => {
   vi.resetModules();
   mocks.handlers.clear();
   mocks.removedListeners.clear();
+  mocks.tabRemovedListeners.clear();
+  mocks.updateTab.mockReset().mockResolvedValue({});
   mocks.sendMessage.mockReset();
-  mocks.createWindow.mockReset().mockImplementation(async () => ({ id: ++windowId }));
+  mocks.createWindow
+    .mockReset()
+    .mockImplementation(async () => ({ kind: "window", id: ++windowId }));
   mocks.checkConnection.mockReset().mockResolvedValue(false);
   mocks.getByOrigin.mockReset().mockResolvedValue({ origin: ORIGIN, walletId: WALLET_ID });
   mocks.getPlatformInfo.mockReset();
@@ -245,6 +258,46 @@ describe("connector window queueing", () => {
   it("should not deliver anything if there are no pending requests", async () => {
     await mocks.handlers.get(InternalEvent.Loaded)!({ sender: { tabId: TAB_ID } });
     expect(mocks.sendMessage).not.toHaveBeenCalled();
+  });
+});
+
+describe("connector tab", () => {
+  const closeTab = (id: number) => {
+    for (const listener of [...mocks.tabRemovedListeners]) listener(id);
+  };
+
+  beforeEach(() => {
+    mocks.createWindow.mockImplementation(async () => ({ kind: "tab", id: ++windowId }));
+  });
+
+  it("should reject the request and go back to the dApp when the tab is closed", async () => {
+    const result = signTx("tx");
+    await flush();
+
+    close(windowId);
+    expect(mocks.updateTab).not.toHaveBeenCalled();
+
+    closeTab(windowId);
+    await expect(result).rejects.toThrow("Connector window closed.");
+    expect(mocks.updateTab).toHaveBeenCalledExactlyOnceWith(TAB_ID, { active: true });
+    expect(mocks.tabRemovedListeners.size).toBe(0);
+  });
+
+  it("should open the next request even if the dApp tab is gone", async () => {
+    mocks.updateTab.mockRejectedValueOnce(new Error("No tab with id"));
+    const first = signTx("tx1");
+    const second = signTx("tx2");
+    await flush();
+
+    await load("signed1");
+    closeTab(windowId);
+    await expect(first).resolves.toBe("signed1");
+    await flush();
+    expect(mocks.createWindow).toHaveBeenCalledTimes(2);
+
+    await load("signed2");
+    closeTab(windowId);
+    await expect(second).resolves.toBe("signed2");
   });
 });
 
