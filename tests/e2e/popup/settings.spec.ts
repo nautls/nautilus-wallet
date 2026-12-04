@@ -296,7 +296,8 @@ test.describe("settings", () => {
       await search.press("Delete");
       await expect(item(defaultRelay)).toBeVisible();
 
-      await search.press("ArrowDown");
+      // custom relays are listed after the built-in ones
+      await search.press("End");
       await expect(item(otherRelay)).toHaveAttribute("data-highlighted");
       await search.press("Delete");
       await expect(item(otherRelay)).toHaveCount(0);
