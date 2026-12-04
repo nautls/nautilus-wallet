@@ -198,6 +198,7 @@
       "nextPage": "加载更多交易",
       "today": "今天",
       "yesterday": "昨天",
+      "lastDays": "最近 7 天",
       "status": "状态",
       "txId": "交易 ID",
       "noRelay": "未设置中继服务器，因此无法加载交易历史。",
