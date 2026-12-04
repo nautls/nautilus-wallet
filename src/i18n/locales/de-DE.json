@@ -198,6 +198,7 @@
       "nextPage": "Weitere Transaktionen laden",
       "today": "Heute",
       "yesterday": "Gestern",
+      "lastDays": "Letzte 7 Tage",
       "status": "Status",
       "txId": "Transaktions-ID",
       "noRelay": "Es ist kein Relay-Server festgelegt, daher kann deine Transaktionshistorie nicht geladen werden.",

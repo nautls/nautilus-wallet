@@ -198,6 +198,7 @@
       "nextPage": "Carregar mais transações",
       "today": "Hoje",
       "yesterday": "Ontem",
+      "lastDays": "Últimos 7 dias",
       "status": "Status",
       "txId": "ID da transação",
       "noRelay": "Nenhum servidor relay está definido, então seu histórico de transações não pode ser carregado.",

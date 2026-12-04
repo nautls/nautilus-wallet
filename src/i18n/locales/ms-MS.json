@@ -198,6 +198,7 @@
       "nextPage": "Muat lebih banyak transaksi",
       "today": "Hari ini",
       "yesterday": "Semalam",
+      "lastDays": "7 hari lepas",
       "status": "Status",
       "txId": "ID transaksi",
       "noRelay": "Tiada pelayan relay ditetapkan, jadi sejarah transaksi anda tidak dapat dimuatkan.",

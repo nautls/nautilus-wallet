@@ -198,6 +198,7 @@
       "nextPage": "Charger plus de transactions",
       "today": "Aujourd'hui",
       "yesterday": "Hier",
+      "lastDays": "7 derniers jours",
       "status": "Statut",
       "txId": "ID de transaction",
       "noRelay": "Aucun serveur relais n'est défini, votre historique de transactions ne peut donc pas être chargé.",
