@@ -159,7 +159,7 @@ defineExpose({ open: () => setOpened(true), close: () => setOpened(false) });
 
 <template>
   <Drawer v-model:open="opened">
-    <DrawerContent class="max-h-[90vh] overflow-y-auto">
+    <DrawerContent class="max-h-[90dvh] overflow-y-auto">
       <DrawerHeader>
         <DrawerTitle>{{ update ? t("nameService.update") : t("nameService.add") }}</DrawerTitle>
         <DrawerDescription class="hyphens-auto">

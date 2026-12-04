@@ -13,8 +13,8 @@ const app = useAppStore();
 
 <template>
   <div
-    class="bg-background flex h-screen min-h-150 min-w-90 flex-col overflow-hidden md:mx-auto md:w-4/12 md:shadow-lg"
-    :class="{ 'max-w-90': isPopup() }"
+    class="bg-background flex h-dvh min-w-90 flex-col overflow-hidden md:mx-auto md:w-4/12 md:shadow-lg"
+    :class="{ 'min-h-150 max-w-90': isPopup() }"
   >
     <template v-if="$route.meta.fullPage">
       <div v-if="app.viewTitle" class="flex w-full flex-row items-center p-4 pb-0">
