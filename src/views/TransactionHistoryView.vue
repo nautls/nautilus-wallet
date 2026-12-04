@@ -7,6 +7,7 @@ import {
   ClockIcon,
   EqualIcon
 } from "@lucide/vue";
+import { useIntervalFn } from "@vueuse/core";
 import { useI18n } from "vue-i18n";
 import { useAppStore } from "@/stores/appStore";
 import { useAssetsStore } from "@/stores/assetsStore";
@@ -24,6 +25,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { createRBFCancellationTransaction } from "@/chains/ergo/transaction/builder";
 import { summarizeChanges } from "@/chains/ergo/transaction/historyChange";
 import { dbn } from "@/common/bigNumber";
+import { datePeriod } from "@/common/datePeriod";
 import { useFormat, useProgrammaticDialog } from "@/composables";
 import { useAddressAssets } from "@/composables/useAddressAssets";
 import { useTxHistory } from "@/composables/useTxHistory";
@@ -50,17 +52,18 @@ const app = useAppStore();
 const { items, loading, available, failed, end, more, retry, chainedOn } = useTxHistory();
 const { t, d } = useI18n();
 
+const now = ref(Date.now());
+useIntervalFn(() => (now.value = Date.now()), 60_000);
+const today = computed(() => new Date(now.value).setHours(0, 0, 0, 0));
+
 const rows = computed(() => items.value.map(row));
 const groups = computed(() => {
-  const today = new Date();
   const result: { key: string; label: string; rows: Row[] }[] = [];
 
   for (const row of rows.value) {
-    const date = row.tx.timestamp ? new Date(row.tx.timestamp) : undefined;
-    const key = date ? `${date.getFullYear()}-${date.getMonth()}` : "pending";
+    const { key, label } = groupOf(row.tx);
     let group = result.at(-1);
     if (group?.key !== key) {
-      const label = date ? monthLabel(date, today) : t("transaction.history.txState", 0);
       group = { key, label, rows: [] };
       result.push(group);
     }
@@ -118,25 +121,34 @@ function shortId(txId: string): string {
   return format.string.shorten(txId, 7, "none");
 }
 
-function monthLabel(date: Date, today: Date): string {
-  const sameYear = date.getFullYear() === today.getFullYear();
-  return d(date, sameYear ? { month: "long" } : { month: "long", year: "numeric" });
+function groupOf({ timestamp }: TransactionSummary): { key: string; label: string } {
+  if (!timestamp) return { key: "pending", label: t("transaction.history.txState", 0) };
+
+  const date = new Date(timestamp);
+  const period = datePeriod(date, new Date(today.value));
+  if (period !== "month") return { key: period, label: t(`transaction.history.${period}`) };
+
+  const sameYear = date.getFullYear() === new Date(today.value).getFullYear();
+  return {
+    key: `${date.getFullYear()}-${date.getMonth()}`,
+    label: d(date, sameYear ? { month: "long" } : { month: "long", year: "numeric" })
+  };
 }
 
+/** Only what the group's label leaves out. */
 function timeLabel({ timestamp }: TransactionSummary): string {
   if (!timestamp) return t("transaction.history.txState", 0);
 
   const date = new Date(timestamp);
-  const yesterday = new Date();
-  const today = yesterday.toDateString();
-  yesterday.setDate(yesterday.getDate() - 1);
-
-  const time = d(date, { timeStyle: "short" });
-  if (date.toDateString() === today) return `${t("transaction.history.today")}, ${time}`;
-  if (date.toDateString() === yesterday.toDateString()) {
-    return `${t("transaction.history.yesterday")}, ${time}`;
+  switch (datePeriod(date, new Date(today.value))) {
+    case "today":
+    case "yesterday":
+      return d(date, { timeStyle: "short" });
+    case "lastDays":
+      return d(date, { weekday: "short", hour: "numeric", minute: "numeric" });
+    default:
+      return d(date, { month: "short", day: "numeric", hour: "numeric", minute: "numeric" });
   }
-  return d(date, { month: "short", day: "numeric", hour: "numeric", minute: "numeric" });
 }
 
 function openDetails(row: Row) {
@@ -165,7 +177,7 @@ function cancelTransaction(tx: TransactionSummary) {
     <Transition name="slide-up" appear>
       <div class="flex flex-col gap-4 px-4 pb-4" :class="{ 'pt-4': !groups.length && !loading }">
         <div v-if="groups.length || loading" class="flex flex-col">
-          <section v-for="group in groups" :key="group.key">
+          <section v-for="group in groups" :key="group.key" :data-tx-group="group.key">
             <h2
               class="bg-background text-muted-foreground sticky top-0 z-10 -mx-1 px-4 pt-4 pb-1 text-xs font-medium first-letter:uppercase"
             >

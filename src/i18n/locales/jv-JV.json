@@ -198,6 +198,7 @@
       "nextPage": "Muat langkung kathah transaksi",
       "today": "Dinten punika",
       "yesterday": "Kala wingi",
+      "lastDays": "7 dinten pungkasan",
       "status": "Status",
       "txId": "ID transaksi",
       "noRelay": "Dereng wonten server relay ingkang dipuntetepaken, dados riwayat transaksi panjenengan mboten saged dipunmuat.",
