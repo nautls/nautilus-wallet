@@ -57,9 +57,11 @@ jobs:
 
       - name: Zip build
         run: |
+          version=$(jq -r .version package.json)
+          name="nautilus-$version-${{ matrix.target }}-${{ matrix.network }}"
+          echo "ARTIFACT_NAME=$name" >> "$GITHUB_ENV"
           cd dist
-          zip -r ../nautilus-${{ matrix.network }}-${{ matrix.target }}.zip .
-          cd ..
+          zip -r "../$name.zip" .
 
       - name: Attest build provenance
         uses: actions/attest@v4
@@ -77,5 +79,5 @@ jobs:
         if: ${{ github.event_name == 'workflow_dispatch' }}
         uses: actions/upload-artifact@v7
         with:
-          name: nautilus-${{ matrix.network }}-${{ matrix.target }}
+          name: ${{ env.ARTIFACT_NAME }}
           path: "*.zip"
