@@ -8,7 +8,7 @@ import { hasValidBoxIds } from "@/chains/ergo/boxId";
 import { getHeight, submitTransaction } from "@/chains/ergo/services/hergmesService";
 import { browser } from "@/common/browser";
 import { log } from "@/common/logger";
-import { createWindow } from "@/common/uiHelpers";
+import { type ConnectorWindow, createWindow } from "@/common/uiHelpers";
 import { ERG_TOKEN_ID } from "@/constants/ergo";
 import { addressesDbService } from "@/database/addressesDbService";
 import { connectedDAppsDbService } from "@/database/connectedDAppsDbService";
@@ -347,7 +347,7 @@ async function showWindow<T extends AsyncRequestType>(
     data
   });
 
-  let window: Awaited<ReturnType<typeof createWindow>>;
+  let window: ConnectorWindow;
   try {
     window = await createWindow(tabId);
   } catch (e) {
@@ -355,17 +355,31 @@ async function showWindow<T extends AsyncRequestType>(
     throw e;
   }
 
-  const onRemoved = (windowId: number) => {
-    if (windowId !== window.id) return;
-    browser?.windows.onRemoved.removeListener(onRemoved);
+  const isTab = window.kind === "tab";
+  const removed = isTab ? browser?.tabs.onRemoved : browser?.windows.onRemoved;
+
+  const onRemoved = (removedId: number) => {
+    if (removedId !== window.id) return;
+    removed?.removeListener(onRemoved);
 
     // the window was closed before the request could be delivered to it
     requests.pop()?.reject(new Error("Connector window closed."));
-    onClose();
+
+    if (isTab) focusTab(tabId).finally(onClose);
+    else onClose();
   };
 
-  browser?.windows.onRemoved.addListener(onRemoved);
+  removed?.addListener(onRemoved);
   return promise;
+}
+
+/** Closing a tab doesn't always bring back the one that was active before it. */
+async function focusTab(tabId: number) {
+  try {
+    await browser?.tabs.update(tabId, { active: true });
+  } catch (e) {
+    log.debug(e);
+  }
 }
 
 async function getFavicon(tabId: number) {
