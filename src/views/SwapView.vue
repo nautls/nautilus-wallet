@@ -117,8 +117,12 @@ const fromAsset = computed({
 
 const toAsset = computed({
   get: () => (toTokenId.value ? asset(toTokenId.value) : undefined),
-  set: (value) => (toTokenId.value = value?.tokenId)
+  set: (value) => (toTokenId.value = value && canBuy(value.tokenId) ? value.tokenId : undefined)
 });
+
+function canBuy(tokenId: string): boolean {
+  return isErg(tokenId) || buyableTokenIds.value.includes(tokenId);
+}
 
 const fromDecimals = computed(() => fromAsset.value.metadata?.decimals ?? 0);
 const toDecimals = computed(() => toAsset.value?.metadata?.decimals ?? 0);
@@ -198,10 +202,13 @@ const error = computed(() => {
   return undefined;
 });
 
-const canFlip = computed(() => !!toTokenId.value && asset(toTokenId.value).balance.gt(0));
+// flipping buys what was sold, so it must pass the same check as picking it to buy
+const canFlip = computed(
+  () => !!toTokenId.value && asset(toTokenId.value).balance.gt(0) && canBuy(fromTokenId.value)
+);
 
 function flip() {
-  if (!toTokenId.value) return;
+  if (!toTokenId.value || !canFlip.value) return;
   const from = fromTokenId.value;
   fromTokenId.value = toTokenId.value;
   toTokenId.value = from;
