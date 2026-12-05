@@ -49,7 +49,10 @@ const { pools, bank, listed, loading } = useSwapSources();
 
 const fromTokenId = ref(ERG_TOKEN_ID);
 const toTokenId = ref<string>();
-const fromAmount = ref<BigNumber>();
+/** The field typed in last: it sets the swap, and the other shows the quote. */
+const lastChanged = ref<"from" | "to">("from");
+const fromInput = ref<BigNumber>();
+const toInput = ref<BigNumber>();
 const txFee = ref<FeeSettings>({ tokenId: ERG_TOKEN_ID, value: RECOMMENDED_FEE });
 const adjustFeeTrigger = useTemplateRef("adjust-fee-trigger");
 
@@ -102,15 +105,18 @@ function asset(tokenId: string): SelectableAsset {
   };
 }
 
-// a held token is offered for sale whatever its name: selling it can't be mistaken for buying
-// another
-const fromAssets = computed(() => [
-  asset(ERG_TOKEN_ID),
-  ...[...allowedTokens.value.keys()]
-    .map(asset)
-    .filter((a) => a.balance.gt(0))
-    .sort((a, b) => b.balance.comparedTo(a.balance) ?? 0)
-]);
+/** Tokens some route can sell: any pool will do, as what selling pays is ERG. */
+const sellableTokenIds = computed(
+  () => new Set([...pools.value.map((p) => p.tokenId), SIGUSD_INFO.tokenId, SIGSRV_INFO.tokenId])
+);
+
+// any held token with a route is offered for sale, whatever its name or its pool's depth:
+// selling it can't be mistaken for buying another, and the quote is what the pool pays
+const fromAssets = computed(() =>
+  wallet.balance
+    .filter((b) => isErg(b.tokenId) || sellableTokenIds.value.has(b.tokenId))
+    .map((b) => asset(b.tokenId))
+);
 
 /**
  * What can be bought, without a balance: the wallet's would read as what can be bought, and a
@@ -170,13 +176,20 @@ const fromAvailable = computed(() => {
 });
 
 const request = computed((): SwapRequest | undefined => {
-  if (!toTokenId.value || !fromAmount.value?.gt(0)) return;
-  return {
+  if (!toTokenId.value) return;
+  const pair = {
     fromTokenId: fromTokenId.value,
     toTokenId: toTokenId.value,
-    amountIn: udec(fromAmount.value, fromDecimals.value),
     txFee: txFeeNanoergs.value
   };
+
+  if (lastChanged.value === "from") {
+    if (!fromInput.value?.gt(0)) return;
+    return { ...pair, amountIn: udec(fromInput.value, fromDecimals.value) };
+  }
+
+  if (!toInput.value?.gt(0)) return;
+  return { ...pair, amountOut: udec(toInput.value, toDecimals.value) };
 });
 
 const route = computed((): SwapRoute | undefined => {
@@ -184,9 +197,34 @@ const route = computed((): SwapRoute | undefined => {
   return bestRoute(request.value, { pools: pools.value, bank: bank.value });
 });
 
-const toAmount = computed(() =>
-  route.value ? dbn(route.value.amountOut, toDecimals.value) : undefined
-);
+const fromAmount = computed({
+  get: () =>
+    lastChanged.value === "from"
+      ? fromInput.value
+      : route.value && dbn(route.value.amountIn, fromDecimals.value),
+  set: (value) => {
+    // the input sends back each amount it's given: only a different one is typed
+    if (sameAmount(value, fromAmount.value)) return;
+    fromInput.value = value;
+    lastChanged.value = "from";
+  }
+});
+
+const toAmount = computed({
+  get: () =>
+    lastChanged.value === "to"
+      ? toInput.value
+      : route.value && dbn(route.value.amountOut, toDecimals.value),
+  set: (value) => {
+    if (sameAmount(value, toAmount.value)) return;
+    toInput.value = value;
+    lastChanged.value = "to";
+  }
+});
+
+function sameAmount(a: BigNumber | undefined, b: BigNumber | undefined): boolean {
+  return a === b || (!!a && !!b && a.eq(b));
+}
 
 const rate = computed(() => {
   if (!toAmount.value || !fromAmount.value?.gt(0)) return;
@@ -223,11 +261,12 @@ const routeLabel = computed(() => {
 
 const error = computed(() => {
   if (fromAmount.value && fromAvailable.value && fromAmount.value.gt(fromAvailable.value)) {
-    return t("validation.maxAmount", {
-      max: `${format.number.decimal(fromAvailable.value)} ${format.asset.name(fromAsset.value)}`
-    });
+    const max = `${format.number.decimal(fromAvailable.value)} ${format.asset.name(fromAsset.value)}`;
+    return { field: "from", message: t("validation.maxAmount", { max }) };
   }
-  if (request.value && !loading.value && !route.value) return t("swap.noRoute");
+  if (request.value && !loading.value && !route.value) {
+    return { field: lastChanged.value, message: t("swap.noRoute") };
+  }
   return undefined;
 });
 
@@ -236,23 +275,33 @@ const canFlip = computed(
   () => !!toTokenId.value && asset(toTokenId.value).balance.gt(0) && canBuy(fromTokenId.value)
 );
 
+/** Swaps the assets, each typed amount staying with its asset. */
 function flip() {
   if (!toTokenId.value || !canFlip.value) return;
   const from = fromTokenId.value;
   fromTokenId.value = toTokenId.value;
   toTokenId.value = from;
-  fromAmount.value = toAmount.value;
+
+  if (lastChanged.value === "from") {
+    toInput.value = fromInput.value;
+    lastChanged.value = "to";
+  } else {
+    fromInput.value = toInput.value;
+    lastChanged.value = "from";
+  }
 }
 
 function swap() {
   const req = request.value;
-  const minAmountOut = route.value?.amountOut;
-  if (!req || minAmountOut === undefined) return;
+  const quoted = route.value;
+  if (!req || !quoted) return;
+  // what the user saw: the least paid for what's sold, or the most taken for what's bought
+  const limit = req.amountOut === undefined ? quoted.amountOut : quoted.amountIn;
 
   openTransactionSignDialog({
     transactionBuilder: async () => {
       try {
-        return await createSwapTransaction(req, minAmountOut, () => ({
+        return await createSwapTransaction(req, limit, () => ({
           pools: pools.value,
           bank: bank.value
         }));
@@ -261,7 +310,11 @@ function swap() {
         throw e;
       }
     },
-    onSuccess: () => (fromAmount.value = undefined)
+    onSuccess: () => {
+      fromInput.value = undefined;
+      toInput.value = undefined;
+      lastChanged.value = "from";
+    }
   });
 }
 
@@ -282,16 +335,17 @@ function udec(amount: BigNumber, decimals: number): bigint {
             :reserved-amount="isErg(fromTokenId) ? reservedErgAmount : undefined"
             :assets="fromAssets"
             :loading="loading"
-            :invalid="!!error"
-            :described-by="error ? ERROR_ID : undefined"
+            :invalid="error?.field === 'from'"
+            :described-by="error?.field === 'from' ? ERROR_ID : undefined"
           />
           <AssetInputSelect
             id="swap-to"
-            :amount="toAmount"
+            v-model:amount="toAmount"
             v-model:selected-asset="toAsset"
-            readonly
             :assets="toAssets"
             :loading="loading"
+            :invalid="error?.field === 'to'"
+            :described-by="error?.field === 'to' ? ERROR_ID : undefined"
           />
 
           <Button
@@ -316,7 +370,7 @@ function udec(amount: BigNumber, decimals: number): bigint {
           class="text-destructive flex items-start gap-1.5 text-xs leading-4"
         >
           <CircleAlertIcon class="size-3.5 shrink-0 translate-y-px" aria-hidden="true" />
-          {{ error }}
+          {{ error.message }}
         </p>
       </div>
 

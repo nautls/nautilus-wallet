@@ -63,6 +63,30 @@ export function quoteSwap(
   return out;
 }
 
+/**
+ * The least the pool takes to pay at least `amountOut`: the bound `quoteSwap` rounds down,
+ * solved for the input and rounded up. Undefined when the pool can't pay that much.
+ */
+export function quoteSwapInput(
+  pool: ErgoDexPool,
+  direction: SwapDirection,
+  amountOut: bigint
+): bigint | undefined {
+  if (amountOut <= 0n) return;
+
+  const toErg = direction === "tokenToErg";
+  const reserveIn = toErg ? pool.tokenAmount : pool.nanoErgs;
+  const reserveOut = toErg ? pool.nanoErgs : pool.tokenAmount;
+  if (amountOut >= reserveOut) return;
+
+  const numerator = amountOut * reserveIn * FEE_DENOM;
+  const denominator = pool.feeNum * (reserveOut - amountOut);
+  const amountIn = (numerator + denominator - 1n) / denominator;
+
+  // the same limits as a trade quoted the other way
+  return quoteSwap(pool, direction, amountIn) === undefined ? undefined : amountIn;
+}
+
 export type ErgoDexSwap = {
   direction: SwapDirection;
   amountIn: bigint;

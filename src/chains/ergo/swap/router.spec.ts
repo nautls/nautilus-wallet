@@ -115,3 +115,40 @@ describe("bestRoute", () => {
     expect(quoteRoutes(sell(SIGRSV, 1n), { pools: [], bank })).toEqual([]);
   });
 });
+
+describe("bestRoute for an output", () => {
+  function want(fromTokenId: string, toTokenId: string, amountOut: bigint): SwapRequest {
+    return { fromTokenId, toTokenId, amountOut, txFee: TX_FEE };
+  }
+
+  it("takes the route asking the least, and pays at least what's wanted", () => {
+    const cheap = pool(100_000n * ERG, (200_000n * ERG) / PRICE);
+    const dear = pool(100_000n * ERG, (50_000n * ERG) / PRICE, SIGUSD, "2");
+
+    const viaPool = bestRoute(want(ERG_TOKEN_ID, SIGUSD, 1_000n), { pools: [cheap, dear], bank });
+    expect(viaPool).toMatchObject({ kind: "ergodex", pool: cheap });
+    expect(viaPool?.amountOut).toBeGreaterThanOrEqual(1_000n);
+
+    const viaBank = bestRoute(want(ERG_TOKEN_ID, SIGUSD, 1_000n), { pools: [dear], bank });
+    expect(viaBank).toMatchObject({ kind: "sigmausd", amountOut: 1_000n });
+    expect(viaBank?.amountIn).toBe(bank.getMintingCostFor(1_000n, "stable", "total", 0n));
+  });
+
+  it("redeems the fewest coins that pay enough", () => {
+    const wanted = 3n * ERG + 12_345n;
+    const route = bestRoute(want(SIGUSD, ERG_TOKEN_ID, wanted), { pools: [], bank });
+
+    expect(route).toMatchObject({ kind: "sigmausd" });
+    const coins = route?.amountIn ?? 0n;
+    expect(route?.amountOut).toBeGreaterThanOrEqual(wanted);
+    expect(bank.getRedeemingAmountFor(coins - 1n, "stable", "total", 0n)).toBeLessThan(wanted);
+  });
+
+  it("finds nothing past what the sources hold", () => {
+    const shallow = pool(1_000n * ERG, 1_000n);
+    expect(bestRoute(want(ERG_TOKEN_ID, OTHER_TOKEN, 1n), { pools: [shallow], bank })).toBe(
+      undefined
+    );
+    expect(bestRoute(want(ERG_TOKEN_ID, SIGUSD, 1_000n), { pools: [shallow] })).toBeUndefined();
+  });
+});

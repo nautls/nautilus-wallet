@@ -7,6 +7,7 @@ import {
   ErgoDexSwapPlugin,
   parseN2TPool,
   quoteSwap,
+  quoteSwapInput,
   type ErgoDexPool,
   type SwapDirection
 } from "./ergoDex";
@@ -110,6 +111,30 @@ describe("quoteSwap", () => {
     const shallow = parsed(withReserves(20_000_000n, 100n));
     // would leave the pool at or below its storage rent
     expect(quoteSwap(shallow, "tokenToErg", 1_000_000n)).toBeUndefined();
+  });
+});
+
+describe("quoteSwapInput", () => {
+  it.each<[SwapDirection, bigint]>([
+    ["ergToToken", 1n],
+    ["ergToToken", 1_234n],
+    ["ergToToken", 1_000_000n],
+    ["tokenToErg", 10_000_000n],
+    ["tokenToErg", 5n * ERG],
+    ["tokenToErg", 12_345n * ERG + 1n]
+  ])("takes the least that pays enough, %s for %d", (direction, wanted) => {
+    const pool = parsed();
+    const amountIn = quoteSwapInput(pool, direction, wanted) as bigint;
+
+    expect(quoteSwap(pool, direction, amountIn)).toBeGreaterThanOrEqual(wanted);
+    expect(quoteSwap(pool, direction, amountIn - 1n) ?? 0n).toBeLessThan(wanted);
+  });
+
+  it("refuses outputs the pool can't pay", () => {
+    expect(quoteSwapInput(parsed(), "ergToToken", POOL_SIGUSD)).toBeUndefined();
+    expect(quoteSwapInput(parsed(), "ergToToken", 0n)).toBeUndefined();
+    // would leave the pool at or below its storage rent
+    expect(quoteSwapInput(parsed(), "tokenToErg", POOL_NANOERGS - 10_000_000n)).toBeUndefined();
   });
 });
 

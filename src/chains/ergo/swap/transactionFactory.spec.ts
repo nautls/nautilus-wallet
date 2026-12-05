@@ -135,6 +135,46 @@ describe("createSwapTransaction", () => {
     }
   );
 
+  it("buys an exact amount through an ErgoDEX pool", async () => {
+    chain.addParty(ERGODEX_N2T_POOL_TREE, "pool").addUTxOs(poolBox);
+    const pool = parsed();
+    const request = {
+      fromTokenId: ERG_TOKEN_ID,
+      toTokenId: SIGUSD,
+      amountOut: 1_234n,
+      txFee: TX_FEE
+    };
+    const route = bestRoute(request, { pools: [pool] });
+    const amountIn = route?.amountIn ?? 0n;
+
+    const tx = await createSwapTransaction(request, amountIn, () => ({ pools: [pool] }));
+
+    expect(chain.execute(tx, { signers: [user] })).toBe(true);
+    expect(user.balance.tokens[0].amount).toBeGreaterThanOrEqual(1_234n);
+    expect(user.balance.nanoergs).toBe(100n * ERG - amountIn - TX_FEE);
+  });
+
+  it("refuses to build when an exact amount got dearer", async () => {
+    const pool = parsed();
+    const request = {
+      fromTokenId: ERG_TOKEN_ID,
+      toTokenId: SIGUSD,
+      amountOut: 1_234n,
+      txFee: TX_FEE
+    };
+    const quoted = bestRoute(request, { pools: [pool] })?.amountIn ?? 0n;
+    const [nft, lp, y] = poolBox.assets;
+    const moved = parsed({
+      ...poolBox,
+      value: (BigInt(poolBox.value) + 10_000n * ERG).toString(),
+      assets: [nft, lp, { ...y, amount: BigInt(y.amount) - 150_000n }]
+    });
+
+    await expect(
+      createSwapTransaction(request, quoted, () => ({ pools: [moved] }))
+    ).rejects.toThrow(PriceChangedError);
+  });
+
   it("refuses to build when the price moved against the quote", async () => {
     const pool = parsed();
     const quote = quoteSwap(pool, "ergToToken", 10n * ERG) as bigint;

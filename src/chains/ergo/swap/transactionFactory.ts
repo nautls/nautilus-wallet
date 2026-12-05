@@ -20,15 +20,18 @@ export class PriceChangedError extends Error {
 
 /**
  * Quotes again on the sources as they are now, since a pool or the bank may have moved since
- * the user saw `minAmountOut`, and builds the best route if it still pays at least that.
+ * the user saw the quote, and builds the best route if it's still as good: paying at least
+ * `limit` for `request.amountIn`, or taking at most `limit` for `request.amountOut`.
  */
 export async function createSwapTransaction(
   request: SwapRequest,
-  minAmountOut: bigint,
+  limit: bigint,
   readSources: () => SwapSources
 ): Promise<EIP12UnsignedTransaction> {
   const route = bestRoute(request, readSources());
-  if (!route || route.amountOut < minAmountOut) throw new PriceChangedError();
+  const asGood =
+    route && (request.amountOut === undefined ? route.amountOut >= limit : route.amountIn <= limit);
+  if (!asGood) throw new PriceChangedError();
 
   const chain = useChainStore();
   const wallet = useWalletStore();

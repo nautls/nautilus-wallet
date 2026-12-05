@@ -9,8 +9,8 @@ import { createBank } from "@/dapps/sigma-usd/quotes";
 import { useSigmaUsdBoxes } from "@/dapps/sigma-usd/useSigmaUsdBoxes";
 import { assetIconMap } from "@/mappers/assetIconMap";
 
-/** A token other than a known one is only offered once one of its pools holds this much ERG. */
-const MIN_LISTED_POOL_NANOERGS = 100n * 10n ** BigInt(ERG_DECIMALS);
+/** A token is only offered to buy once one of its pools holds this much ERG. */
+const MIN_LISTED_POOL_NANOERGS = 1_000n * 10n ** BigInt(ERG_DECIMALS);
 
 /** Tokens the wallet ships an icon for: they keep their names against any other token. */
 export const KNOWN_TOKEN_IDS: ReadonlySet<string> = new Set([ERG_TOKEN_ID, ...assetIconMap.keys()]);
@@ -24,7 +24,7 @@ export function useSwapSources(): {
   bank: Ref<SigmaUSDBank | undefined>;
   /**
    * Tokens to offer for swapping with ERG, each with the ERG its deepest confirmed pool holds:
-   * the SigmaUSD coins, known tokens with any pool, and other tokens with a deep enough one.
+   * the SigmaUSD coins, which the bank can always fill, and tokens with a deep enough pool.
    */
   listed: Ref<Map<string, bigint>>;
   loading: Ref<boolean>;
@@ -70,7 +70,7 @@ export function useSwapSources(): {
     ];
     const depths = new Map(bankCoins.map((id) => [id, 0n]));
     for (const pool of confirmedPools.value) {
-      if (!KNOWN_TOKEN_IDS.has(pool.tokenId) && pool.nanoErgs < MIN_LISTED_POOL_NANOERGS) continue;
+      if (pool.nanoErgs < MIN_LISTED_POOL_NANOERGS) continue;
       if (pool.nanoErgs > (depths.get(pool.tokenId) ?? 0n)) depths.set(pool.tokenId, pool.nanoErgs);
     }
     return depths;

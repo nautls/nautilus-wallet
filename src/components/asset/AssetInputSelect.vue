@@ -24,8 +24,6 @@ interface Props {
   amount: BigNumber | undefined;
   reservedAmount?: BigNumber;
   disabled?: boolean;
-  /** Shows the amount without letting it be edited, while the asset can still be changed. */
-  readonly?: boolean;
   invalid?: boolean;
   describedBy?: string;
 }
@@ -49,7 +47,7 @@ const amount = useVModel(props, "amount", emits, { passive: true });
     :invalid="props.invalid"
     :described-by="props.describedBy"
     :reserved-amount="props.reservedAmount"
-    :disabled="!selectedAsset || props.disabled || props.readonly"
+    :disabled="!selectedAsset || props.disabled"
     :asset="selectedAsset ?? EMPTY_ASSET"
     class="gap-2 px-4 py-3"
   >

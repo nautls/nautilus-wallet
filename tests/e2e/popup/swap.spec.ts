@@ -70,6 +70,33 @@ test.describe("swap", () => {
     );
   });
 
+  test("buys an exact amount of SigUSD typed in the receiving field", async ({ popup, chain }) => {
+    const pool = addErgoDexPool(chain);
+    await popup.navigate("swap");
+    const page = popup.page;
+
+    await pickToAsset(page, /SigUSD/);
+    const [ergAmount, usdAmount] = await page.getByPlaceholder("0").all();
+    // about 31 ERG at the pool's price, more than the wallet holds
+    await usdAmount.fill("5");
+    await expect(page.getByRole("alert")).toHaveText(/Amount must be [\d.]+ ERG or less$/);
+
+    await usdAmount.fill("1");
+    await expect(page.getByRole("alert")).toHaveCount(0);
+    await expect(ergAmount).not.toHaveValue("");
+    await expect(page.locator("[data-swap-route]")).toHaveAttribute("data-route-kind", "ergodex");
+    // the typed amount stays as typed
+    await expect(usdAmount).toHaveValue("1");
+
+    await signSwap(page);
+    await expect(popup.toast("Transaction sent")).toBeVisible();
+
+    const [tx] = chain.submitted;
+    expect(tx.outputs[0].ergoTree).toBe(pool.ergoTree);
+    const bought = BigInt(pool.assets[2].amount) - BigInt(tx.outputs[0].assets[2].amount);
+    expect(bought).toBeGreaterThanOrEqual(100n);
+  });
+
   test("buys SigRSV from the bank when it pays more than a pool", async ({ popup, chain }) => {
     // SigRSV at about five times the bank's price
     addErgoDexPool(chain, { tokenId: reserveCoinId, nanoErgs: 1_000n * ERG, tokens: 1_000_000n });
@@ -118,16 +145,51 @@ test.describe("swap", () => {
     const deep = { tokenId: "de".repeat(32), name: "DeepToken", decimals: 0 };
     chain.addToken(TEST_TOKEN);
     chain.addToken(deep);
-    addErgoDexPool(chain, { tokenId: TEST_TOKEN.tokenId, nanoErgs: 10n * ERG, tokens: 100_000n });
-    addErgoDexPool(chain, { tokenId: deep.tokenId, nanoErgs: 500n * ERG, tokens: 100_000n });
+    addErgoDexPool(chain, { tokenId: TEST_TOKEN.tokenId, nanoErgs: 999n * ERG, tokens: 100_000n });
+    addErgoDexPool(chain, { tokenId: deep.tokenId, nanoErgs: 1_000n * ERG, tokens: 100_000n });
+    // a known token needs a deep enough pool too
+    const ergold = "e91cbc48016eb390f8f872aa2962772863e2e840708517d1ab85e57451f91bed";
+    addErgoDexPool(chain, { tokenId: ergold, nanoErgs: 10n * ERG, tokens: 100_000n });
     await popup.navigate("swap");
     const page = popup.page;
 
     await page.getByRole("button", { name: "Select" }).click();
     await expect(page.getByRole("option", { name: /DeepToken/ })).toBeVisible();
     await expect(page.getByRole("option", { name: /TestToken/ })).toHaveCount(0);
+    await expect(page.getByRole("option", { name: /ergold/ })).toHaveCount(0);
     // deepest pool first: the SigmaUSD coins have none here
     await expect(page.getByRole("option").first()).toContainText("DeepToken");
+  });
+
+  test("sells a held token through a pool too thin to buy from", async ({ popup, chain }) => {
+    // fundWallet gives the wallet 1000.00 TestToken
+    const pool = addErgoDexPool(chain, {
+      tokenId: TEST_TOKEN.tokenId,
+      nanoErgs: 10n * ERG,
+      tokens: 100_000n
+    });
+    await popup.navigate("swap");
+    const page = popup.page;
+
+    await page.getByRole("button", { name: "Select" }).click();
+    await expect(page.getByRole("option", { name: /SigUSD/ })).toBeVisible();
+    await expect(page.getByRole("option", { name: /TestToken/ })).toHaveCount(0);
+    await page.getByRole("option", { name: /SigUSD/ }).click();
+    await expect(page.getByRole("option")).toHaveCount(0);
+
+    await page.getByRole("button", { name: "ERG" }).first().click();
+    await page.getByRole("option", { name: /TestToken/ }).click();
+    await expect(page.getByRole("option")).toHaveCount(0);
+
+    await page.getByPlaceholder("0").first().fill("10");
+    await expect(page.locator("[data-swap-route]")).toHaveAttribute("data-route-kind", "ergodex");
+
+    await signSwap(page);
+    await expect(popup.toast("Transaction sent")).toBeVisible();
+
+    const [tx] = chain.submitted;
+    expect(tx.outputs[0].ergoTree).toBe(pool.ergoTree);
+    expect(tx.outputs[0].assets[2].amount).toBe("101000");
   });
 
   test("never offers a token named like a known one", async ({ popup, chain }) => {
