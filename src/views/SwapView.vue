@@ -107,13 +107,19 @@ const fromAssets = computed(() => [
     .sort((a, b) => b.balance.comparedTo(a.balance) ?? 0)
 ]);
 
-const toAssets = computed(() =>
-  isErg(fromTokenId.value)
-    ? buyableTokenIds.value
-        .map(asset)
-        .sort((a, b) => format.asset.name(a).localeCompare(format.asset.name(b)))
-    : [asset(ERG_TOKEN_ID)]
-);
+/** Deepest pool first, then by name. */
+const toAssets = computed(() => {
+  if (!isErg(fromTokenId.value)) return [asset(ERG_TOKEN_ID)];
+
+  const depth = (id: string) => listed.value.get(id) ?? 0n;
+  return [...buyableTokenIds.value]
+    .sort((a, b) => {
+      const diff = depth(b) - depth(a);
+      if (diff !== 0n) return diff > 0n ? 1 : -1;
+      return format.asset.name(asset(a)).localeCompare(format.asset.name(asset(b)));
+    })
+    .map(asset);
+});
 
 const fromAsset = computed({
   get: () => asset(fromTokenId.value),
