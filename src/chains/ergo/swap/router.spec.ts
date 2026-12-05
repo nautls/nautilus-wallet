@@ -1,0 +1,117 @@
+import type { Amount, Box } from "@fleet-sdk/common";
+import { SLong } from "@fleet-sdk/serializer";
+import { describe, expect, it } from "vitest";
+import { ERG_TOKEN_ID } from "@/constants/ergo";
+import { createBank, mintableFor } from "@/dapps/sigma-usd/quotes";
+import snapshot from "../../../../tests/e2e/fixtures/data/sigmausd.json";
+import { parseN2TPool, quoteSwap, type ErgoDexPool } from "./ergoDex";
+import poolBox from "./fixtures/ergoDexSigUsdPool.json";
+import { bestRoute, quoteRoutes, type SwapRequest } from "./router";
+
+const SIGUSD = "03faf2cb329f2e90d6d23b58d91bbb6c046aa143261cc21f52fbe2824bfcbf04";
+const SIGRSV = "003bd19d0187117f130b62e1bcab0939929ff5c7709f843c5c4dd158949285d0";
+const OTHER_TOKEN = "ab".repeat(32);
+const ERG = 1_000_000_000n;
+const TX_FEE = 1_100_000n;
+
+/** A copy of the mainnet pool holding `nanoErgs` against `tokens` of `tokenId`. */
+function pool(nanoErgs: bigint, tokens: bigint, tokenId = SIGUSD, id = "1"): ErgoDexPool {
+  const [nft, lp] = poolBox.assets;
+  const box: Box<Amount> = {
+    ...poolBox,
+    boxId: id.repeat(64),
+    value: nanoErgs.toString(),
+    assets: [nft, lp, { tokenId, amount: tokens }]
+  };
+  const parsed = parseN2TPool(box);
+  if (!parsed) throw new Error("not a pool");
+  return parsed;
+}
+
+function bankAt(rate?: bigint) {
+  const oracle = rate
+    ? {
+        ...snapshot.oracle,
+        additionalRegisters: { ...snapshot.oracle.additionalRegisters, R4: SLong(rate).toHex() }
+      }
+    : snapshot.oracle;
+  return createBank(snapshot.bank, oracle);
+}
+
+// the snapshot's reserve ratio is too low to mint SigUSD: at this ERG price it's about 500%
+const bank = bankAt(20_000_000n);
+// SigUSD at the bank's price in nanoERG per cent, to price test pools against it
+const PRICE = bank.stableCoinPrice;
+
+function buy(tokenId: string, nanoErgs: bigint): SwapRequest {
+  return { fromTokenId: ERG_TOKEN_ID, toTokenId: tokenId, amountIn: nanoErgs, txFee: TX_FEE };
+}
+
+function sell(tokenId: string, amount: bigint): SwapRequest {
+  return { fromTokenId: tokenId, toTokenId: ERG_TOKEN_ID, amountIn: amount, txFee: TX_FEE };
+}
+
+describe("bestRoute", () => {
+  it("takes the pool when it pays more than the bank", () => {
+    const cheap = pool(100_000n * ERG, (200_000n * ERG) / PRICE);
+    const route = bestRoute(buy(SIGUSD, 10n * ERG), { pools: [cheap], bank });
+
+    expect(route).toMatchObject({ kind: "ergodex", pool: cheap });
+    expect(route?.amountOut).toBe(quoteSwap(cheap, "ergToToken", 10n * ERG));
+    expect(route?.amountOut).toBeGreaterThan(mintableFor(bank, "stable", 10n * ERG, 0n));
+  });
+
+  it("takes the bank when it pays more than the pool", () => {
+    expect(Number(bank.reserveRatio)).toBeGreaterThan(400);
+    const dear = pool(100_000n * ERG, (50_000n * ERG) / PRICE);
+    const route = bestRoute(buy(SIGUSD, 10n * ERG), { pools: [dear], bank });
+
+    expect(route).toMatchObject({ kind: "sigmausd", coin: "stable" });
+    expect(route?.amountOut).toBe(mintableFor(bank, "stable", 10n * ERG, 0n));
+  });
+
+  it("takes the pool that pays the most", () => {
+    const shallow = pool(1_000n * ERG, (2_000n * ERG) / PRICE, SIGUSD, "1");
+    const deep = pool(100_000n * ERG, (200_000n * ERG) / PRICE, SIGUSD, "2");
+    const route = bestRoute(buy(SIGUSD, 100n * ERG), { pools: [shallow, deep] });
+
+    expect(route).toMatchObject({ kind: "ergodex", pool: deep });
+  });
+
+  it("compares redemptions net of the network fee", () => {
+    const dear = pool(100_000n * ERG, (200_000n * ERG) / PRICE);
+    const routes = quoteRoutes(sell(SIGUSD, 10_000n), { pools: [dear], bank });
+
+    expect(routes.map((r) => r.kind)).toEqual(["sigmausd", "ergodex"]);
+    expect(routes[0].amountOut).toBe(bank.getRedeemingAmountFor(10_000n, "stable", "total", 0n));
+  });
+
+  it("leaves out the bank when the reserve ratio blocks the trade", () => {
+    // ERG at a fraction of the snapshot's price puts the reserve ratio under 400%
+    const low = bankAt(10_000_000_000n);
+    expect(quoteRoutes(buy(SIGUSD, 10n * ERG), { pools: [], bank: low })).toEqual([]);
+    expect(quoteRoutes(sell(SIGRSV, 100n), { pools: [], bank: low })).toEqual([]);
+    expect(bestRoute(buy(SIGRSV, 10n * ERG), { pools: [], bank: low })).toMatchObject({
+      kind: "sigmausd",
+      coin: "reserve"
+    });
+  });
+
+  it("only routes through the bank for its own coins", () => {
+    const other = pool(1_000n * ERG, 1_000_000n, OTHER_TOKEN);
+    const routes = quoteRoutes(buy(OTHER_TOKEN, ERG), { pools: [other], bank });
+
+    expect(routes.map((r) => r.kind)).toEqual(["ergodex"]);
+  });
+
+  it("finds nothing for pairs without ERG or without a pool", () => {
+    const sources = { pools: [pool(1_000n * ERG, 1_000_000n)], bank };
+    expect(bestRoute({ ...buy(SIGUSD, ERG), fromTokenId: SIGRSV }, sources)).toBeUndefined();
+    expect(bestRoute(buy(OTHER_TOKEN, ERG), sources)).toBeUndefined();
+    expect(bestRoute(buy(SIGUSD, 0n), sources)).toBeUndefined();
+  });
+
+  it("refuses redemptions the network fee would eat up", () => {
+    expect(quoteRoutes(sell(SIGRSV, 1n), { pools: [], bank })).toEqual([]);
+  });
+});

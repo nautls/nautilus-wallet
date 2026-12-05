@@ -1,4 +1,4 @@
-import type { Amount, Box, ErgoTreeHex } from "@fleet-sdk/common";
+import type { Amount, Base58String, Box, ErgoTreeHex } from "@fleet-sdk/common";
 import { OutputBuilder, SAFE_MIN_BOX_VALUE, type FleetPlugin } from "@fleet-sdk/core";
 import { parse } from "@fleet-sdk/serializer";
 
@@ -67,7 +67,7 @@ export type ErgoDexSwap = {
   direction: SwapDirection;
   amountIn: bigint;
   amountOut: bigint;
-  recipient: ErgoTreeHex;
+  recipient: Base58String | ErgoTreeHex;
 };
 
 /** Spends the pool directly: its successor must be the first output. */
