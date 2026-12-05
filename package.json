@@ -71,6 +71,7 @@
     "@changesets/changelog-github": "^1.0.1",
     "@changesets/cli": "^3.0.3",
     "@eslint/js": "^10.0.1",
+    "@fleet-sdk/mock-chain": "^0.12.0",
     "@ianvs/prettier-plugin-sort-imports": "^4.7.1",
     "@intlify/eslint-plugin-vue-i18n": "^4.5.1",
     "@intlify/unplugin-vue-i18n": "^11.2.8",
