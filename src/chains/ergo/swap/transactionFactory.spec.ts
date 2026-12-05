@@ -4,9 +4,16 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ERG_TOKEN_ID } from "@/constants/ergo";
 import { createBank } from "@/dapps/sigma-usd/quotes";
 import snapshot from "../../../../tests/e2e/fixtures/data/sigmausd.json";
-import { ERGODEX_N2T_POOL_TREE, parseN2TPool, quoteSwap, type ErgoDexPool } from "./ergoDex";
+import {
+  ERGODEX_N2T_POOL_TREE,
+  ergoDexVenue,
+  parseN2TPool,
+  quoteSwap,
+  type ErgoDexPool
+} from "./ergoDex";
 import poolBox from "./fixtures/ergoDexSigUsdPool.json";
 import { bestRoute } from "./router";
+import { sigmaUsdVenue } from "./sigmaUsd";
 import { createSwapTransaction, PriceChangedError } from "./transactionFactory";
 
 const SIGUSD = "03faf2cb329f2e90d6d23b58d91bbb6c046aa143261cc21f52fbe2824bfcbf04";
@@ -77,7 +84,7 @@ describe("createSwapTransaction", () => {
     const tx = await createSwapTransaction(
       { fromTokenId: ERG_TOKEN_ID, toTokenId: SIGUSD, amountIn: 10n * ERG, txFee: TX_FEE },
       quote,
-      () => ({ pools: [pool] })
+      () => [ergoDexVenue(pool)]
     );
 
     expect(chain.execute(tx, { signers: [user] })).toBe(true);
@@ -96,7 +103,7 @@ describe("createSwapTransaction", () => {
       amountIn: 10n * ERG,
       txFee: TX_FEE
     };
-    const tx = await createSwapTransaction(request, 1n, () => ({ pools: [], bank }));
+    const tx = await createSwapTransaction(request, 1n, () => [sigmaUsdVenue(bank)]);
 
     expect(chain.execute(tx, { signers: [user] })).toBe(true);
     expect(user.balance.tokens[0].tokenId).toBe(SIGRSV);
@@ -114,8 +121,8 @@ describe("createSwapTransaction", () => {
       chain.addParty(snapshot.oracle.ergoTree, "oracle").addUTxOs(snapshot.oracle);
       const sources = () =>
         kind === "ergodex"
-          ? { pools: [parsed()] }
-          : { pools: [], bank: createBank(snapshot.bank, snapshot.oracle) };
+          ? [ergoDexVenue(parsed())]
+          : [sigmaUsdVenue(createBank(snapshot.bank, snapshot.oracle))];
 
       const request = {
         fromTokenId: SIGUSD,
@@ -124,7 +131,7 @@ describe("createSwapTransaction", () => {
         txFee: TX_FEE
       };
       const route = bestRoute(request, sources());
-      expect(route?.kind).toBe(kind);
+      expect(route?.venue.kind).toBe(kind);
 
       const before = user.balance.nanoergs;
       const tx = await createSwapTransaction(request, route?.amountOut ?? 0n, sources);
@@ -144,10 +151,10 @@ describe("createSwapTransaction", () => {
       amountOut: 1_234n,
       txFee: TX_FEE
     };
-    const route = bestRoute(request, { pools: [pool] });
+    const route = bestRoute(request, [ergoDexVenue(pool)]);
     const amountIn = route?.amountIn ?? 0n;
 
-    const tx = await createSwapTransaction(request, amountIn, () => ({ pools: [pool] }));
+    const tx = await createSwapTransaction(request, amountIn, () => [ergoDexVenue(pool)]);
 
     expect(chain.execute(tx, { signers: [user] })).toBe(true);
     expect(user.balance.tokens[0].amount).toBeGreaterThanOrEqual(1_234n);
@@ -162,7 +169,7 @@ describe("createSwapTransaction", () => {
       amountOut: 1_234n,
       txFee: TX_FEE
     };
-    const quoted = bestRoute(request, { pools: [pool] })?.amountIn ?? 0n;
+    const quoted = bestRoute(request, [ergoDexVenue(pool)])?.amountIn ?? 0n;
     const [nft, lp, y] = poolBox.assets;
     const moved = parsed({
       ...poolBox,
@@ -171,7 +178,7 @@ describe("createSwapTransaction", () => {
     });
 
     await expect(
-      createSwapTransaction(request, quoted, () => ({ pools: [moved] }))
+      createSwapTransaction(request, quoted, () => [ergoDexVenue(moved)])
     ).rejects.toThrow(PriceChangedError);
   });
 
@@ -190,7 +197,7 @@ describe("createSwapTransaction", () => {
       createSwapTransaction(
         { fromTokenId: ERG_TOKEN_ID, toTokenId: SIGUSD, amountIn: 10n * ERG, txFee: TX_FEE },
         quote,
-        () => ({ pools: [moved] })
+        () => [ergoDexVenue(moved)]
       )
     ).rejects.toThrow(PriceChangedError);
   });

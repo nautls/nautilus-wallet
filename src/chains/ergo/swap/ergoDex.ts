@@ -1,6 +1,8 @@
 import type { Amount, Base58String, Box, ErgoTreeHex } from "@fleet-sdk/common";
 import { OutputBuilder, SAFE_MIN_BOX_VALUE, type FleetPlugin } from "@fleet-sdk/core";
 import { parse } from "@fleet-sdk/serializer";
+import { ERG_TOKEN_ID } from "@/constants/ergo";
+import { ergPair, type SwapQuote, type SwapVenue } from "./venue";
 
 /**
  * ErgoDEX v1 ERG/token pool, constants included. Matching the whole tree, not only the template,
@@ -139,4 +141,63 @@ export function ErgoDexSwapPlugin(pool: ErgoDexPool, swap: ErgoDexSwap): FleetPl
       );
     }
   };
+}
+
+/** Trades through one pool, quoted at its current reserves. */
+export function ergoDexVenue(pool: ErgoDexPool): SwapVenue {
+  const venue: SwapVenue = {
+    id: pool.box.assets[0].tokenId,
+    kind: "ergodex",
+    pairs: [[ERG_TOKEN_ID, pool.tokenId]],
+
+    quote(request) {
+      const pair = ergPair(request);
+      if (pair?.tokenId !== pool.tokenId) return;
+      const direction: SwapDirection = pair.buying ? "ergToToken" : "tokenToErg";
+
+      if (request.amountOut === undefined) {
+        const { amountIn } = request;
+        const amountOut = quoteSwap(pool, direction, amountIn);
+        if (amountOut === undefined) return swapFailure(pool, direction, amountIn);
+        return { ...request, venue, amountIn, amountOut };
+      }
+
+      // a wanted output is never too small for a pool: one unit out has a price
+      const amountIn = quoteSwapInput(pool, direction, request.amountOut);
+      const amountOut = amountIn === undefined ? undefined : quoteSwap(pool, direction, amountIn);
+      if (amountIn === undefined || amountOut === undefined) return "tooLarge";
+      return { ...request, venue, amountIn, amountOut };
+    },
+
+    plugin(quote, { recipient, txFee }) {
+      const direction = directionOf(quote);
+      const { amountIn, amountOut } = quote;
+      const swap = ErgoDexSwapPlugin(pool, { direction, amountIn, amountOut, recipient });
+      return (context) => {
+        swap(context);
+        context.setFee(txFee);
+      };
+    },
+
+    label: () => ({
+      key: "swap.ergoDex",
+      fees: { fee: Number(FEE_DENOM - pool.feeNum) / Number(FEE_DENOM) }
+    }),
+
+    priceImpact(quote) {
+      const toErg = directionOf(quote) === "tokenToErg";
+      const reserveIn = toErg ? pool.tokenAmount : pool.nanoErgs;
+      const reserveOut = toErg ? pool.nanoErgs : pool.tokenAmount;
+      // what the input buys at the current price, after the pool's fee
+      const spot =
+        (Number(quote.amountIn) * Number(reserveOut) * Number(pool.feeNum)) /
+        (Number(reserveIn) * Number(FEE_DENOM));
+      return spot > 0 ? 1 - Number(quote.amountOut) / spot : undefined;
+    }
+  };
+  return venue;
+}
+
+function directionOf(quote: SwapQuote): SwapDirection {
+  return quote.fromTokenId === ERG_TOKEN_ID ? "ergToToken" : "tokenToErg";
 }

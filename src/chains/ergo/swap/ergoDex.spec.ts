@@ -10,6 +10,7 @@ import { describe, expect, it } from "vitest";
 import {
   ERGODEX_N2T_POOL_TREE,
   ErgoDexSwapPlugin,
+  ergoDexVenue,
   parseN2TPool,
   quoteSwap,
   quoteSwapInput,
@@ -17,6 +18,7 @@ import {
   type ErgoDexPool,
   type SwapDirection
 } from "./ergoDex";
+import { ERG_TOKEN_ID } from "@/constants/ergo";
 import poolBox from "./fixtures/ergoDexSigUsdPool.json";
 
 const SIGUSD = "03faf2cb329f2e90d6d23b58d91bbb6c046aa143261cc21f52fbe2824bfcbf04";
@@ -195,5 +197,68 @@ describe("ErgoDexSwapPlugin", () => {
       ergoTree: user.ergoTree,
       assets: [{ tokenId: SIGUSD, amount: amountOut.toString() }]
     });
+  });
+});
+
+describe("ergoDexVenue", () => {
+  const venue = ergoDexVenue(parsed());
+  const buy = (amountIn: bigint) => ({
+    fromTokenId: ERG_TOKEN_ID,
+    toTokenId: SIGUSD,
+    amountIn,
+    txFee: RECOMMENDED_MIN_FEE_VALUE
+  });
+
+  it("is named by its pool's NFT and trades its token against ERG", () => {
+    expect(venue.id).toBe(poolBox.assets[0].tokenId);
+    expect(venue.pairs).toEqual([[ERG_TOKEN_ID, SIGUSD]]);
+    expect(venue.label()).toEqual({ key: "swap.ergoDex", fees: { fee: 0.005 } });
+  });
+
+  it("quotes either way, and says why it can't", () => {
+    expect(venue.quote(buy(ERG))).toMatchObject({
+      venue,
+      amountIn: ERG,
+      amountOut: quoteSwap(parsed(), "ergToToken", ERG)
+    });
+    expect(venue.quote({ ...buy(0n), amountIn: undefined, amountOut: 100n })).toMatchObject({
+      amountIn: quoteSwapInput(parsed(), "ergToToken", 100n),
+      amountOut: 100n
+    });
+    expect(venue.quote(buy(1_000n))).toBe("tooSmall");
+    expect(venue.quote({ ...buy(0n), amountIn: undefined, amountOut: POOL_SIGUSD })).toBe(
+      "tooLarge"
+    );
+    expect(venue.quote({ ...buy(ERG), toTokenId: "ab".repeat(32) })).toBeUndefined();
+  });
+
+  it("tells the price impact, its fee aside", () => {
+    // large enough for rounding to a whole cent not to count
+    const small = venue.quote(buy(100n * ERG));
+    const large = venue.quote(buy(10_000n * ERG));
+    if (typeof small !== "object" || typeof large !== "object") throw new Error("no quote");
+
+    expect(venue.priceImpact?.(small)).toBeLessThan(0.002);
+    // a trade the size of a fifteenth of the pool moves its price by about as much
+    expect(venue.priceImpact?.(large)).toBeCloseTo(0.06, 2);
+  });
+
+  it("makes a swap that pays its own network fee", () => {
+    const chain = new MockChain({ height: poolBox.creationHeight + 1000 });
+    chain.addParty(ERGODEX_N2T_POOL_TREE, "pool").addUTxOs(poolBox);
+    const user = chain.newParty("user");
+    user.addBalance({ nanoergs: 2n * ERG });
+    const quote = venue.quote(buy(ERG));
+    if (typeof quote !== "object") throw new Error("no quote");
+
+    const tx = new TransactionBuilder(chain.height)
+      .from(user.utxos.toArray())
+      .extend(venue.plugin(quote, { recipient: user.ergoTree, txFee: RECOMMENDED_MIN_FEE_VALUE }))
+      .sendChangeTo(user.address)
+      .build()
+      .toEIP12Object();
+
+    expect(chain.execute(tx, { signers: [user] })).toBe(true);
+    expect(user.balance.nanoergs).toBe(ERG - RECOMMENDED_MIN_FEE_VALUE);
   });
 });

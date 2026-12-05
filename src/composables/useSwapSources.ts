@@ -1,9 +1,11 @@
 import { computed, type Ref, shallowRef, watch } from "vue";
-import { SIGMA_USD_PARAMETERS, type SigmaUSDBank } from "@fleet-sdk/ageusd-plugin";
+import { SIGMA_USD_PARAMETERS } from "@fleet-sdk/ageusd-plugin";
 import type { Amount, Box } from "@fleet-sdk/common";
 import { useRelayStore } from "@/stores/relayStore";
 import { ERGODEX_POOL_TEMPLATE } from "@/chains/ergo/dexPools";
-import { parseN2TPool, type ErgoDexPool } from "@/chains/ergo/swap/ergoDex";
+import { ergoDexVenue, parseN2TPool, type ErgoDexPool } from "@/chains/ergo/swap/ergoDex";
+import { sigmaUsdVenue } from "@/chains/ergo/swap/sigmaUsd";
+import type { SwapVenue } from "@/chains/ergo/swap/venue";
 import { ERG_DECIMALS, ERG_TOKEN_ID } from "@/constants/ergo";
 import { createBank } from "@/dapps/sigma-usd/quotes";
 import { useSigmaUsdBoxes } from "@/dapps/sigma-usd/useSigmaUsdBoxes";
@@ -16,12 +18,11 @@ const MIN_LISTED_POOL_NANOERGS = 1_000n * 10n ** BigInt(ERG_DECIMALS);
 export const KNOWN_TOKEN_IDS: ReadonlySet<string> = new Set([ERG_TOKEN_ID, ...assetIconMap.keys()]);
 
 /**
- * Follows every ErgoDEX ERG/token pool and the SigmaUSD bank, with the mempool applied, while the
- * calling component is mounted, so a swap can chain on a pool's pending successor.
+ * Every venue to swap through, with the mempool applied so a swap can chain on a pending
+ * successor, while the calling component is mounted.
  */
 export function useSwapSources(): {
-  pools: Ref<ErgoDexPool[]>;
-  bank: Ref<SigmaUSDBank | undefined>;
+  venues: Ref<SwapVenue[]>;
   /**
    * Tokens to offer for swapping with ERG, each with the ERG its deepest confirmed pool holds:
    * the SigmaUSD coins, which the bank can always fill, and tokens with a deep enough pool.
@@ -29,6 +30,16 @@ export function useSwapSources(): {
   listed: Ref<Map<string, bigint>>;
   loading: Ref<boolean>;
 } {
+  const ergoDex = useErgoDexPools();
+  const sigmaUsd = useSigmaUsdBank();
+  const venues = computed(() => [...ergoDex.venues.value, ...sigmaUsd.venues.value]);
+  const loading = computed(() => ergoDex.loading.value || sigmaUsd.loading.value);
+
+  return { venues, listed: ergoDex.listed, loading };
+}
+
+/** Every ErgoDEX ERG/token pool, and the tokens deep enough to list. */
+function useErgoDexPools() {
   const relayStore = useRelayStore();
   const pools = shallowRef<ErgoDexPool[]>([]);
   /** Ranks listings: a pending tx could pad a pool for as long as it takes to be listed. */
@@ -58,11 +69,6 @@ export function useSwapSources(): {
     { immediate: true }
   );
 
-  const { bankBox, oracleBox, loading: bankLoading } = useSigmaUsdBoxes();
-  const bank = computed(() =>
-    bankBox.value && oracleBox.value ? createBank(bankBox.value, oracleBox.value) : undefined
-  );
-
   const listed = computed(() => {
     const bankCoins = [
       SIGMA_USD_PARAMETERS.tokens.stableCoinId,
@@ -76,9 +82,21 @@ export function useSwapSources(): {
     return depths;
   });
 
-  const loading = computed(() => !poolsSettled.value || bankLoading.value);
+  return {
+    venues: computed(() => pools.value.map(ergoDexVenue)),
+    listed,
+    loading: computed(() => !poolsSettled.value)
+  };
+}
 
-  return { pools, bank, listed, loading };
+function useSigmaUsdBank() {
+  const { bankBox, oracleBox, loading } = useSigmaUsdBoxes();
+  const venues = computed(() =>
+    bankBox.value && oracleBox.value
+      ? [sigmaUsdVenue(createBank(bankBox.value, oracleBox.value))]
+      : []
+  );
+  return { venues, loading };
 }
 
 /**

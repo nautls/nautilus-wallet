@@ -50,7 +50,7 @@ const format = useFormat();
 const { t } = useI18n();
 const { open: openTransactionSignDialog } = useProgrammaticDialog(TransactionSignDialog);
 
-const { pools, bank, listed, loading } = useSwapSources();
+const { venues, listed, loading } = useSwapSources();
 
 const fromTokenId = ref(ERG_TOKEN_ID);
 const toTokenId = ref<string>();
@@ -112,7 +112,12 @@ function asset(tokenId: string): SelectableAsset {
 
 /** Tokens some route can sell: any pool will do, as what selling pays is ERG. */
 const sellableTokenIds = computed(
-  () => new Set([...pools.value.map((p) => p.tokenId), SIGUSD_INFO.tokenId, SIGSRV_INFO.tokenId])
+  () =>
+    new Set(
+      venues.value.flatMap((v) =>
+        v.pairs.flatMap((pair) => (pair.includes(ERG_TOKEN_ID) ? pair : []))
+      )
+    )
 );
 
 // any held token with a route is offered for sale, whatever its name or its pool's depth:
@@ -199,7 +204,7 @@ const request = computed((): SwapRequest | undefined => {
 
 const route = computed((): SwapRoute | undefined => {
   if (loading.value || !request.value) return;
-  return bestRoute(request.value, { pools: pools.value, bank: bank.value });
+  return bestRoute(request.value, venues.value);
 });
 
 const fromAmount = computed({
@@ -236,32 +241,15 @@ const rate = computed(() => {
   return toAmount.value.div(fromAmount.value);
 });
 
-/** How much less than the pool's current price the trade gets, its fee aside. */
-const priceImpact = computed(() => {
-  const r = route.value;
-  if (r?.kind !== "ergodex") return;
-
-  const toErg = r.direction === "tokenToErg";
-  const reserveIn = toErg ? r.pool.tokenAmount : r.pool.nanoErgs;
-  const reserveOut = toErg ? r.pool.nanoErgs : r.pool.tokenAmount;
-  const spot = bn(r.amountIn.toString())
-    .times(reserveOut.toString())
-    .div(reserveIn.toString())
-    .times(r.pool.feeNum.toString())
-    .div(1000);
-  return spot.isZero() ? undefined : 1 - bn(r.amountOut.toString()).div(spot).toNumber();
-});
+const priceImpact = computed(() => route.value && route.value.venue.priceImpact?.(route.value));
 
 const routeLabel = computed(() => {
-  const r = route.value;
-  if (!r) return;
-  if (r.kind === "ergodex") {
-    return t("swap.ergoDex", { fee: format.number.percent(Number(1000n - r.pool.feeNum) / 1000) });
-  }
-  return t("swap.sigmaUsd", {
-    protocol: format.number.percent(0.02),
-    service: format.number.percent(0.0022)
-  });
+  if (!route.value) return;
+  const { key, fees } = route.value.venue.label();
+  const params = Object.fromEntries(
+    Object.entries(fees).map(([name, share]) => [name, format.number.percent(share)])
+  );
+  return t(key, params);
 });
 
 const error = computed(() => {
@@ -270,7 +258,7 @@ const error = computed(() => {
     return { field: "from", message: t("validation.maxAmount", { max }) };
   }
   if (request.value && !loading.value && !route.value) {
-    const reason = noRouteReason(request.value, { pools: pools.value, bank: bank.value });
+    const reason = noRouteReason(request.value, venues.value);
     const message =
       reason === "tooSmall"
         ? t("swap.amountTooSmall")
@@ -313,10 +301,7 @@ function swap() {
   openTransactionSignDialog({
     transactionBuilder: async () => {
       try {
-        return await createSwapTransaction(req, limit, () => ({
-          pools: pools.value,
-          bank: bank.value
-        }));
+        return await createSwapTransaction(req, limit, () => venues.value);
       } catch (e) {
         if (e instanceof PriceChangedError) throw new Error(t("swap.priceChanged"), { cause: e });
         throw e;
@@ -398,7 +383,7 @@ function udec(amount: BigNumber, decimals: number): bigint {
         </div>
         <div class="flex h-5 items-center justify-between">
           <div class="font-medium">{{ t("swap.route") }}</div>
-          <div data-swap-route :data-route-kind="route.kind">{{ routeLabel }}</div>
+          <div data-swap-route :data-route-kind="route.venue.kind">{{ routeLabel }}</div>
         </div>
         <div v-if="priceImpact !== undefined" class="flex h-5 items-center justify-between">
           <div class="font-medium">{{ t("swap.priceImpact") }}</div>
