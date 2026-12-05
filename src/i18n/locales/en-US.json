@@ -253,7 +253,9 @@
     "ergoDex": "ErgoDEX, {fee} pool fee",
     "sigmaUsd": "SigmaUSD, {protocol} protocol fee and {service} service fee",
     "priceImpact": "Price impact",
-    "noRoute": "Enter a smaller amount or select another asset",
+    "noRoute": "Enter another amount or select another asset",
+    "amountTooSmall": "Enter a larger amount",
+    "amountTooLarge": "Enter a smaller amount",
     "priceChanged": "The price changed. Check the new quote and try again."
   },
   "wallet": {

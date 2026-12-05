@@ -2,7 +2,13 @@ import { CoinType, SigmaUSDBank } from "@fleet-sdk/ageusd-plugin";
 import { SAFE_MIN_BOX_VALUE } from "@fleet-sdk/core";
 import { ERG_TOKEN_ID } from "@/constants/ergo";
 import { bankAllows, coinTypeOf, ergAmountFor, mintableFor } from "@/dapps/sigma-usd/quotes";
-import { quoteSwap, quoteSwapInput, type ErgoDexPool, type SwapDirection } from "./ergoDex";
+import {
+  quoteSwap,
+  quoteSwapInput,
+  swapFailure,
+  type ErgoDexPool,
+  type SwapDirection
+} from "./ergoDex";
 
 /**
  * A swap of the sold asset for the bought one, set by what is sold (`amountIn`) or by what is
@@ -26,6 +32,9 @@ export type SwapRoute =
   | (RouteBase & { kind: "ergodex"; pool: ErgoDexPool })
   | (RouteBase & { kind: "sigmausd"; bank: SigmaUSDBank; coin: CoinType });
 
+/** Why no route fills a request: every source that could have was off by the amount. */
+export type NoRouteReason = "tooSmall" | "tooLarge";
+
 /**
  * Every route that can fill the request, best first: the one paying the most for `amountIn`, or
  * taking the least for at least `amountOut`. Amounts are compared net of the network fee, which
@@ -33,9 +42,32 @@ export type SwapRoute =
  * in its own.
  */
 export function quoteRoutes(request: SwapRequest, sources: SwapSources): SwapRoute[] {
+  return scan(request, sources).routes;
+}
+
+export function bestRoute(request: SwapRequest, sources: SwapSources): SwapRoute | undefined {
+  return quoteRoutes(request, sources)[0];
+}
+
+/**
+ * Whether a request no route fills would be filled by a smaller or a larger amount. Undefined
+ * when there are routes, when no source trades the pair, or when sources disagree.
+ */
+export function noRouteReason(
+  request: SwapRequest,
+  sources: SwapSources
+): NoRouteReason | undefined {
+  const { routes, reasons } = scan(request, sources);
+  return routes.length === 0 && reasons.size === 1 ? [...reasons][0] : undefined;
+}
+
+function scan(request: SwapRequest, sources: SwapSources) {
+  const routes: SwapRoute[] = [];
+  const reasons = new Set<NoRouteReason>();
+
   const { fromTokenId, toTokenId, amountOut: wanted } = request;
   const amount = wanted ?? request.amountIn;
-  if (amount <= 0n || fromTokenId === toTokenId) return [];
+  if (amount <= 0n || fromTokenId === toTokenId) return { routes, reasons };
 
   const direction: SwapDirection | undefined =
     fromTokenId === ERG_TOKEN_ID
@@ -43,13 +75,12 @@ export function quoteRoutes(request: SwapRequest, sources: SwapSources): SwapRou
       : toTokenId === ERG_TOKEN_ID
         ? "tokenToErg"
         : undefined;
-  if (!direction) return [];
+  if (!direction) return { routes, reasons };
 
   const tokenId = direction === "ergToToken" ? toTokenId : fromTokenId;
-  const routes: SwapRoute[] = [];
   // a route found for an output is quoted forward again, so its amounts are the ones a tx makes
-  const add = (route: SwapRoute | undefined) => {
-    if (route && (wanted === undefined || route.amountOut >= wanted)) routes.push(route);
+  const add = (route: SwapRoute) => {
+    if (wanted === undefined || route.amountOut >= wanted) routes.push(route);
   };
 
   for (const pool of sources.pools) {
@@ -57,25 +88,30 @@ export function quoteRoutes(request: SwapRequest, sources: SwapSources): SwapRou
 
     const amountIn =
       wanted === undefined ? request.amountIn : quoteSwapInput(pool, direction, wanted);
-    if (amountIn === undefined) continue;
-
-    const amountOut = quoteSwap(pool, direction, amountIn);
-    if (amountOut !== undefined) add({ kind: "ergodex", pool, direction, amountIn, amountOut });
+    const amountOut = amountIn === undefined ? undefined : quoteSwap(pool, direction, amountIn);
+    if (amountIn !== undefined && amountOut !== undefined) {
+      add({ kind: "ergodex", pool, direction, amountIn, amountOut });
+    } else {
+      // a wanted output is never too small for a pool: one unit out has a price
+      reasons.add(amountIn === undefined ? "tooLarge" : swapFailure(pool, direction, amountIn));
+    }
   }
 
   const coin = coinTypeOf(tokenId);
-  if (sources.bank && coin) {
-    const bank = sources.bank;
+  const bank = sources.bank;
+  if (bank && coin && bankAllows(bank, direction === "ergToToken" ? "buy" : "sell", coin)) {
     const amountIn =
       wanted === undefined ? request.amountIn : bankInputFor(bank, coin, direction, wanted);
-    if (amountIn !== undefined) add(quoteBank(bank, coin, direction, amountIn, request.txFee));
+    const quote =
+      amountIn === undefined
+        ? "tooLarge"
+        : quoteBank(bank, coin, direction, amountIn, request.txFee);
+    if (typeof quote === "string") reasons.add(quote);
+    else add(quote);
   }
 
-  return routes.sort(wanted === undefined ? byMost("amountOut") : byLeast("amountIn"));
-}
-
-export function bestRoute(request: SwapRequest, sources: SwapSources): SwapRoute | undefined {
-  return quoteRoutes(request, sources)[0];
+  routes.sort(wanted === undefined ? byMost("amountOut") : byLeast("amountIn"));
+  return { routes, reasons };
 }
 
 function byMost(key: "amountOut") {
@@ -86,26 +122,26 @@ function byLeast(key: "amountIn") {
   return (a: SwapRoute, b: SwapRoute) => (a[key] === b[key] ? 0 : a[key] < b[key] ? -1 : 1);
 }
 
+/** Expects `bankAllows` to have been checked. */
 function quoteBank(
   bank: SigmaUSDBank,
   coin: CoinType,
   direction: SwapDirection,
   amountIn: bigint,
   txFee: bigint
-): SwapRoute | undefined {
+): SwapRoute | NoRouteReason {
   if (direction === "ergToToken") {
-    if (!bankAllows(bank, "buy", coin)) return;
-
     const amountOut = mintableFor(bank, coin, amountIn, 0n);
-    if (amountOut <= 0n || !bank.canMint(amountOut, coin)) return;
+    if (amountOut <= 0n) return "tooSmall";
+    if (!bank.canMint(amountOut, coin)) return "tooLarge";
     return { kind: "sigmausd", bank, coin, direction, amountIn, amountOut };
   }
 
-  if (!bankAllows(bank, "sell", coin) || !bank.canRedeem(amountIn, coin)) return;
+  if (!bank.canRedeem(amountIn, coin)) return "tooLarge";
 
   const amountOut = ergAmountFor(bank, "redeeming", coin, amountIn, 0n);
-  // the bank pays the network fee out of the redeemed ERG
-  if (amountOut - txFee < SAFE_MIN_BOX_VALUE) return;
+  // the bank pays the network fee out of the redeemed ERG, into a box of its own
+  if (amountOut - txFee < SAFE_MIN_BOX_VALUE) return "tooSmall";
   return { kind: "sigmausd", bank, coin, direction, amountIn, amountOut };
 }
 

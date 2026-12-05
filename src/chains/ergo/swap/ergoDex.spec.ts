@@ -1,5 +1,10 @@
 import type { Amount, Box, EIP12UnsignedTransaction } from "@fleet-sdk/common";
-import { ErgoAddress, RECOMMENDED_MIN_FEE_VALUE, TransactionBuilder } from "@fleet-sdk/core";
+import {
+  ErgoAddress,
+  RECOMMENDED_MIN_FEE_VALUE,
+  SAFE_MIN_BOX_VALUE,
+  TransactionBuilder
+} from "@fleet-sdk/core";
 import { MockChain } from "@fleet-sdk/mock-chain";
 import { describe, expect, it } from "vitest";
 import {
@@ -8,6 +13,7 @@ import {
   parseN2TPool,
   quoteSwap,
   quoteSwapInput,
+  swapFailure,
   type ErgoDexPool,
   type SwapDirection
 } from "./ergoDex";
@@ -108,9 +114,18 @@ describe("quoteSwap", () => {
     // too little ERG to buy one cent
     expect(quoteSwap(parsed(), "ergToToken", 1000n)).toBeUndefined();
 
+    expect(swapFailure(parsed(), "ergToToken", 1000n)).toBe("tooSmall");
+
     const shallow = parsed(withReserves(20_000_000n, 100n));
     // would leave the pool at or below its storage rent
     expect(quoteSwap(shallow, "tokenToErg", 1_000_000n)).toBeUndefined();
+    expect(swapFailure(shallow, "tokenToErg", 1_000_000n)).toBe("tooLarge");
+  });
+
+  it("sells for less ERG than a box can hold", () => {
+    // a token worth a millionth of an ERG
+    const cheap = parsed(withReserves(1_000n * ERG, 1_000_000_000n));
+    expect(quoteSwap(cheap, "tokenToErg", 100n)).toBeLessThan(SAFE_MIN_BOX_VALUE);
   });
 });
 
@@ -158,6 +173,14 @@ describe("ErgoDexSwapPlugin", () => {
     expect(pool.balance.tokens.find((t) => t.tokenId === SIGUSD)?.amount).toBe(
       toErg ? POOL_SIGUSD + amountIn : POOL_SIGUSD - amountOut
     );
+  });
+
+  it("leaves the ERG bought for the seller's change", () => {
+    const { tx, user, amountOut } = setup("tokenToErg", 1n);
+
+    const own = tx.outputs.filter((o) => o.ergoTree === user.ergoTree);
+    expect(own).toHaveLength(1);
+    expect(BigInt(own[0].value)).toBe(ERG + amountOut - RECOMMENDED_MIN_FEE_VALUE);
   });
 
   it("puts the successor first and pays the buyer", () => {

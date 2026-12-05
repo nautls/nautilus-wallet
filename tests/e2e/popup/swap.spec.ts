@@ -205,18 +205,47 @@ test.describe("swap", () => {
     await expect(page.getByRole("option", { name: /SigUSD/ })).toContainText("03faf2c");
   });
 
-  test("tells when no route can fill the swap", async ({ popup, chain }) => {
+  test("tells whether the amount is too small or too large", async ({ popup, chain }) => {
     addErgoDexPool(chain);
     await popup.navigate("swap");
     const page = popup.page;
 
     await pickToAsset(page, /SigUSD/);
+    const [ergAmount, usdAmount] = await page.getByPlaceholder("0").all();
     // too little ERG to buy a cent from the pool, and the bank can't mint
-    await page.getByPlaceholder("0").first().fill("0.000001");
-    await expect(page.getByRole("alert")).toHaveText(
-      "Enter a smaller amount or select another asset"
-    );
+    await ergAmount.fill("0.000001");
+    await expect(page.getByRole("alert")).toHaveText("Enter a larger amount");
     await expect(page.getByRole("button", { name: "Swap" })).toBeDisabled();
+
+    // more SigUSD than the pool holds
+    await usdAmount.fill("30000");
+    await expect(page.getByRole("alert")).toHaveText("Enter a smaller amount");
+    await expect(page.getByRole("button", { name: "Swap" })).toBeDisabled();
+  });
+
+  test("sells a token for less ERG than a box can hold", async ({ popup, chain }) => {
+    // a TestToken cent is worth 10 nanoERG here
+    const pool = addErgoDexPool(chain, {
+      tokenId: TEST_TOKEN.tokenId,
+      nanoErgs: ERG,
+      tokens: 100_000_000n
+    });
+    await popup.navigate("swap");
+    const page = popup.page;
+
+    await page.getByRole("button", { name: "ERG" }).first().click();
+    await page.getByRole("option", { name: /TestToken/ }).click();
+    await expect(page.getByRole("option")).toHaveCount(0);
+
+    await page.getByPlaceholder("0").first().fill("1");
+    await expect(page.locator("[data-swap-route]")).toHaveAttribute("data-route-kind", "ergodex");
+
+    await signSwap(page);
+    await expect(popup.toast("Transaction sent")).toBeVisible();
+
+    const [tx] = chain.submitted;
+    expect(tx.outputs[0].ergoTree).toBe(pool.ergoTree);
+    expect(BigInt(pool.value) - BigInt(tx.outputs[0].value)).toBeLessThan(1_000_000n);
   });
 
   test("is disabled for read-only wallets", async ({ popup }) => {

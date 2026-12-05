@@ -19,7 +19,12 @@ import {
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { bestRoute, type SwapRequest, type SwapRoute } from "@/chains/ergo/swap/router";
+import {
+  bestRoute,
+  noRouteReason,
+  type SwapRequest,
+  type SwapRoute
+} from "@/chains/ergo/swap/router";
 import { createSwapTransaction, PriceChangedError } from "@/chains/ergo/swap/transactionFactory";
 import { SAFE_MAX_CHANGE_TOKEN_LIMIT } from "@/chains/ergo/transaction/builder";
 import { type BigNumber, bn, dbn, undecimalize } from "@/common/bigNumber";
@@ -265,7 +270,14 @@ const error = computed(() => {
     return { field: "from", message: t("validation.maxAmount", { max }) };
   }
   if (request.value && !loading.value && !route.value) {
-    return { field: lastChanged.value, message: t("swap.noRoute") };
+    const reason = noRouteReason(request.value, { pools: pools.value, bank: bank.value });
+    const message =
+      reason === "tooSmall"
+        ? t("swap.amountTooSmall")
+        : reason === "tooLarge"
+          ? t("swap.amountTooLarge")
+          : t("swap.noRoute");
+    return { field: lastChanged.value, message };
   }
   return undefined;
 });

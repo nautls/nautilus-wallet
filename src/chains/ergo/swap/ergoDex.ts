@@ -41,26 +41,35 @@ export function parseN2TPool(box: Box<Amount>): ErgoDexPool | undefined {
 
 /**
  * The most the pool pays for `amountIn`, rounded down as the contract's bound requires. Undefined
- * when the trade can't be made: nothing out, a pool left without its storage rent, or less ERG
- * than a box can hold.
+ * when the trade can't be made: nothing out, or a pool left without its storage rent.
  */
 export function quoteSwap(
   pool: ErgoDexPool,
   direction: SwapDirection,
   amountIn: bigint
 ): bigint | undefined {
-  if (amountIn <= 0n) return;
+  const out = maxOut(pool, direction, amountIn);
+  if (out <= 0n) return;
+  if (direction === "tokenToErg" && pool.nanoErgs - out <= MIN_STORAGE_RENT) return;
+  return out;
+}
+
+/** Why `quoteSwap` has no quote: too little in to pay a unit out, or so much it drains the pool. */
+export function swapFailure(
+  pool: ErgoDexPool,
+  direction: SwapDirection,
+  amountIn: bigint
+): "tooSmall" | "tooLarge" {
+  return maxOut(pool, direction, amountIn) <= 0n ? "tooSmall" : "tooLarge";
+}
+
+function maxOut(pool: ErgoDexPool, direction: SwapDirection, amountIn: bigint): bigint {
+  if (amountIn <= 0n) return 0n;
 
   const toErg = direction === "tokenToErg";
   const reserveIn = toErg ? pool.tokenAmount : pool.nanoErgs;
   const reserveOut = toErg ? pool.nanoErgs : pool.tokenAmount;
-
-  const out =
-    (reserveOut * amountIn * pool.feeNum) / (reserveIn * FEE_DENOM + amountIn * pool.feeNum);
-  if (out <= 0n) return;
-  if (toErg && (pool.nanoErgs - out <= MIN_STORAGE_RENT || out < SAFE_MIN_BOX_VALUE)) return;
-
-  return out;
+  return (reserveOut * amountIn * pool.feeNum) / (reserveIn * FEE_DENOM + amountIn * pool.feeNum);
 }
 
 /**
@@ -94,7 +103,11 @@ export type ErgoDexSwap = {
   recipient: Base58String | ErgoTreeHex;
 };
 
-/** Spends the pool directly: its successor must be the first output. */
+/**
+ * Spends the pool directly: its successor must be the first output. Bought tokens go to
+ * `recipient`; bought ERG is left over for the change, so even an amount too small for a box of
+ * its own can be sold, and the caller must send the change to the seller.
+ */
 export function ErgoDexSwapPlugin(pool: ErgoDexPool, swap: ErgoDexSwap): FleetPlugin {
   const { direction, amountIn, amountOut, recipient } = swap;
   const toErg = direction === "tokenToErg";
@@ -114,16 +127,16 @@ export function ErgoDexSwapPlugin(pool: ErgoDexPool, swap: ErgoDexSwap): FleetPl
     ])
     .setAdditionalRegisters({ R4: pool.box.additionalRegisters.R4 as string });
 
-  const bought = toErg
-    ? new OutputBuilder(amountOut, recipient)
-    : new OutputBuilder(SAFE_MIN_BOX_VALUE, recipient).addTokens({
-        tokenId: pool.tokenId,
-        amount: amountOut
-      });
-
   return ({ addInputs, addOutputs }) => {
     addInputs(pool.box);
     addOutputs(successor, { index: 0 });
-    addOutputs(bought);
+    if (!toErg) {
+      addOutputs(
+        new OutputBuilder(SAFE_MIN_BOX_VALUE, recipient).addTokens({
+          tokenId: pool.tokenId,
+          amount: amountOut
+        })
+      );
+    }
   };
 }

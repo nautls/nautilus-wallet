@@ -6,7 +6,7 @@ import { createBank, mintableFor } from "@/dapps/sigma-usd/quotes";
 import snapshot from "../../../../tests/e2e/fixtures/data/sigmausd.json";
 import { parseN2TPool, quoteSwap, type ErgoDexPool } from "./ergoDex";
 import poolBox from "./fixtures/ergoDexSigUsdPool.json";
-import { bestRoute, quoteRoutes, type SwapRequest } from "./router";
+import { bestRoute, noRouteReason, quoteRoutes, type SwapRequest } from "./router";
 
 const SIGUSD = "03faf2cb329f2e90d6d23b58d91bbb6c046aa143261cc21f52fbe2824bfcbf04";
 const SIGRSV = "003bd19d0187117f130b62e1bcab0939929ff5c7709f843c5c4dd158949285d0";
@@ -150,5 +150,38 @@ describe("bestRoute for an output", () => {
       undefined
     );
     expect(bestRoute(want(ERG_TOKEN_ID, SIGUSD, 1_000n), { pools: [shallow] })).toBeUndefined();
+  });
+});
+
+describe("noRouteReason", () => {
+  it("tells when the amount is too small", () => {
+    const sources = { pools: [pool(1_000n * ERG, 1_000_000n)], bank };
+    // too little ERG to buy one cent from the pool or the bank
+    expect(noRouteReason(buy(SIGUSD, 1_000n), sources)).toBe("tooSmall");
+    expect(noRouteReason(sell(SIGRSV, 1n), { pools: [], bank })).toBe("tooSmall");
+  });
+
+  it("tells when the amount is too large", () => {
+    const shallow = pool(20_000_000n, 100n, OTHER_TOKEN);
+    expect(noRouteReason(sell(OTHER_TOKEN, 1_000n), { pools: [shallow] })).toBe("tooLarge");
+    expect(
+      noRouteReason(
+        { fromTokenId: ERG_TOKEN_ID, toTokenId: OTHER_TOKEN, amountOut: 100n, txFee: TX_FEE },
+        { pools: [shallow] }
+      )
+    ).toBe("tooLarge");
+  });
+
+  it("tells nothing when a route exists, none trades the pair, or the sources disagree", () => {
+    const sources = { pools: [pool(1_000n * ERG, 1_000_000n)], bank };
+    expect(noRouteReason(buy(SIGUSD, ERG), sources)).toBeUndefined();
+    expect(noRouteReason(buy(OTHER_TOKEN, ERG), sources)).toBeUndefined();
+
+    // the pool can't pay a cent for it, and the bank can't mint that many
+    const tooFew = pool(1_000_000n * ERG, 1n);
+    expect(noRouteReason(buy(SIGUSD, 1n), { pools: [tooFew] })).toBe("tooSmall");
+    const huge = 10n ** 9n * ERG;
+    expect(noRouteReason(buy(SIGUSD, huge), { pools: [], bank })).toBe("tooLarge");
+    expect(noRouteReason(buy(SIGUSD, huge), { pools: [tooFew], bank })).toBeUndefined();
   });
 });
