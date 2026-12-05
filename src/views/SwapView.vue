@@ -70,9 +70,12 @@ const allowedTokens = computed(() => {
   return new Map([...listed.value].filter(([id]) => !blocked.has(id)));
 });
 
-/** Whether every name a known token reserves is loaded. */
+/**
+ * Whether every name a known token reserves is loaded. Metadata the relay couldn't find has no
+ * name, and leaves the name it should reserve free, so it doesn't count.
+ */
 const knownNamesLoaded = computed(() =>
-  [...KNOWN_TOKEN_IDS].every((id) => KNOWN_METADATA.has(id) || assets.metadata.has(id))
+  [...KNOWN_TOKEN_IDS].every((id) => KNOWN_METADATA.has(id) || !!assets.metadata.get(id)?.name)
 );
 
 /**

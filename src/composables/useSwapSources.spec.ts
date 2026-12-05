@@ -8,6 +8,8 @@ const NAMES: Record<string, string | undefined> = {
   real: "SigUSD",
   fake: " sig usd ",
   wide: "ｓｉｇＵＳＤ",
+  invisible: "Sig\u200BUSD",
+  accented: "SïgUSD",
   knownUnlisted: "Comet",
   cometFake: "COMET",
   deep: "Token",
@@ -23,6 +25,8 @@ describe("uniqueByName", () => {
     const listed = new Map([
       ["fake", 1_000_000n],
       ["wide", 1_000_000n],
+      ["invisible", 1_000_000n],
+      ["accented", 1_000_000n],
       // a known token with a shallow pool still keeps its name
       ["real", 1n],
       ["cometFake", 1_000_000n]

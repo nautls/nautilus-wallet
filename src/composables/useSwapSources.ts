@@ -114,9 +114,18 @@ export function uniqueByName(
   return [...kept, ...[...byName.values()].map(([tokenId]) => tokenId)];
 }
 
-/** Folds case, width and spacing, so "Sig USD" and "ｓｉｇｕｓｄ" collide with "SigUSD". */
+/**
+ * Folds case, width, accents, spacing and invisible characters, so "Sig USD", "ｓｉｇｕｓｄ",
+ * "SïgUSD" and "Sig\u200BUSD" all collide with "SigUSD". Letters of other scripts that look
+ * alike, like a Cyrillic "с", still pass: the token id tells those apart.
+ */
 function normalize(name: string | undefined): string | undefined {
-  return name?.normalize("NFKC").toLowerCase().replace(/\s+/g, "") || undefined;
+  return (
+    name
+      ?.normalize("NFKD")
+      .replace(/[\p{Cf}\p{M}\p{Z}\s]/gu, "")
+      .toLowerCase() || undefined
+  );
 }
 
 /**

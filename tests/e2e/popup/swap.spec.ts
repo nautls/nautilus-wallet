@@ -2,6 +2,7 @@ import { SIGMA_USD_PARAMETERS } from "@fleet-sdk/ageusd-plugin";
 import { ErgoAddress } from "@fleet-sdk/core";
 import type { Page } from "@playwright/test";
 import { addErgoDexPool, addSigmaUsdBoxes, expect, fundWallet, test } from "../fixtures/test";
+import { assetIconMap } from "../../../src/mappers/assetIconMap";
 import { addressOf, TEST_TOKEN, WALLET_A } from "../fixtures/wallets";
 
 const ERG = 1_000_000_000n;
@@ -28,6 +29,10 @@ test.describe("swap", () => {
   test.beforeEach(async ({ chain, popup }) => {
     await fundWallet(chain, WALLET_A);
     addSigmaUsdBoxes(chain);
+    // other tokens are only offered once the names known tokens reserve are loaded
+    for (const [tokenId, icon] of assetIconMap) {
+      chain.addToken({ tokenId, name: icon.replace(/\.\w+$/, ""), decimals: 0 });
+    }
     await popup.importWallet(WALLET_A);
   });
 
@@ -109,15 +114,20 @@ test.describe("swap", () => {
     expect(tx.outputs[0].assets[2].amount).toBe(String(BigInt(pool.assets[2].amount) + 500n));
   });
 
-  test("only offers tokens whose pools hold enough ERG", async ({ popup, chain }) => {
+  test("offers tokens whose pools hold enough ERG, deepest first", async ({ popup, chain }) => {
+    const deep = { tokenId: "de".repeat(32), name: "DeepToken", decimals: 0 };
     chain.addToken(TEST_TOKEN);
+    chain.addToken(deep);
     addErgoDexPool(chain, { tokenId: TEST_TOKEN.tokenId, nanoErgs: 10n * ERG, tokens: 100_000n });
+    addErgoDexPool(chain, { tokenId: deep.tokenId, nanoErgs: 500n * ERG, tokens: 100_000n });
     await popup.navigate("swap");
     const page = popup.page;
 
     await page.getByRole("button", { name: "Select" }).click();
-    await expect(page.getByRole("option", { name: /SigUSD/ })).toBeVisible();
+    await expect(page.getByRole("option", { name: /DeepToken/ })).toBeVisible();
     await expect(page.getByRole("option", { name: /TestToken/ })).toHaveCount(0);
+    // deepest pool first: the SigmaUSD coins have none here
+    await expect(page.getByRole("option").first()).toContainText("DeepToken");
   });
 
   test("never offers a token named like a known one", async ({ popup, chain }) => {
