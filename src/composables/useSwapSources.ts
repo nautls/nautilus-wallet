@@ -14,6 +14,8 @@ import { useSigmaUsdBoxes } from "@/dapps/sigma-usd/useSigmaUsdBoxes";
  * offered once one of its pools holds this much ERG.
  */
 const MIN_LISTED_POOL_NANOERGS = 100n * 10n ** BigInt(ERG_DECIMALS);
+/** Ranks the protocol's own coins above any pool, so no token can take their names. */
+const PROTOCOL_DEPTH = 2n ** 63n;
 
 /**
  * Follows every ErgoDEX ERG/token pool and the SigmaUSD bank, with the mempool applied, while the
@@ -22,8 +24,8 @@ const MIN_LISTED_POOL_NANOERGS = 100n * 10n ** BigInt(ERG_DECIMALS);
 export function useSwapSources(): {
   pools: Ref<ErgoDexPool[]>;
   bank: Ref<SigmaUSDBank | undefined>;
-  /** Tokens to offer for swapping with ERG. */
-  tokenIds: Ref<Set<string>>;
+  /** Tokens to offer for swapping with ERG, each with the ERG its deepest pool holds. */
+  listed: Ref<Map<string, bigint>>;
   loading: Ref<boolean>;
 } {
   const relayStore = useRelayStore();
@@ -56,17 +58,45 @@ export function useSwapSources(): {
     bankBox.value && oracleBox.value ? createBank(bankBox.value, oracleBox.value) : undefined
   );
 
-  const tokenIds = computed(() => {
-    const ids = new Set([SIGUSD_INFO.tokenId, SIGSRV_INFO.tokenId]);
+  const listed = computed(() => {
+    const depths = new Map([
+      [SIGUSD_INFO.tokenId, PROTOCOL_DEPTH],
+      [SIGSRV_INFO.tokenId, PROTOCOL_DEPTH]
+    ]);
     for (const pool of pools.value) {
-      if (pool.nanoErgs >= MIN_LISTED_POOL_NANOERGS) ids.add(pool.tokenId);
+      if (pool.nanoErgs < MIN_LISTED_POOL_NANOERGS) continue;
+      if (pool.nanoErgs > (depths.get(pool.tokenId) ?? 0n)) depths.set(pool.tokenId, pool.nanoErgs);
     }
-    return ids;
+    return depths;
   });
 
   const loading = computed(() => !poolsSettled.value || bankLoading.value);
 
-  return { pools, bank, tokenIds, loading };
+  return { pools, bank, listed, loading };
+}
+
+/**
+ * Keeps one token per name, the one with the deepest pool, so a token named like a listed one
+ * can't sit beside it in the list. Tokens without a name are kept: they show as their id.
+ */
+export function uniqueByName(
+  listed: Map<string, bigint>,
+  nameOf: (tokenId: string) => string | undefined
+): string[] {
+  const byName = new Map<string, [string, bigint]>();
+  const unnamed: string[] = [];
+  for (const [tokenId, depth] of listed) {
+    const name = nameOf(tokenId)?.trim().toLowerCase();
+    if (!name) {
+      unnamed.push(tokenId);
+      continue;
+    }
+
+    const held = byName.get(name);
+    if (!held || depth > held[1]) byName.set(name, [tokenId, depth]);
+  }
+
+  return [...[...byName.values()].map(([tokenId]) => tokenId), ...unnamed];
 }
 
 /**

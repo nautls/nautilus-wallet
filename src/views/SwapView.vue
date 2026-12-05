@@ -26,7 +26,7 @@ import { type BigNumber, bn, dbn, undecimalize } from "@/common/bigNumber";
 import { isErg } from "@/common/utils";
 import { useFormat } from "@/composables";
 import { useProgrammaticDialog } from "@/composables/useProgrammaticDialog";
-import { useSwapSources } from "@/composables/useSwapSources";
+import { uniqueByName, useSwapSources } from "@/composables/useSwapSources";
 import { ERG_DECIMALS, ERG_TOKEN_ID, MIN_BOX_VALUE, SAFE_MIN_FEE_VALUE } from "@/constants/ergo";
 import { FeeSettings } from "@/types/internal";
 import { ERG_INFO, SIGSRV_INFO, SIGUSD_INFO } from "@/dapps/sigma-usd/metadata";
@@ -43,7 +43,7 @@ const format = useFormat();
 const { t } = useI18n();
 const { open: openTransactionSignDialog } = useProgrammaticDialog(TransactionSignDialog);
 
-const { pools, bank, tokenIds, loading } = useSwapSources();
+const { pools, bank, listed, loading } = useSwapSources();
 
 const fromTokenId = ref(ERG_TOKEN_ID);
 const toTokenId = ref<string>();
@@ -51,18 +51,23 @@ const fromAmount = ref<BigNumber>();
 const txFee = ref<FeeSettings>({ tokenId: ERG_TOKEN_ID, value: RECOMMENDED_FEE });
 const adjustFeeTrigger = useTemplateRef("adjust-fee-trigger");
 
+/** Changes only when the listed tokens do, not at every pool update. */
+const listedKey = computed(() => [...listed.value.keys()].sort().join());
 watch(
-  tokenIds,
-  (ids) => {
+  listedKey,
+  () => {
     const blocked = new Set(assets.blacklist);
-    assets.loadMetadata([...ids].filter((id) => !blocked.has(id)));
+    assets.loadMetadata([...listed.value.keys()].filter((id) => !blocked.has(id)));
   },
   { immediate: true }
 );
 
 const listedTokenIds = computed(() => {
   const blocked = new Set(assets.blacklist);
-  return [...tokenIds.value].filter((id) => !blocked.has(id));
+  const allowed = new Map([...listed.value].filter(([id]) => !blocked.has(id)));
+  // ranked above every pool, so no token takes ERG's name
+  allowed.set(ERG_TOKEN_ID, 2n ** 64n);
+  return uniqueByName(allowed, (id) => asset(id).metadata?.name).filter((id) => !isErg(id));
 });
 
 const KNOWN_METADATA = new Map(
