@@ -32,6 +32,8 @@ import { FeeSettings } from "@/types/internal";
 import { ERG_INFO, SIGSRV_INFO, SIGUSD_INFO } from "@/dapps/sigma-usd/metadata";
 
 const _0 = bn(0);
+/** Asset inputs and pickers only show positive balances. */
+const HIDDEN_BALANCE = bn(-1);
 const MIN_BOX_VAL = dbn(MIN_BOX_VALUE, ERG_DECIMALS);
 const RECOMMENDED_FEE = dbn(SAFE_MIN_FEE_VALUE * 2, ERG_DECIMALS);
 const HIGH_PRICE_IMPACT = 0.05;
@@ -110,9 +112,17 @@ const fromAssets = computed(() => [
     .sort((a, b) => b.balance.comparedTo(a.balance) ?? 0)
 ]);
 
+/**
+ * What can be bought, without a balance: the wallet's would read as what can be bought, and a
+ * pool's reserves aren't that either, as its price climbs as it drains.
+ */
+function target(tokenId: string): SelectableAsset {
+  return { ...asset(tokenId), balance: HIDDEN_BALANCE };
+}
+
 /** Deepest pool first, then by name. */
 const toAssets = computed(() => {
-  if (!isErg(fromTokenId.value)) return [asset(ERG_TOKEN_ID)];
+  if (!isErg(fromTokenId.value)) return [target(ERG_TOKEN_ID)];
 
   const depth = (id: string) => listed.value.get(id) ?? 0n;
   return [...buyableTokenIds.value]
@@ -121,7 +131,7 @@ const toAssets = computed(() => {
       if (diff !== 0n) return diff > 0n ? 1 : -1;
       return format.asset.name(asset(a)).localeCompare(format.asset.name(asset(b)));
     })
-    .map(asset);
+    .map(target);
 });
 
 const fromAsset = computed({
@@ -135,7 +145,7 @@ const fromAsset = computed({
 });
 
 const toAsset = computed({
-  get: () => (toTokenId.value ? asset(toTokenId.value) : undefined),
+  get: () => (toTokenId.value ? target(toTokenId.value) : undefined),
   set: (value) => (toTokenId.value = value && canBuy(value.tokenId) ? value.tokenId : undefined)
 });
 
