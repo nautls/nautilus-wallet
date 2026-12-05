@@ -45,6 +45,7 @@ import { staticBigNumber } from "@/validators";
 import { useSigmaUsdBoxes } from "./useSigmaUsdBoxes";
 import { Asset, AssetInputSelect } from "./components";
 import { ERG_INFO, SIGSRV_INFO, SIGUSD_INFO } from "./metadata";
+import { bankAllows, createBank, ergAmountFor, mintableFor, redeemableFor } from "./quotes";
 import { createExchangeTransaction } from "./transactionFactory";
 
 const _0 = bn(0);
@@ -61,13 +62,7 @@ const { open: openTransactionSignDialog } = useProgrammaticDialog(TransactionSig
 
 const { bankBox, oracleBox, loading } = useSigmaUsdBoxes();
 const bank = computed(() =>
-  bankBox.value && oracleBox.value
-    ? new SigmaUSDBank(bankBox.value, oracleBox.value).setImplementorFee({
-        percentage: 22n,
-        precision: 4n,
-        address: "9g2FAxryPZ98qH6W5E3qyVYj2kyqgUE7HjfA1CdBT25FJWewpav"
-      })
-    : undefined
+  bankBox.value && oracleBox.value ? createBank(bankBox.value, oracleBox.value) : undefined
 );
 const lastChanged = ref<"from" | "to">("from");
 const isFeeBreakdownOpen = ref<string | undefined>();
@@ -245,10 +240,8 @@ function findErgAmount(
   asset: Asset,
   bankInstance: SigmaUSDBank
 ): bigint {
-  let x = udec(token, asset.metadata?.decimals);
-  return action === "minting"
-    ? bankInstance.getMintingCostFor(x, getCoinType(asset), "total", txFeeNanoergs.value)
-    : bankInstance.getRedeemingAmountFor(x, getCoinType(asset), "total", txFeeNanoergs.value);
+  const x = udec(token, asset.metadata?.decimals);
+  return ergAmountFor(bankInstance, action, getCoinType(asset), x, txFeeNanoergs.value);
 }
 
 function findTokenAmount(
@@ -263,33 +256,13 @@ function findTokenAmount(
 }
 
 function findMintingTokenAmount(ergAmount: BigNumber, asset: Asset, bank: SigmaUSDBank): bigint {
-  const type = getCoinType(asset);
-  const txFee = txFeeNanoergs.value;
-  const p = type === "stable" ? bank.stableCoinPrice : bank.reserveCoinPrice;
-
-  let x = udec(ergAmount, ERG_DECIMALS);
-  let low = 0n;
-  let high = x;
-  let mid = 0n;
-
-  while (low <= high) {
-    mid = low + (high - low) / 2n;
-    const c = bank.getMintingCostFor(mid / p, type, "total", txFee);
-
-    if (c === x || (c < x && c + p > x)) return mid / p;
-    if (c < x) low = mid + 1n;
-    else high = mid - 1n;
-  }
-
-  return mid / p;
+  const x = udec(ergAmount, ERG_DECIMALS);
+  return mintableFor(bank, getCoinType(asset), x, txFeeNanoergs.value);
 }
 
 function findRedeemingTokenAmount(ergAmount: BigNumber, asset: Asset, bank: SigmaUSDBank): bigint {
-  const p = getCoinType(asset) === "stable" ? bank.stableCoinPrice : bank.reserveCoinPrice;
   const x = udec(ergAmount, ERG_DECIMALS);
-  const fees = bank.getProtocolFee(x) + bank.getImplementorFee(x) + txFeeNanoergs.value;
-
-  return (x + fees) / p;
+  return redeemableFor(bank, getCoinType(asset), x, txFeeNanoergs.value);
 }
 
 function getMax(asset: Ref<Asset | undefined>, action: ActionType): BigNumber {
@@ -365,18 +338,9 @@ function can(
     }
   }
 
-  balance = balance ?? _0;
-  const rr = bankInfo.value.reserveRatio;
-  if (asset.tokenId === SIGUSD_INFO.tokenId) {
-    if (action === "sell") return balance.gt(0); // can always sell SigUSD if balance is above 0
-    return rr >= 400; // can only buy SigUSD if reserve is above 400%
-  }
-  if (asset.tokenId === SIGSRV_INFO.tokenId) {
-    if (action === "sell") return rr >= 400 && balance.gt(0); // can only sell SigSRV if reserve is above 400% and balance is above 0
-    return rr <= 800; // can only buy SigRSV if reserve is below 800%
-  }
-
-  return true; // can always buy/sell ERG
+  if (asset.tokenId !== SIGUSD_INFO.tokenId && asset.tokenId !== SIGSRV_INFO.tokenId) return true;
+  if (action === "sell" && !balance?.gt(0)) return false;
+  return bankAllows(bank.value, action, getCoinType(asset));
 }
 
 function sendTransaction() {
