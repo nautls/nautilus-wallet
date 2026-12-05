@@ -55,6 +55,11 @@ const routes: Array<RouteRecordRaw> = [
     component: () => import("@/views/SendView.vue")
   },
   {
+    path: "/swap",
+    name: "swap-page",
+    component: () => import("@/views/SwapView.vue")
+  },
+  {
     path: "/dapps",
     component: () => import("@/views/dapps/DAppsView.vue"),
     beforeEnter: () => loadDAppsLocale(),

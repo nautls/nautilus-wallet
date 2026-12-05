@@ -2,22 +2,30 @@
 import { useVModel } from "@vueuse/core";
 import { ChevronsUpDownIcon, Loader2Icon } from "@lucide/vue";
 import { useI18n } from "vue-i18n";
-import { AssetIcon, AssetInput, AssetSelect } from "@/components/asset";
 import { Button } from "@/components/ui/button";
 import { PopoverTrigger } from "@/components/ui/popover";
+import type { AssetBalance } from "@/stores/walletStore";
 import { type BigNumber, bn } from "@/common/bigNumber";
-import { Asset } from ".";
+import AssetIcon from "./AssetIcon.vue";
+import AssetInput from "./AssetInput.vue";
+import AssetSelect from "./AssetSelect.vue";
 
-const EMPTY_ASSET: Asset = { tokenId: "EMPTY_ASSET", balance: bn(0) };
+export interface SelectableAsset extends AssetBalance {
+  disabled?: boolean;
+}
+
+const EMPTY_ASSET: SelectableAsset = { tokenId: "EMPTY_ASSET", balance: bn(0) };
 const { t } = useI18n();
 
 interface Props {
   loading?: boolean;
-  assets: Asset[];
-  selectedAsset: Asset | undefined;
+  assets: SelectableAsset[];
+  selectedAsset: SelectableAsset | undefined;
   amount: BigNumber | undefined;
   reservedAmount?: BigNumber;
   disabled?: boolean;
+  /** Shows the amount without letting it be edited, while the asset can still be changed. */
+  readonly?: boolean;
   invalid?: boolean;
   describedBy?: string;
 }
@@ -25,7 +33,7 @@ interface Props {
 const props = defineProps<Props>();
 
 const emits = defineEmits<{
-  (e: "update:selectedAsset", payload: Asset): void;
+  (e: "update:selectedAsset", payload: SelectableAsset): void;
   (e: "update:amount", payload: BigNumber): void;
 }>();
 
@@ -41,7 +49,7 @@ const amount = useVModel(props, "amount", emits, { passive: true });
     :invalid="props.invalid"
     :described-by="props.describedBy"
     :reserved-amount="props.reservedAmount"
-    :disabled="!selectedAsset || props.disabled"
+    :disabled="!selectedAsset || props.disabled || props.readonly"
     :asset="selectedAsset ?? EMPTY_ASSET"
     class="gap-2 px-4 py-3"
   >

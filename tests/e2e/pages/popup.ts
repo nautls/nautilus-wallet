@@ -2,13 +2,14 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import type { TestWallet } from "../fixtures/wallets";
 import { toast } from "./common";
 
-export type NavItem = "assets" | "history" | "receive" | "send" | "dapps";
+export type NavItem = "assets" | "history" | "receive" | "send" | "swap" | "dapps";
 
 const NAV_PATHS: Record<NavItem, string> = {
   assets: "#/",
   history: "#/history",
   receive: "#/receive",
   send: "#/send",
+  swap: "#/swap",
   dapps: "#/dapps"
 };
 

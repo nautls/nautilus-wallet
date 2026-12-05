@@ -1,0 +1,121 @@
+import { SIGMA_USD_PARAMETERS } from "@fleet-sdk/ageusd-plugin";
+import { ErgoAddress } from "@fleet-sdk/core";
+import type { Page } from "@playwright/test";
+import { addErgoDexPool, addSigmaUsdBoxes, expect, fundWallet, test } from "../fixtures/test";
+import { addressOf, TEST_TOKEN, WALLET_A } from "../fixtures/wallets";
+
+const ERG = 1_000_000_000n;
+const { stableCoinId, reserveCoinId } = SIGMA_USD_PARAMETERS.tokens;
+
+async function pickToAsset(page: Page, name: RegExp) {
+  await page.getByRole("button", { name: "Select" }).click();
+  await page.getByRole("option", { name }).click();
+  // the asset popover traps focus until its exit animation finishes
+  await expect(page.getByRole("option")).toHaveCount(0);
+}
+
+async function signSwap(page: Page) {
+  const swap = page.getByRole("button", { name: "Swap" });
+  await expect(swap).toBeEnabled();
+  await swap.click();
+
+  const drawer = page.getByRole("dialog").filter({ hasText: "Transaction review" });
+  await drawer.getByRole("textbox", { name: / password$/ }).fill(WALLET_A.password);
+  await drawer.getByRole("button", { name: "Sign" }).click();
+}
+
+test.describe("swap", () => {
+  test.beforeEach(async ({ chain, popup }) => {
+    await fundWallet(chain, WALLET_A);
+    addSigmaUsdBoxes(chain);
+    await popup.importWallet(WALLET_A);
+  });
+
+  test("buys SigUSD from the ErgoDEX pool while the bank can't mint it", async ({
+    popup,
+    chain
+  }) => {
+    const pool = addErgoDexPool(chain);
+    await popup.navigate("swap");
+    const page = popup.page;
+
+    await pickToAsset(page, /SigUSD/);
+    const [ergAmount, usdAmount] = await page.getByPlaceholder("0").all();
+    await ergAmount.fill("1");
+    await expect(usdAmount).not.toHaveValue("");
+    await expect(page.locator("[data-swap-route]")).toHaveAttribute("data-route-kind", "ergodex");
+    await expect(page.locator("[data-swap-price-impact]")).toBeVisible();
+
+    await signSwap(page);
+    await expect(popup.toast("Transaction sent")).toBeVisible();
+
+    const [tx] = chain.submitted;
+    // the pool box is spent and its successor comes first
+    expect(tx.inputs.map((i) => i.boxId)).toContain(pool.boxId);
+    expect(tx.outputs[0].ergoTree).toBe(pool.ergoTree);
+    expect(BigInt(tx.outputs[0].value)).toBe(BigInt(pool.value) + ERG);
+
+    const ownTree = ErgoAddress.decode(await addressOf(WALLET_A, 0)).ergoTree;
+    const bought = tx.outputs
+      .filter((o) => o.ergoTree === ownTree)
+      .flatMap((o) => o.assets)
+      .find((a) => a.tokenId === stableCoinId);
+    expect(BigInt(bought?.amount ?? 0)).toBe(
+      BigInt(pool.assets[2].amount) - BigInt(tx.outputs[0].assets[2].amount)
+    );
+  });
+
+  test("buys SigRSV from the bank when it pays more than a pool", async ({ popup, chain }) => {
+    // SigRSV at about five times the bank's price
+    addErgoDexPool(chain, { tokenId: reserveCoinId, nanoErgs: 1_000n * ERG, tokens: 1_000_000n });
+    await popup.navigate("swap");
+    const page = popup.page;
+
+    await pickToAsset(page, /SigRSV/);
+    await page.getByPlaceholder("0").first().fill("1");
+    await expect(page.locator("[data-swap-route]")).toHaveAttribute("data-route-kind", "sigmausd");
+
+    await signSwap(page);
+    await expect(popup.toast("Transaction sent")).toBeVisible();
+
+    const [tx] = chain.submitted;
+    expect(tx.outputs[0].ergoTree).toBe(SIGMA_USD_PARAMETERS.contract);
+  });
+
+  test("only offers tokens whose pools hold enough ERG", async ({ popup, chain }) => {
+    chain.addToken(TEST_TOKEN);
+    addErgoDexPool(chain, { tokenId: TEST_TOKEN.tokenId, nanoErgs: 10n * ERG, tokens: 100_000n });
+    await popup.navigate("swap");
+    const page = popup.page;
+
+    await page.getByRole("button", { name: "Select" }).click();
+    await expect(page.getByRole("option", { name: /SigUSD/ })).toBeVisible();
+    await expect(page.getByRole("option", { name: /TestToken/ })).toHaveCount(0);
+  });
+
+  test("tells when no route can fill the swap", async ({ popup, chain }) => {
+    addErgoDexPool(chain);
+    await popup.navigate("swap");
+    const page = popup.page;
+
+    await pickToAsset(page, /SigUSD/);
+    // too little ERG to buy a cent from the pool, and the bank can't mint
+    await page.getByPlaceholder("0").first().fill("0.000001");
+    await expect(page.getByRole("alert")).toHaveText(/No pool or bank can fill this swap/);
+    await expect(page.getByRole("button", { name: "Swap" })).toBeDisabled();
+  });
+
+  test("is disabled for read-only wallets", async ({ popup }) => {
+    const page = popup.page;
+    await page.evaluate(async () => {
+      const items = await chrome.storage.local.get<Record<string, object>>(null);
+      for (const [key, wallet] of Object.entries(items)) {
+        if (!key.startsWith("wallet:")) continue;
+        await chrome.storage.local.set({ [key]: { ...wallet, type: "readonly" } });
+      }
+    });
+    await page.reload();
+
+    await expect(popup.navLink("swap")).toHaveAttribute("aria-disabled", "true");
+  });
+});

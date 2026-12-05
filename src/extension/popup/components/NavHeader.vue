@@ -1,6 +1,13 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { ChartPieIcon, ClockIcon, DownloadIcon, LayoutGridIcon, SendIcon } from "@lucide/vue";
+import {
+  ArrowLeftRightIcon,
+  ChartPieIcon,
+  ClockIcon,
+  DownloadIcon,
+  LayoutGridIcon,
+  SendIcon
+} from "@lucide/vue";
 import { useI18n } from "vue-i18n";
 import { useRoute } from "vue-router";
 import { useWalletStore } from "@/stores/walletStore";
@@ -15,6 +22,7 @@ const navItems = computed(() => [
   { to: "/history", icon: ClockIcon, label: t("header.nav.history"), disabled: false },
   { to: "/receive", icon: DownloadIcon, label: t("header.nav.receive"), disabled: false },
   { to: "/send", icon: SendIcon, label: t("header.nav.send"), disabled: readonly.value },
+  { to: "/swap", icon: ArrowLeftRightIcon, label: t("header.nav.swap"), disabled: readonly.value },
   { to: "/dapps", icon: LayoutGridIcon, label: t("header.nav.dApps"), disabled: readonly.value }
 ]);
 

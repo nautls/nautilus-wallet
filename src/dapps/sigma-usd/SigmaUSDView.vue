@@ -18,6 +18,7 @@ import { useAppStore } from "@/stores/appStore";
 import { useAssetsStore } from "@/stores/assetsStore";
 import { useWalletStore } from "@/stores/walletStore";
 import ActionFooter from "@/components/ActionFooter.vue";
+import { AssetInputSelect, type SelectableAsset as Asset } from "@/components/asset";
 import {
   TransactionFeeConfig,
   TransactionSignDialog,
@@ -43,7 +44,6 @@ import { ERG_DECIMALS, ERG_TOKEN_ID, MIN_BOX_VALUE, SAFE_MIN_FEE_VALUE } from "@
 import { AssetInfo, FeeSettings } from "@/types/internal";
 import { staticBigNumber } from "@/validators";
 import { useSigmaUsdBoxes } from "./useSigmaUsdBoxes";
-import { Asset, AssetInputSelect } from "./components";
 import { ERG_INFO, SIGSRV_INFO, SIGUSD_INFO } from "./metadata";
 import { bankAllows, createBank, ergAmountFor, mintableFor, redeemableFor } from "./quotes";
 import { createExchangeTransaction } from "./transactionFactory";

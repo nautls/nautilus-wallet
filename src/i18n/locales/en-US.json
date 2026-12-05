@@ -102,6 +102,7 @@
       "history": "History",
       "receive": "Receive",
       "send": "Send",
+      "swap": "Swap",
       "dApps": "dApps"
     },
     "menu": {
@@ -246,6 +247,14 @@
       "success": "Transaction sent",
       "signError": "Transaction signing failed"
     }
+  },
+  "swap": {
+    "route": "Route",
+    "ergoDex": "ErgoDEX, {fee} pool fee",
+    "sigmaUsd": "SigmaUSD, {protocol} protocol fee and {service} service fee",
+    "priceImpact": "Price impact",
+    "noRoute": "No pool or bank can fill this swap. Try a smaller amount or another asset.",
+    "priceChanged": "The price changed. Check the new quote and try again."
   },
   "wallet": {
     "masterPassword": "Master password",
