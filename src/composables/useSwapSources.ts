@@ -30,12 +30,15 @@ export function useSwapSources(): {
 } {
   const relayStore = useRelayStore();
   const pools = shallowRef<ErgoDexPool[]>([]);
+  /** Ranks listings: a pending tx could pad a pool for as long as it takes to be listed. */
+  const confirmedPools = shallowRef<ErgoDexPool[]>([]);
   const poolsSettled = shallowRef(false);
 
   watch(
     () => relayStore.relay,
     (relay, _, onCleanup) => {
       pools.value = [];
+      confirmedPools.value = [];
       poolsSettled.value = false;
       if (!relay) return;
 
@@ -47,6 +50,7 @@ export function useSwapSources(): {
         if (phase !== "live" || !boxes) return;
 
         pools.value = uniquePools(boxes.spendable);
+        confirmedPools.value = uniquePools(boxes.confirmed);
       });
       onCleanup(() => subscription.close());
     },
@@ -63,7 +67,7 @@ export function useSwapSources(): {
       [SIGUSD_INFO.tokenId, PROTOCOL_DEPTH],
       [SIGSRV_INFO.tokenId, PROTOCOL_DEPTH]
     ]);
-    for (const pool of pools.value) {
+    for (const pool of confirmedPools.value) {
       if (pool.nanoErgs < MIN_LISTED_POOL_NANOERGS) continue;
       if (pool.nanoErgs > (depths.get(pool.tokenId) ?? 0n)) depths.set(pool.tokenId, pool.nanoErgs);
     }

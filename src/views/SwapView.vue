@@ -62,9 +62,14 @@ watch(
   { immediate: true }
 );
 
-const listedTokenIds = computed(() => {
+const allowedTokens = computed(() => {
   const blocked = new Set(assets.blacklist);
-  const allowed = new Map([...listed.value].filter(([id]) => !blocked.has(id)));
+  return new Map([...listed.value].filter(([id]) => !blocked.has(id)));
+});
+
+/** What can be bought: one token per name, so none can pose as another. */
+const buyableTokenIds = computed(() => {
+  const allowed = new Map(allowedTokens.value);
   // ranked above every pool, so no token takes ERG's name
   allowed.set(ERG_TOKEN_ID, 2n ** 64n);
   return uniqueByName(allowed, (id) => asset(id).metadata?.name).filter((id) => !isErg(id));
@@ -82,9 +87,11 @@ function asset(tokenId: string): SelectableAsset {
   };
 }
 
+// a held token is offered for sale whatever its name: selling it can't be mistaken for buying
+// another
 const fromAssets = computed(() => [
   asset(ERG_TOKEN_ID),
-  ...listedTokenIds.value
+  ...[...allowedTokens.value.keys()]
     .map(asset)
     .filter((a) => a.balance.gt(0))
     .sort((a, b) => b.balance.comparedTo(a.balance) ?? 0)
@@ -92,7 +99,7 @@ const fromAssets = computed(() => [
 
 const toAssets = computed(() =>
   isErg(fromTokenId.value)
-    ? listedTokenIds.value
+    ? buyableTokenIds.value
         .map(asset)
         .sort((a, b) => format.asset.name(a).localeCompare(format.asset.name(b)))
     : [asset(ERG_TOKEN_ID)]
