@@ -26,7 +26,7 @@ import { type BigNumber, bn, dbn, undecimalize } from "@/common/bigNumber";
 import { isErg } from "@/common/utils";
 import { useFormat } from "@/composables";
 import { useProgrammaticDialog } from "@/composables/useProgrammaticDialog";
-import { uniqueByName, useSwapSources } from "@/composables/useSwapSources";
+import { KNOWN_TOKEN_IDS, uniqueByName, useSwapSources } from "@/composables/useSwapSources";
 import { ERG_DECIMALS, ERG_TOKEN_ID, MIN_BOX_VALUE, SAFE_MIN_FEE_VALUE } from "@/constants/ergo";
 import { FeeSettings } from "@/types/internal";
 import { ERG_INFO, SIGSRV_INFO, SIGUSD_INFO } from "@/dapps/sigma-usd/metadata";
@@ -51,6 +51,9 @@ const fromAmount = ref<BigNumber>();
 const txFee = ref<FeeSettings>({ tokenId: ERG_TOKEN_ID, value: RECOMMENDED_FEE });
 const adjustFeeTrigger = useTemplateRef("adjust-fee-trigger");
 
+// known tokens' names are reserved, so they're needed whether those tokens are listed or not
+assets.loadMetadata([...KNOWN_TOKEN_IDS].filter((id) => !isErg(id)));
+
 /** Changes only when the listed tokens do, not at every pool update. */
 const listedKey = computed(() => [...listed.value.keys()].sort().join());
 watch(
@@ -67,12 +70,19 @@ const allowedTokens = computed(() => {
   return new Map([...listed.value].filter(([id]) => !blocked.has(id)));
 });
 
-/** What can be bought: one token per name, so none can pose as another. */
+/** Whether every name a known token reserves is loaded. */
+const knownNamesLoaded = computed(() =>
+  [...KNOWN_TOKEN_IDS].every((id) => KNOWN_METADATA.has(id) || assets.metadata.has(id))
+);
+
+/**
+ * What can be bought: one token per name, so none can pose as another. Until the known tokens'
+ * names are in, only they are offered, as any other could be taking one of those names.
+ */
 const buyableTokenIds = computed(() => {
-  const allowed = new Map(allowedTokens.value);
-  // ranked above every pool, so no token takes ERG's name
-  allowed.set(ERG_TOKEN_ID, 2n ** 64n);
-  return uniqueByName(allowed, (id) => asset(id).metadata?.name).filter((id) => !isErg(id));
+  const nameOf = (id: string) => asset(id).metadata?.name;
+  const unique = uniqueByName(allowedTokens.value, nameOf);
+  return knownNamesLoaded.value ? unique : unique.filter((id) => KNOWN_TOKEN_IDS.has(id));
 });
 
 const KNOWN_METADATA = new Map(

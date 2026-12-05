@@ -120,6 +120,19 @@ test.describe("swap", () => {
     await expect(page.getByRole("option", { name: /TestToken/ })).toHaveCount(0);
   });
 
+  test("never offers a token named like a known one", async ({ popup, chain }) => {
+    const fake = { tokenId: "fa".repeat(32), name: "SigUSD", decimals: 2 };
+    chain.addToken(fake);
+    addErgoDexPool(chain, { tokenId: fake.tokenId, nanoErgs: 1_000_000n * ERG, tokens: 100n });
+    await popup.navigate("swap");
+    const page = popup.page;
+
+    await page.getByRole("button", { name: "Select" }).click();
+    await expect(page.getByRole("option", { name: /SigRSV/ })).toBeVisible();
+    await expect(page.getByRole("option", { name: /SigUSD/ })).toHaveCount(1);
+    await expect(page.getByRole("option", { name: /SigUSD/ })).toContainText("03faf2c");
+  });
+
   test("tells when no route can fill the swap", async ({ popup, chain }) => {
     addErgoDexPool(chain);
     await popup.navigate("swap");

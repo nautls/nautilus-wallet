@@ -1,21 +1,19 @@
 import { computed, type Ref, shallowRef, watch } from "vue";
-import type { SigmaUSDBank } from "@fleet-sdk/ageusd-plugin";
+import { SIGMA_USD_PARAMETERS, type SigmaUSDBank } from "@fleet-sdk/ageusd-plugin";
 import type { Amount, Box } from "@fleet-sdk/common";
 import { useRelayStore } from "@/stores/relayStore";
 import { ERGODEX_POOL_TEMPLATE } from "@/chains/ergo/dexPools";
 import { parseN2TPool, type ErgoDexPool } from "@/chains/ergo/swap/ergoDex";
-import { ERG_DECIMALS } from "@/constants/ergo";
-import { SIGSRV_INFO, SIGUSD_INFO } from "@/dapps/sigma-usd/metadata";
+import { ERG_DECIMALS, ERG_TOKEN_ID } from "@/constants/ergo";
 import { createBank } from "@/dapps/sigma-usd/quotes";
 import { useSigmaUsdBoxes } from "@/dapps/sigma-usd/useSigmaUsdBoxes";
+import { assetIconMap } from "@/mappers/assetIconMap";
 
-/**
- * Anyone can mint a token named like a known one and open a pool for it, so a token is only
- * offered once one of its pools holds this much ERG.
- */
+/** A token other than a known one is only offered once one of its pools holds this much ERG. */
 const MIN_LISTED_POOL_NANOERGS = 100n * 10n ** BigInt(ERG_DECIMALS);
-/** Ranks the protocol's own coins above any pool, so no token can take their names. */
-const PROTOCOL_DEPTH = 2n ** 63n;
+
+/** Tokens the wallet ships an icon for: they keep their names against any other token. */
+export const KNOWN_TOKEN_IDS: ReadonlySet<string> = new Set([ERG_TOKEN_ID, ...assetIconMap.keys()]);
 
 /**
  * Follows every ErgoDEX ERG/token pool and the SigmaUSD bank, with the mempool applied, while the
@@ -24,7 +22,10 @@ const PROTOCOL_DEPTH = 2n ** 63n;
 export function useSwapSources(): {
   pools: Ref<ErgoDexPool[]>;
   bank: Ref<SigmaUSDBank | undefined>;
-  /** Tokens to offer for swapping with ERG, each with the ERG its deepest pool holds. */
+  /**
+   * Tokens to offer for swapping with ERG, each with the ERG its deepest confirmed pool holds:
+   * the SigmaUSD coins, known tokens with any pool, and other tokens with a deep enough one.
+   */
   listed: Ref<Map<string, bigint>>;
   loading: Ref<boolean>;
 } {
@@ -63,12 +64,13 @@ export function useSwapSources(): {
   );
 
   const listed = computed(() => {
-    const depths = new Map([
-      [SIGUSD_INFO.tokenId, PROTOCOL_DEPTH],
-      [SIGSRV_INFO.tokenId, PROTOCOL_DEPTH]
-    ]);
+    const bankCoins = [
+      SIGMA_USD_PARAMETERS.tokens.stableCoinId,
+      SIGMA_USD_PARAMETERS.tokens.reserveCoinId
+    ];
+    const depths = new Map(bankCoins.map((id) => [id, 0n]));
     for (const pool of confirmedPools.value) {
-      if (pool.nanoErgs < MIN_LISTED_POOL_NANOERGS) continue;
+      if (!KNOWN_TOKEN_IDS.has(pool.tokenId) && pool.nanoErgs < MIN_LISTED_POOL_NANOERGS) continue;
       if (pool.nanoErgs > (depths.get(pool.tokenId) ?? 0n)) depths.set(pool.tokenId, pool.nanoErgs);
     }
     return depths;
@@ -80,27 +82,41 @@ export function useSwapSources(): {
 }
 
 /**
- * Keeps one token per name, the one with the deepest pool, so a token named like a listed one
- * can't sit beside it in the list. Tokens without a name are kept: they show as their id.
+ * Keeps one token per name, so a token named like another can't sit beside it in the list. A
+ * known token always keeps its name, listed or not; among the others, the deepest pool wins.
+ * Tokens without a name are kept: they show as their id.
  */
 export function uniqueByName(
   listed: Map<string, bigint>,
-  nameOf: (tokenId: string) => string | undefined
+  nameOf: (tokenId: string) => string | undefined,
+  knownTokenIds: ReadonlySet<string> = KNOWN_TOKEN_IDS
 ): string[] {
+  const reserved = new Set<string>();
+  for (const tokenId of knownTokenIds) {
+    const name = normalize(nameOf(tokenId));
+    if (name) reserved.add(name);
+  }
+
+  const kept: string[] = [];
   const byName = new Map<string, [string, bigint]>();
-  const unnamed: string[] = [];
   for (const [tokenId, depth] of listed) {
-    const name = nameOf(tokenId)?.trim().toLowerCase();
-    if (!name) {
-      unnamed.push(tokenId);
+    const name = normalize(nameOf(tokenId));
+    if (knownTokenIds.has(tokenId) || !name) {
+      kept.push(tokenId);
       continue;
     }
+    if (reserved.has(name)) continue;
 
     const held = byName.get(name);
     if (!held || depth > held[1]) byName.set(name, [tokenId, depth]);
   }
 
-  return [...[...byName.values()].map(([tokenId]) => tokenId), ...unnamed];
+  return [...kept, ...[...byName.values()].map(([tokenId]) => tokenId)];
+}
+
+/** Folds case, width and spacing, so "Sig USD" and "ｓｉｇｕｓｄ" collide with "SigUSD". */
+function normalize(name: string | undefined): string | undefined {
+  return name?.normalize("NFKC").toLowerCase().replace(/\s+/g, "") || undefined;
 }
 
 /**
