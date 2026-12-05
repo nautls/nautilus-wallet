@@ -6,6 +6,7 @@ import { createBank } from "@/dapps/sigma-usd/quotes";
 import snapshot from "../../../../tests/e2e/fixtures/data/sigmausd.json";
 import { ERGODEX_N2T_POOL_TREE, parseN2TPool, quoteSwap, type ErgoDexPool } from "./ergoDex";
 import poolBox from "./fixtures/ergoDexSigUsdPool.json";
+import { bestRoute } from "./router";
 import { createSwapTransaction, PriceChangedError } from "./transactionFactory";
 
 const SIGUSD = "03faf2cb329f2e90d6d23b58d91bbb6c046aa143261cc21f52fbe2824bfcbf04";
@@ -102,6 +103,37 @@ describe("createSwapTransaction", () => {
     // no more than the ERG asked for, plus the network fee
     expect(user.balance.nanoergs).toBeGreaterThanOrEqual(100n * ERG - 10n * ERG - TX_FEE);
   });
+
+  it.each(["ergodex", "sigmausd"] as const)(
+    "sells SigUSD for ERG through %s, net of the network fee",
+    async (kind) => {
+      user.addBalance({ tokens: [{ tokenId: SIGUSD, amount: 10_000n }] });
+      mocks.boxes = user.utxos.toArray();
+      chain.addParty(ERGODEX_N2T_POOL_TREE, "pool").addUTxOs(poolBox);
+      chain.addParty(snapshot.bank.ergoTree, "bank").addUTxOs(snapshot.bank);
+      chain.addParty(snapshot.oracle.ergoTree, "oracle").addUTxOs(snapshot.oracle);
+      const sources = () =>
+        kind === "ergodex"
+          ? { pools: [parsed()] }
+          : { pools: [], bank: createBank(snapshot.bank, snapshot.oracle) };
+
+      const request = {
+        fromTokenId: SIGUSD,
+        toTokenId: ERG_TOKEN_ID,
+        amountIn: 10_000n,
+        txFee: TX_FEE
+      };
+      const route = bestRoute(request, sources());
+      expect(route?.kind).toBe(kind);
+
+      const before = user.balance.nanoergs;
+      const tx = await createSwapTransaction(request, route?.amountOut ?? 0n, sources);
+
+      expect(chain.execute(tx, { signers: [user] })).toBe(true);
+      expect(user.balance.tokens).toEqual([]);
+      expect(user.balance.nanoergs - before).toBe((route?.amountOut ?? 0n) - TX_FEE);
+    }
+  );
 
   it("refuses to build when the price moved against the quote", async () => {
     const pool = parsed();

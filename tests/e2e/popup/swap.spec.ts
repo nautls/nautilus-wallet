@@ -82,6 +82,33 @@ test.describe("swap", () => {
     expect(tx.outputs[0].ergoTree).toBe(SIGMA_USD_PARAMETERS.contract);
   });
 
+  test("sells SigUSD to the pool when it pays more than the bank", async ({ popup, chain }) => {
+    const pool = addErgoDexPool(chain);
+    chain.fund(await addressOf(WALLET_A, 0), {
+      nanoErgs: 1_000_000n,
+      tokens: [{ tokenId: stableCoinId, amount: "500" }]
+    });
+    await popup.navigate("swap");
+    const page = popup.page;
+
+    await page.getByRole("button", { name: "ERG" }).first().click();
+    await page.getByRole("option", { name: /SigUSD/ }).click();
+    await expect(page.getByRole("option")).toHaveCount(0);
+    // selling a token buys ERG
+    await expect(page.getByRole("button", { name: "ERG" })).toHaveCount(1);
+
+    await page.getByPlaceholder("0").first().fill("5");
+    await expect(page.locator("[data-swap-route]")).toHaveAttribute("data-route-kind", "ergodex");
+
+    await signSwap(page);
+    await expect(popup.toast("Transaction sent")).toBeVisible();
+
+    const [tx] = chain.submitted;
+    expect(tx.outputs[0].ergoTree).toBe(pool.ergoTree);
+    expect(BigInt(tx.outputs[0].value)).toBeLessThan(BigInt(pool.value));
+    expect(tx.outputs[0].assets[2].amount).toBe(String(BigInt(pool.assets[2].amount) + 500n));
+  });
+
   test("only offers tokens whose pools hold enough ERG", async ({ popup, chain }) => {
     chain.addToken(TEST_TOKEN);
     addErgoDexPool(chain, { tokenId: TEST_TOKEN.tokenId, nanoErgs: 10n * ERG, tokens: 100_000n });
@@ -101,7 +128,9 @@ test.describe("swap", () => {
     await pickToAsset(page, /SigUSD/);
     // too little ERG to buy a cent from the pool, and the bank can't mint
     await page.getByPlaceholder("0").first().fill("0.000001");
-    await expect(page.getByRole("alert")).toHaveText(/No pool or bank can fill this swap/);
+    await expect(page.getByRole("alert")).toHaveText(
+      "Enter a smaller amount or select another asset"
+    );
     await expect(page.getByRole("button", { name: "Swap" })).toBeDisabled();
   });
 
