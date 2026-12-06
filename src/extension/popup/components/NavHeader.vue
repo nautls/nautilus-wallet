@@ -17,15 +17,8 @@ const navItems = computed(() => [
   { to: "/dapps", icon: LayoutGridIcon, label: t("header.nav.dApps"), disabled: readonly.value }
 ]);
 
-/** Send and receive are opened from the assets screen, so its item stays marked on them. */
-const ASSET_ACTIONS = ["/send", "/receive"];
-
 const activeIndex = computed(() =>
-  navItems.value.findIndex(
-    (item) =>
-      route.matched.some((record) => record.path === item.to) ||
-      (item.to === "/" && ASSET_ACTIONS.includes(route.path))
-  )
+  navItems.value.findIndex((item) => route.matched.some((record) => record.path === item.to))
 );
 
 // on routes outside the nav (settings, about) the bar fades out in place, and it fades back in
