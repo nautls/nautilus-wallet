@@ -1,5 +1,9 @@
 import type { Amount, Box } from "@fleet-sdk/common";
 import { parse } from "@fleet-sdk/serializer";
+import { ERG_DECIMALS } from "@/constants/ergo";
+
+/** The least ERG a pool must hold to price its token, or to have it listed for swaps. */
+export const MIN_POOL_NANOERGS = 1_000n * 10n ** BigInt(ERG_DECIMALS);
 
 /** ErgoDEX ERG/token pool contract template. */
 export const ERGODEX_POOL_TEMPLATE =

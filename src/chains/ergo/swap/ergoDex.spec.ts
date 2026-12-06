@@ -237,7 +237,7 @@ describe("ergoDexVenue", () => {
     const service = serviceFeeOn(net);
     expect(venue.fees(quoted)).toEqual([
       { kind: "pool", share: 0.005, nanoErgs: ((net - service) * 5n) / 1000n },
-      { kind: "service", share: 0.01, nanoErgs: service }
+      { kind: "service", share: 0.01, nanoErgs: service, waivedBelow: 100_000_000n }
     ]);
     expect(venue.fees(waived).map((f) => f.kind)).toEqual(["pool"]);
   });

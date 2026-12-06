@@ -57,8 +57,16 @@ export interface SwapVenue {
   priceImpact?(quote: SwapQuote): number | undefined;
 }
 
-/** `share` is of the trade, as the venue charges it. */
-export type SwapFee = { kind: "pool" | "protocol" | "service"; share: number; nanoErgs: bigint };
+/**
+ * `share` is of the trade, as the venue charges it. `waivedBelow` is the ERG side of a trade
+ * under which the fee isn't charged.
+ */
+export type SwapFee = {
+  kind: "pool" | "protocol" | "service";
+  share: number;
+  nanoErgs: bigint;
+  waivedBelow?: bigint;
+};
 
 export type SwapOptions = { recipient: Base58String | ErgoTreeHex; txFee: bigint };
 

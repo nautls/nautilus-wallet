@@ -13,7 +13,7 @@ import {
   IMPLEMENTOR_FEE,
   mintableFor
 } from "@/dapps/sigma-usd/quotes";
-import { ergPair, type NoRouteReason, type SwapVenue } from "./venue";
+import { ergPair, type NoRouteReason, type SwapQuote, type SwapVenue } from "./venue";
 
 const PROTOCOL_FEE = 0.02;
 const { stableCoinId, reserveCoinId } = SIGMA_USD_PARAMETERS.tokens;
@@ -47,8 +47,7 @@ export function sigmaUsdVenue(bank: SigmaUSDBank): SwapVenue {
     },
 
     plugin(quote, { recipient, txFee }) {
-      const buying = quote.fromTokenId === ERG_TOKEN_ID;
-      const coin = coinTypeOf(buying ? quote.toTokenId : quote.fromTokenId) as CoinType;
+      const { buying, coin } = coinOf(quote);
       const action = buying
         ? { mint: coin, amount: quote.amountOut }
         : { redeem: coin, amount: quote.amountIn };
@@ -57,8 +56,7 @@ export function sigmaUsdVenue(bank: SigmaUSDBank): SwapVenue {
     },
 
     fees(quote) {
-      const buying = quote.fromTokenId === ERG_TOKEN_ID;
-      const coin = coinTypeOf(buying ? quote.toTokenId : quote.fromTokenId) as CoinType;
+      const { buying, coin } = coinOf(quote);
       const coins = buying ? quote.amountOut : quote.amountIn;
       return [
         {
@@ -75,6 +73,14 @@ export function sigmaUsdVenue(bank: SigmaUSDBank): SwapVenue {
     }
   };
   return venue;
+}
+
+/** The coin a quote of this venue's mints or redeems, and which. */
+function coinOf(quote: SwapQuote): { buying: boolean; coin: CoinType } {
+  const pair = ergPair(quote);
+  const coin = pair && coinTypeOf(pair.tokenId);
+  if (!coin) throw new Error("Not a SigmaUSD quote");
+  return { buying: pair.buying, coin };
 }
 
 /** What the bank pays for `amountIn`, its fees and the network fee out. */

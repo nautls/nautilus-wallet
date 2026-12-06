@@ -1,7 +1,5 @@
 import type { NoRouteReason, SwapQuote, SwapRequest, SwapVenue } from "./venue";
 
-export type { NoRouteReason, SwapQuote as SwapRoute, SwapRequest, SwapVenue };
-
 /**
  * Every venue's quote for the request, best first: the one paying the most for `amountIn`, or
  * taking the least for at least `amountOut`.

@@ -20,13 +20,9 @@ import {
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import {
-  bestRoute,
-  noRouteReason,
-  type SwapRequest,
-  type SwapRoute
-} from "@/chains/ergo/swap/router";
+import { bestRoute, noRouteReason } from "@/chains/ergo/swap/router";
 import { createSwapTransaction, PriceChangedError } from "@/chains/ergo/swap/transactionFactory";
+import type { SwapQuote, SwapRequest } from "@/chains/ergo/swap/venue";
 import { SAFE_MAX_CHANGE_TOKEN_LIMIT } from "@/chains/ergo/transaction/builder";
 import { type BigNumber, bn, dbn, undecimalize } from "@/common/bigNumber";
 import { isErg } from "@/common/utils";
@@ -44,6 +40,9 @@ const MIN_BOX_VAL = dbn(MIN_BOX_VALUE, ERG_DECIMALS);
 const RECOMMENDED_FEE = dbn(SAFE_MIN_FEE_VALUE * 2, ERG_DECIMALS);
 const HIGH_PRICE_IMPACT = 0.05;
 const ERROR_ID = "swap-error";
+/** The smallest share a percentage shows with two decimals. */
+const MIN_SHOWN_PERCENT = 0.0001;
+const QUICK_PICKS = 6;
 
 const wallet = useWalletStore();
 const assets = useAssetsStore();
@@ -66,20 +65,15 @@ const isFeeBreakdownOpen = ref<string>();
 // known tokens' names are reserved, so they're needed whether those tokens are listed or not
 assets.loadMetadata([...KNOWN_TOKEN_IDS].filter((id) => !isErg(id)));
 
-/** Changes only when the listed tokens do, not at every pool update. */
-const listedKey = computed(() => [...listed.value.keys()].sort().join());
-watch(
-  listedKey,
-  () => {
-    const blocked = new Set(assets.blacklist);
-    assets.loadMetadata([...listed.value.keys()].filter((id) => !blocked.has(id)));
-  },
-  { immediate: true }
-);
-
 const allowedTokens = computed(() => {
   const blocked = new Set(assets.blacklist);
   return new Map([...listed.value].filter(([id]) => !blocked.has(id)));
+});
+
+/** Changes only when the allowed tokens do, not at every pool update. */
+const allowedKey = computed(() => [...allowedTokens.value.keys()].sort().join());
+watch(allowedKey, () => assets.loadMetadata([...allowedTokens.value.keys()]), {
+  immediate: true
 });
 
 /**
@@ -104,11 +98,11 @@ const KNOWN_METADATA = new Map(
   [ERG_INFO, SIGUSD_INFO, SIGSRV_INFO].map((info) => [info.tokenId, info.metadata])
 );
 
-function asset(tokenId: string): SelectableAsset {
+function asset(tokenId: string, balance?: BigNumber): SelectableAsset {
   return {
     tokenId,
     metadata: KNOWN_METADATA.get(tokenId) ?? assets.metadata.get(tokenId),
-    balance: wallet.balance.find((b) => b.tokenId === tokenId)?.balance ?? _0
+    balance: balance ?? wallet.balance.find((b) => b.tokenId === tokenId)?.balance ?? _0
   };
 }
 
@@ -127,7 +121,7 @@ const sellableTokenIds = computed(
 const fromAssets = computed(() =>
   wallet.balance
     .filter((b) => isErg(b.tokenId) || sellableTokenIds.value.has(b.tokenId))
-    .map((b) => asset(b.tokenId))
+    .map((b) => asset(b.tokenId, b.balance))
 );
 
 /**
@@ -135,7 +129,7 @@ const fromAssets = computed(() =>
  * pool's reserves aren't that either, as its price climbs as it drains.
  */
 function target(tokenId: string): SelectableAsset {
-  return { ...asset(tokenId), balance: HIDDEN_BALANCE };
+  return asset(tokenId, HIDDEN_BALANCE);
 }
 
 /** Deepest pool first, then by name. */
@@ -153,7 +147,6 @@ const toAssets = computed(() => {
 });
 
 /** The deepest markets, to pick from at a click until a token is picked. */
-const QUICK_PICKS = 6;
 const quickPicks = computed(() =>
   isErg(fromTokenId.value) && !toTokenId.value ? toAssets.value.slice(0, QUICK_PICKS) : []
 );
@@ -213,7 +206,7 @@ const request = computed((): SwapRequest | undefined => {
   return { ...pair, amountOut: udec(toInput.value, toDecimals.value) };
 });
 
-const route = computed((): SwapRoute | undefined => {
+const route = computed((): SwapQuote | undefined => {
   if (loading.value || !request.value) return;
   return bestRoute(request.value, venues.value);
 });
@@ -254,10 +247,6 @@ const rate = computed(() => {
 
 const priceImpact = computed(() => route.value && route.value.venue.priceImpact?.(route.value));
 
-/** What each of the venue's fees costs, in ERG. The network fee is set apart. */
-/** The smallest share a percentage shows with two decimals. */
-const MIN_SHOWN_PERCENT = 0.0001;
-
 const isHighImpact = computed(() => (priceImpact.value ?? 0) > HIGH_PRICE_IMPACT);
 
 const priceImpactLabel = computed(() => {
@@ -267,6 +256,7 @@ const priceImpactLabel = computed(() => {
     : format.number.percent(impact);
 });
 
+/** What each of the venue's fees costs, in ERG. The network fee is set apart. */
 const fees = computed(() =>
   route.value
     ? route.value.venue
@@ -304,7 +294,7 @@ const canFlip = computed(
 
 /** Swaps the assets, each typed amount staying with its asset. */
 function flip() {
-  if (!toTokenId.value || !canFlip.value) return;
+  if (!toTokenId.value) return;
   const from = fromTokenId.value;
   fromTokenId.value = toTokenId.value;
   toTokenId.value = from;
@@ -467,6 +457,16 @@ function udec(amount: BigNumber, decimals: number): bigint {
                     </TooltipTrigger>
                     <TooltipContent :collision-padding="16" class="max-w-60 text-pretty">
                       {{ t(`swap.fees.${fee.kind}Desc`) }}
+                      <template v-if="fee.waivedBelow">
+                        {{
+                          t("swap.fees.waivedBelow", {
+                            amount: format.number.namedCurrency(
+                              dbn(fee.waivedBelow, ERG_DECIMALS),
+                              "ERG"
+                            )
+                          })
+                        }}
+                      </template>
                     </TooltipContent>
                   </Tooltip>
                 </div>

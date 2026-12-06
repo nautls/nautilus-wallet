@@ -7,7 +7,8 @@ import {
   safeGetChangeAddress,
   setSelectionAndChangeStrategy
 } from "@/chains/ergo/transaction/builder";
-import { bestRoute, type SwapRequest, type SwapVenue } from "./router";
+import { bestRoute } from "./router";
+import type { SwapRequest, SwapVenue } from "./venue";
 
 export class PriceChangedError extends Error {
   constructor() {

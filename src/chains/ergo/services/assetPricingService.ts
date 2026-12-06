@@ -6,12 +6,12 @@ import {
   deepestPools,
   ERGODEX_POOL_TEMPLATE,
   LITHOS_POOL_TEMPLATE,
+  MIN_POOL_NANOERGS,
   parseErgoDexPool,
   parseLithosPool,
   type PoolReserves
 } from "../dexPools";
 
-const MIN_POOL_NANOERGS = 1_000n * 10n ** BigInt(ERG_DECIMALS);
 /** About 30 days of blocks. */
 const MAX_POOL_IDLE_BLOCKS = 30 * 720;
 

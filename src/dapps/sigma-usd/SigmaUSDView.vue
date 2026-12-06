@@ -42,7 +42,14 @@ import { AssetInfo, FeeSettings } from "@/types/internal";
 import { staticBigNumber } from "@/validators";
 import { useSigmaUsdBoxes } from "./useSigmaUsdBoxes";
 import { ERG_INFO, SIGSRV_INFO, SIGUSD_INFO } from "./metadata";
-import { bankAllows, createBank, ergAmountFor, mintableFor, redeemableFor } from "./quotes";
+import {
+  bankAllows,
+  coinTypeOf,
+  createBank,
+  ergAmountFor,
+  mintableFor,
+  redeemableFor
+} from "./quotes";
 import { createExchangeTransaction } from "./transactionFactory";
 
 const _0 = bn(0);
@@ -397,8 +404,7 @@ function getFee(feeType: FeeType, asset?: Asset, amount?: BigNumber): BigNumber 
 }
 
 function getCoinType(asset: AssetInfo | undefined): CoinType {
-  if (asset?.tokenId === SIGUSD_INFO.tokenId) return "stable";
-  else return "reserve";
+  return coinTypeOf(asset?.tokenId) ?? "reserve";
 }
 
 function udec(amount: BigNumber | undefined, decimals?: number): bigint {

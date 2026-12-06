@@ -7,9 +7,9 @@ import { createBank, mintableFor } from "@/dapps/sigma-usd/quotes";
 import snapshot from "../../../../tests/e2e/fixtures/data/sigmausd.json";
 import { ergoDexVenue, parseN2TPool, quoteSwap, type ErgoDexPool } from "./ergoDex";
 import poolBox from "./fixtures/ergoDexSigUsdPool.json";
-import { bestRoute, noRouteReason, quoteRoutes, type SwapRequest } from "./router";
+import { bestRoute, noRouteReason, quoteRoutes } from "./router";
 import { sigmaUsdVenue } from "./sigmaUsd";
-import type { NoRouteReason, SwapQuote, SwapVenue } from "./venue";
+import type { NoRouteReason, SwapQuote, SwapRequest, SwapVenue } from "./venue";
 
 const SIGUSD = "03faf2cb329f2e90d6d23b58d91bbb6c046aa143261cc21f52fbe2824bfcbf04";
 const SIGRSV = "003bd19d0187117f130b62e1bcab0939929ff5c7709f843c5c4dd158949285d0";

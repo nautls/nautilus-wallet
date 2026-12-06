@@ -2,17 +2,14 @@ import { computed, type Ref, shallowRef, watch } from "vue";
 import { SIGMA_USD_PARAMETERS } from "@fleet-sdk/ageusd-plugin";
 import type { Amount, Box } from "@fleet-sdk/common";
 import { useRelayStore } from "@/stores/relayStore";
-import { ERGODEX_POOL_TEMPLATE } from "@/chains/ergo/dexPools";
+import { deepestPools, ERGODEX_POOL_TEMPLATE, MIN_POOL_NANOERGS } from "@/chains/ergo/dexPools";
 import { ergoDexVenue, parseN2TPool, type ErgoDexPool } from "@/chains/ergo/swap/ergoDex";
 import { sigmaUsdVenue } from "@/chains/ergo/swap/sigmaUsd";
 import type { SwapVenue } from "@/chains/ergo/swap/venue";
-import { ERG_DECIMALS, ERG_TOKEN_ID } from "@/constants/ergo";
+import { ERG_TOKEN_ID } from "@/constants/ergo";
 import { createBank } from "@/dapps/sigma-usd/quotes";
 import { useSigmaUsdBoxes } from "@/dapps/sigma-usd/useSigmaUsdBoxes";
 import { assetIconMap } from "@/mappers/assetIconMap";
-
-/** A token is only offered to buy once one of its pools holds this much ERG. */
-const MIN_LISTED_POOL_NANOERGS = 1_000n * 10n ** BigInt(ERG_DECIMALS);
 
 /** Tokens the wallet ships an icon for: they keep their names against any other token. */
 export const KNOWN_TOKEN_IDS: ReadonlySet<string> = new Set([ERG_TOKEN_ID, ...assetIconMap.keys()]);
@@ -33,15 +30,16 @@ export function useSwapSources(): {
   const ergoDex = useErgoDexPools();
   const sigmaUsd = useSigmaUsdBank();
   const venues = computed(() => [...ergoDex.venues.value, ...sigmaUsd.venues.value]);
+  const listed = computed(() => new Map([...sigmaUsd.listed, ...ergoDex.listed.value]));
   const loading = computed(() => ergoDex.loading.value || sigmaUsd.loading.value);
 
-  return { venues, listed: ergoDex.listed, loading };
+  return { venues, listed, loading };
 }
 
 /** Every ErgoDEX ERG/token pool, and the tokens deep enough to list. */
 function useErgoDexPools() {
   const relayStore = useRelayStore();
-  const pools = shallowRef<ErgoDexPool[]>([]);
+  const venues = shallowRef<SwapVenue[]>([]);
   /** Ranks listings: a pending tx could pad a pool for as long as it takes to be listed. */
   const confirmedPools = shallowRef<ErgoDexPool[]>([]);
   const poolsSettled = shallowRef(false);
@@ -49,11 +47,13 @@ function useErgoDexPools() {
   watch(
     () => relayStore.relay,
     (relay, _, onCleanup) => {
-      pools.value = [];
+      venues.value = [];
       confirmedPools.value = [];
       poolsSettled.value = false;
       if (!relay) return;
 
+      // each message holds every pool, though few changed: those that didn't are parsed once
+      let parsed = new Map<string, ParsedPool>();
       // not `relayStore.follow`: its checkpoint for this key belongs to the asset pricing, which
       // follows the confirmed pools only
       const subscription = relay.subscribe({ template: ERGODEX_POOL_TEMPLATE });
@@ -61,32 +61,39 @@ function useErgoDexPools() {
         if (phase !== "snapshot" && phase !== "catching_up") poolsSettled.value = true;
         if (phase !== "live" || !boxes) return;
 
-        pools.value = uniquePools(boxes.spendable);
-        confirmedPools.value = uniquePools(boxes.confirmed);
+        const seen = new Map<string, ParsedPool>();
+        const parse = (box: Box<Amount>) => {
+          const known = seen.get(box.boxId) ?? parsed.get(box.boxId) ?? parsePool(box);
+          seen.set(box.boxId, known);
+          return known;
+        };
+        venues.value = uniquePools(boxes.spendable, parse).map(({ venue }) => venue);
+        confirmedPools.value = uniquePools(boxes.confirmed, parse).map(({ pool }) => pool);
+        parsed = seen;
       });
       onCleanup(() => subscription.close());
     },
     { immediate: true }
   );
 
-  const listed = computed(() => {
-    const bankCoins = [
-      SIGMA_USD_PARAMETERS.tokens.stableCoinId,
-      SIGMA_USD_PARAMETERS.tokens.reserveCoinId
-    ];
-    const depths = new Map(bankCoins.map((id) => [id, 0n]));
-    for (const pool of confirmedPools.value) {
-      if (pool.nanoErgs < MIN_LISTED_POOL_NANOERGS) continue;
-      if (pool.nanoErgs > (depths.get(pool.tokenId) ?? 0n)) depths.set(pool.tokenId, pool.nanoErgs);
-    }
-    return depths;
-  });
+  const listed = computed(
+    () =>
+      new Map(
+        [...deepestPools(confirmedPools.value, MIN_POOL_NANOERGS)].map(([id, pool]) => [
+          id,
+          pool.nanoErgs
+        ])
+      )
+  );
 
-  return {
-    venues: computed(() => pools.value.map(ergoDexVenue)),
-    listed,
-    loading: computed(() => !poolsSettled.value)
-  };
+  return { venues, listed, loading: computed(() => !poolsSettled.value) };
+}
+
+type ParsedPool = { pool: ErgoDexPool; venue: SwapVenue } | undefined;
+
+function parsePool(box: Box<Amount>): ParsedPool {
+  const pool = parseN2TPool(box);
+  return pool && { pool, venue: ergoDexVenue(pool) };
 }
 
 function useSigmaUsdBank() {
@@ -96,7 +103,12 @@ function useSigmaUsdBank() {
       ? [sigmaUsdVenue(createBank(bankBox.value, oracleBox.value))]
       : []
   );
-  return { venues, loading };
+  // the bank fills any amount it allows, whatever its reserves
+  const listed = [
+    SIGMA_USD_PARAMETERS.tokens.stableCoinId,
+    SIGMA_USD_PARAMETERS.tokens.reserveCoinId
+  ].map((id) => [id, 0n] as const);
+  return { venues, listed, loading };
 }
 
 /**
@@ -151,11 +163,14 @@ function normalize(name: string | undefined): string | undefined {
  * its confirmed box and the pending successor are listed. Confirmed boxes come first, and only
  * they are still spendable then.
  */
-function uniquePools(boxes: readonly Box<Amount>[]): ErgoDexPool[] {
-  const byNft = new Map<string, ErgoDexPool>();
+function uniquePools(
+  boxes: readonly Box<Amount>[],
+  parse: (box: Box<Amount>) => ParsedPool
+): NonNullable<ParsedPool>[] {
+  const byNft = new Map<string, NonNullable<ParsedPool>>();
   for (const box of boxes) {
-    const pool = parseN2TPool(box);
-    if (pool && !byNft.has(box.assets[0].tokenId)) byNft.set(box.assets[0].tokenId, pool);
+    const parsed = parse(box);
+    if (parsed && !byNft.has(box.assets[0].tokenId)) byNft.set(box.assets[0].tokenId, parsed);
   }
   return [...byNft.values()];
 }
