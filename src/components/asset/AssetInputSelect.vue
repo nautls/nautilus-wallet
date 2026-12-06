@@ -28,9 +28,10 @@ interface Props {
   invalid?: boolean;
   describedBy?: string;
   label?: string;
+  fiatToggle?: boolean;
 }
 
-const props = defineProps<Props>();
+const props = withDefaults(defineProps<Props>(), { fiatToggle: true });
 
 const emits = defineEmits<{
   (e: "update:selectedAsset", payload: SelectableAsset): void;
@@ -52,6 +53,7 @@ const amount = useVModel(props, "amount", emits, { passive: true });
     :reserved-amount="props.reservedAmount"
     :disabled="!selectedAsset || props.disabled"
     :asset="selectedAsset ?? EMPTY_ASSET"
+    :fiat-toggle="props.fiatToggle"
     class="gap-2 px-4 py-3"
   >
     <template #asset="{ asset, baseCurrencyName }">

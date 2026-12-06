@@ -59,6 +59,7 @@ function flip() {
       v-model:selected-asset="toAsset"
       :label="t('swap.youReceive')"
       :assets="props.toAssets"
+      :fiat-toggle="false"
       :loading="props.loading"
       :disabled="props.disabled"
       :invalid="props.invalidField === 'to'"

@@ -39,6 +39,8 @@ interface Props {
   minAmount?: BigNumber;
   class?: HTMLAttributes["class"];
   inputClass?: HTMLAttributes["class"];
+  /** Whether the amount can be typed in fiat. */
+  fiatToggle?: boolean;
 }
 
 const MAX_ASSET_NAME_LEN = 16;
@@ -52,7 +54,8 @@ const props = withDefaults(defineProps<Props>(), {
   reservedAmount: undefined,
   minAmount: undefined,
   class: undefined,
-  inputClass: undefined
+  inputClass: undefined,
+  fiatToggle: true
 });
 
 let basePrecision = props.asset.metadata?.decimals ?? 0;
@@ -118,7 +121,7 @@ function convert(value: BigNumber | undefined | null, to: "base" | "denom" | "au
   fiatPrecision = getPrecision(assetPrice);
 
   return to === "denom"
-    ? value.times(assetPrice).decimalPlaces(fiatPrecision, BigNumber.ROUND_UP)
+    ? value.times(assetPrice).decimalPlaces(fiatPrecision, BigNumber.ROUND_HALF_UP)
     : value.dividedBy(assetPrice);
 }
 
@@ -318,19 +321,24 @@ function tokenRate(tokenId: string): number {
 
       <div class="flex flex-row gap-2 select-none">
         <div class="text-muted-foreground flex grow flex-row items-center gap-1 text-xs">
-          <Button
-            v-if="isConvertible"
-            :disabled="props.disabled"
-            type="button"
-            tabindex="-1"
-            variant="minimal"
-            size="condensed"
-            class="gap-1 text-xs [&_svg]:size-3"
-            @click="toggleDenominating"
-          >
-            <span>{{ formattedDenom }} {{ denomCurrencyName }}</span>
-            <ArrowDownUpIcon class="size-3"
-          /></Button>
+          <template v-if="isConvertible">
+            <Button
+              v-if="props.fiatToggle"
+              :disabled="props.disabled"
+              type="button"
+              tabindex="-1"
+              variant="minimal"
+              size="condensed"
+              class="gap-1 text-xs [&_svg]:size-3"
+              @click="toggleDenominating"
+            >
+              <span>{{ formattedDenom }} {{ denomCurrencyName }}</span>
+              <ArrowDownUpIcon class="size-3"
+            /></Button>
+            <span v-else :class="disabled && 'opacity-50'"
+              >{{ formattedDenom }} {{ denomCurrencyName }}</span
+            >
+          </template>
           <span v-else :class="disabled && 'opacity-50'">{{ t("asset.noConversionRate") }}</span>
         </div>
 
