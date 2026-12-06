@@ -26,6 +26,20 @@ test.describe("dApps", () => {
     await expect(popup.page.getByRole("button", { name: "Native Tokens" })).toBeVisible();
   });
 
+  test("goes back to the list from a dApp", async ({ popup }) => {
+    const page = popup.page;
+    const breadcrumb = page.getByRole("navigation", { name: "Breadcrumb" });
+    await expect(breadcrumb).toHaveCount(0);
+
+    await page.getByRole("button", { name: "Native Tokens" }).click();
+    await expect(breadcrumb.locator('[aria-current="page"]')).toHaveText("Native Tokens");
+    await expect(popup.navLink("dapps")).toHaveAttribute("aria-current", "page");
+
+    await breadcrumb.getByRole("link", { name: "dApps" }).click();
+    await expect(page).toHaveURL(/#\/dapps$/);
+    await expect(page.getByRole("button", { name: "Wallet Optimizer" })).toBeVisible();
+  });
+
   test.describe("native tokens", () => {
     test("mints an EIP-4 token to the wallet", async ({ popup, chain }) => {
       const page = popup.page;

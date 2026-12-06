@@ -1,6 +1,7 @@
 {
   "common": {
     "cancel": "Cancel",
+    "breadcrumb": "Breadcrumb",
     "search": "Search",
     "copy": "Copy",
     "copied": "Copied",
