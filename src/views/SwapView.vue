@@ -451,6 +451,7 @@ function udec(amount: BigNumber, decimals: number): bigint {
                   }}</span>
                   <Tooltip>
                     <TooltipTrigger
+                      :data-swap-fee-info="fee.kind"
                       class="text-muted-foreground hover:text-foreground cursor-default"
                     >
                       <InfoIcon class="size-3.5" />

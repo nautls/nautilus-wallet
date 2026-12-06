@@ -36,6 +36,17 @@ describe("mintableFor", () => {
     expect(ergAmountFor(bank, "minting", coin, coins, TX_FEE)).toBeLessThanOrEqual(budget);
     expect(ergAmountFor(bank, "minting", coin, coins + 1n, TX_FEE)).toBeGreaterThan(budget);
   });
+
+  it.each([undefined, 500_000_000n, 20_000_000n])("never goes over budget at rate %s", (rate) => {
+    const bank = bankAt(rate);
+    for (const coin of ["stable", "reserve"] as const) {
+      for (let budget = ERG / 10n; budget < 3n * ERG; budget += 1_234_567n) {
+        const coins = mintableFor(bank, coin, budget, TX_FEE);
+        expect(ergAmountFor(bank, "minting", coin, coins, TX_FEE)).toBeLessThanOrEqual(budget);
+        expect(ergAmountFor(bank, "minting", coin, coins + 1n, TX_FEE)).toBeGreaterThan(budget);
+      }
+    }
+  });
 });
 
 describe("bankAllows", () => {

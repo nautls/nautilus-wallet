@@ -42,22 +42,24 @@ export function mintableFor(
   nanoErgs: bigint,
   txFee: bigint
 ): bigint {
-  const p = coin === "stable" ? bank.stableCoinPrice : bank.reserveCoinPrice;
+  const affordable = (coins: bigint) =>
+    bank.getMintingCostFor(coins, coin, "total", txFee) <= nanoErgs;
 
+  // cost(low) fits the budget and cost(high) doesn't
   let low = 0n;
-  let high = nanoErgs;
-  let mid = 0n;
-
-  while (low <= high) {
-    mid = low + (high - low) / 2n;
-    const c = bank.getMintingCostFor(mid / p, coin, "total", txFee);
-
-    if (c === nanoErgs || (c < nanoErgs && c + p > nanoErgs)) return mid / p;
-    if (c < nanoErgs) low = mid + 1n;
-    else high = mid - 1n;
+  let high = 1n;
+  while (affordable(high)) {
+    low = high;
+    high *= 2n;
   }
 
-  return mid / p;
+  while (high - low > 1n) {
+    const mid = (low + high) / 2n;
+    if (affordable(mid)) low = mid;
+    else high = mid;
+  }
+
+  return low;
 }
 
 /** The coins to redeem to get `nanoErgs`, all fees included. */
