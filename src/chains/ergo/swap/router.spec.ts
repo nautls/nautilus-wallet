@@ -68,8 +68,10 @@ describe("routing across ErgoDEX and SigmaUSD", () => {
     const route = bestRoute(buy(SIGUSD, 10n * ERG), venues([cheap], bank));
 
     expect(route).toMatchObject(through(cheap));
-    expect(route?.amountOut).toBe(quoteSwap(cheap, "ergToToken", 10n * ERG));
-    expect(route?.amountOut).toBeGreaterThan(mintableFor(bank, "stable", 10n * ERG, 0n));
+    // the network fee, then its 1% service fee, come out of the ERG first
+    const net = 10n * ERG - TX_FEE;
+    expect(route?.amountOut).toBe(quoteSwap(cheap, "ergToToken", net - net / 100n));
+    expect(route?.amountOut).toBeGreaterThan(mintableFor(bank, "stable", 10n * ERG, TX_FEE));
   });
 
   it("takes the bank when it pays more than the pool", () => {
@@ -78,7 +80,7 @@ describe("routing across ErgoDEX and SigmaUSD", () => {
     const route = bestRoute(buy(SIGUSD, 10n * ERG), venues([dear], bank));
 
     expect(route).toMatchObject({ venue: { kind: "sigmausd" }, toTokenId: SIGUSD });
-    expect(route?.amountOut).toBe(mintableFor(bank, "stable", 10n * ERG, 0n));
+    expect(route?.amountOut).toBe(mintableFor(bank, "stable", 10n * ERG, TX_FEE));
   });
 
   it("takes the pool that pays the most", () => {
@@ -89,12 +91,14 @@ describe("routing across ErgoDEX and SigmaUSD", () => {
     expect(route).toMatchObject(through(deep));
   });
 
-  it("compares redemptions net of the network fee", () => {
+  it("compares what reaches the wallet", () => {
     const dear = pool(100_000n * ERG, (200_000n * ERG) / PRICE);
     const routes = quoteRoutes(sell(SIGUSD, 10_000n), venues([dear], bank));
 
     expect(routes.map((r) => r.venue.kind)).toEqual(["sigmausd", "ergodex"]);
-    expect(routes[0].amountOut).toBe(bank.getRedeemingAmountFor(10_000n, "stable", "total", 0n));
+    expect(routes[0].amountOut).toBe(
+      bank.getRedeemingAmountFor(10_000n, "stable", "total", TX_FEE)
+    );
   });
 
   it("leaves out the bank when the reserve ratio blocks the trade", () => {
@@ -142,7 +146,7 @@ describe("bestRoute for an output", () => {
 
     const viaBank = bestRoute(want(ERG_TOKEN_ID, SIGUSD, 1_000n), venues([dear], bank));
     expect(viaBank).toMatchObject({ venue: { kind: "sigmausd" }, amountOut: 1_000n });
-    expect(viaBank?.amountIn).toBe(bank.getMintingCostFor(1_000n, "stable", "total", 0n));
+    expect(viaBank?.amountIn).toBe(bank.getMintingCostFor(1_000n, "stable", "total", TX_FEE));
   });
 
   it("redeems the fewest coins that pay enough", () => {
@@ -152,7 +156,7 @@ describe("bestRoute for an output", () => {
     expect(route).toMatchObject({ venue: { kind: "sigmausd" } });
     const coins = route?.amountIn ?? 0n;
     expect(route?.amountOut).toBeGreaterThanOrEqual(wanted);
-    expect(bank.getRedeemingAmountFor(coins - 1n, "stable", "total", 0n)).toBeLessThan(wanted);
+    expect(bank.getRedeemingAmountFor(coins - 1n, "stable", "total", TX_FEE)).toBeLessThan(wanted);
   });
 
   it("finds nothing past what the sources hold", () => {
@@ -207,7 +211,8 @@ describe("router", () => {
           ? { venue, ...request, amountIn: 0n, amountOut: 0n, ...answer }
           : answer,
       plugin: () => () => undefined,
-      label: () => ({ key: "fake", fees: {} })
+      name: "Fake",
+      fees: () => []
     };
     return venue;
   }

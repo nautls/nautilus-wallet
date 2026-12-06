@@ -79,7 +79,9 @@ describe("createSwapTransaction", () => {
   it("swaps through an ErgoDEX pool", async () => {
     chain.addParty(ERGODEX_N2T_POOL_TREE, "pool").addUTxOs(poolBox);
     const pool = parsed();
-    const quote = quoteSwap(pool, "ergToToken", 10n * ERG) as bigint;
+    // the network and service fees come out of the 10 ERG
+    const net = 10n * ERG - TX_FEE;
+    const quote = quoteSwap(pool, "ergToToken", net - net / 100n) as bigint;
 
     const tx = await createSwapTransaction(
       { fromTokenId: ERG_TOKEN_ID, toTokenId: SIGUSD, amountIn: 10n * ERG, txFee: TX_FEE },
@@ -89,7 +91,7 @@ describe("createSwapTransaction", () => {
 
     expect(chain.execute(tx, { signers: [user] })).toBe(true);
     expect(user.balance.tokens).toEqual([{ tokenId: SIGUSD, amount: quote }]);
-    expect(user.balance.nanoergs).toBe(100n * ERG - 10n * ERG - TX_FEE);
+    expect(user.balance.nanoergs).toBe(100n * ERG - 10n * ERG);
   });
 
   it("mints through the SigmaUSD bank", async () => {
@@ -112,7 +114,7 @@ describe("createSwapTransaction", () => {
   });
 
   it.each(["ergodex", "sigmausd"] as const)(
-    "sells SigUSD for ERG through %s, net of the network fee",
+    "sells SigUSD for ERG through %s, paying exactly the quote",
     async (kind) => {
       user.addBalance({ tokens: [{ tokenId: SIGUSD, amount: 10_000n }] });
       mocks.boxes = user.utxos.toArray();
@@ -138,7 +140,7 @@ describe("createSwapTransaction", () => {
 
       expect(chain.execute(tx, { signers: [user] })).toBe(true);
       expect(user.balance.tokens).toEqual([]);
-      expect(user.balance.nanoergs - before).toBe((route?.amountOut ?? 0n) - TX_FEE);
+      expect(user.balance.nanoergs - before).toBe(route?.amountOut);
     }
   );
 
@@ -158,7 +160,7 @@ describe("createSwapTransaction", () => {
 
     expect(chain.execute(tx, { signers: [user] })).toBe(true);
     expect(user.balance.tokens[0].amount).toBeGreaterThanOrEqual(1_234n);
-    expect(user.balance.nanoergs).toBe(100n * ERG - amountIn - TX_FEE);
+    expect(user.balance.nanoergs).toBe(100n * ERG - amountIn);
   });
 
   it("refuses to build when an exact amount got dearer", async () => {

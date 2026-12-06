@@ -14,6 +14,8 @@ import {
   parseN2TPool,
   quoteSwap,
   quoteSwapInput,
+  SERVICE_FEE,
+  serviceFeeOn,
   swapFailure,
   type ErgoDexPool,
   type SwapDirection
@@ -208,23 +210,85 @@ describe("ergoDexVenue", () => {
     amountIn,
     txFee: RECOMMENDED_MIN_FEE_VALUE
   });
+  const sell = (amountIn: bigint) => ({
+    fromTokenId: SIGUSD,
+    toTokenId: ERG_TOKEN_ID,
+    amountIn,
+    txFee: RECOMMENDED_MIN_FEE_VALUE
+  });
 
   it("is named by its pool's NFT and trades its token against ERG", () => {
     expect(venue.id).toBe(poolBox.assets[0].tokenId);
     expect(venue.pairs).toEqual([[ERG_TOKEN_ID, SIGUSD]]);
-    expect(venue.label()).toEqual({ key: "swap.ergoDex", fees: { fee: 0.005 } });
+    expect(venue.name).toBe("ErgoDEX");
+  });
+
+  it("takes a 1% service fee on the ERG side, waived when it couldn't fill a box", () => {
+    expect(serviceFeeOn(ERG)).toBe(ERG / 100n);
+    expect(serviceFeeOn(100_000_000n)).toBe(1_000_000n);
+    expect(serviceFeeOn(99_999_999n)).toBe(0n);
+
+    const quoted = venue.quote(buy(ERG));
+    // a cent pays about 0.06 ERG, too little to take a fee from
+    const waived = venue.quote(sell(1n));
+    if (typeof quoted !== "object" || typeof waived !== "object") throw new Error("no quote");
+    // both come out of what's left once the network fee is
+    const net = ERG - RECOMMENDED_MIN_FEE_VALUE;
+    const service = serviceFeeOn(net);
+    expect(venue.fees(quoted)).toEqual([
+      { kind: "pool", share: 0.005, nanoErgs: ((net - service) * 5n) / 1000n },
+      { kind: "service", share: 0.01, nanoErgs: service }
+    ]);
+    expect(venue.fees(waived).map((f) => f.kind)).toEqual(["pool"]);
+  });
+
+  it("tells what each fee costs a seller in ERG", () => {
+    const quote = venue.quote(sell(10_000n));
+    if (typeof quote !== "object") throw new Error("no quote");
+    const [poolFee, serviceFee] = venue.fees(quote);
+
+    // with every fee added back, it's what a pool without a fee would pay
+    const feeless = quoteSwap({ ...parsed(), feeNum: 1000n }, "tokenToErg", 10_000n) as bigint;
+    const fees = poolFee.nanoErgs + serviceFee.nanoErgs + RECOMMENDED_MIN_FEE_VALUE;
+    expect(quote.amountOut + fees).toBe(feeless);
+    const poolOut = quote.amountOut + serviceFee.nanoErgs + RECOMMENDED_MIN_FEE_VALUE;
+    expect(serviceFee.nanoErgs).toBe(serviceFeeOn(poolOut));
   });
 
   it("quotes either way, and says why it can't", () => {
+    // the network fee, then the service fee, come out of the ERG side
+    const net = ERG - RECOMMENDED_MIN_FEE_VALUE;
     expect(venue.quote(buy(ERG))).toMatchObject({
       venue,
       amountIn: ERG,
-      amountOut: quoteSwap(parsed(), "ergToToken", ERG)
+      amountOut: quoteSwap(parsed(), "ergToToken", net - serviceFeeOn(net))
     });
-    expect(venue.quote({ ...buy(0n), amountIn: undefined, amountOut: 100n })).toMatchObject({
-      amountIn: quoteSwapInput(parsed(), "ergToToken", 100n),
-      amountOut: 100n
+
+    const poolOut = quoteSwap(parsed(), "tokenToErg", 10_000n) as bigint;
+    expect(venue.quote({ ...sell(10_000n) })).toMatchObject({
+      amountOut: poolOut - serviceFeeOn(poolOut) - RECOMMENDED_MIN_FEE_VALUE
     });
+    // a sale the network fee eats up: a token worth a millionth of an ERG
+    const cheap = ergoDexVenue(parsed(withReserves(1_000n * ERG, 1_000_000_000n)));
+    expect(cheap.quote(sell(100n))).toBe("tooSmall");
+    expect(venue.quote(buy(RECOMMENDED_MIN_FEE_VALUE))).toBe("tooSmall");
+
+    // the least ERG that, once the fees are out, still buys 100 cents
+    const needed = quoteSwapInput(parsed(), "ergToToken", 100n) as bigint;
+    const exact = venue.quote({ ...buy(0n), amountIn: undefined, amountOut: 100n });
+    if (typeof exact !== "object") throw new Error("no quote");
+    expect(exact.amountOut).toBeGreaterThanOrEqual(100n);
+    const traded = exact.amountIn - RECOMMENDED_MIN_FEE_VALUE;
+    expect(traded - serviceFeeOn(traded)).toBeGreaterThanOrEqual(needed);
+    expect(traded - 1n - serviceFeeOn(traded - 1n)).toBeLessThan(needed);
+
+    // the fewest cents that, once the fee is out of the ERG, pay 5 ERG
+    const wanted = 5n * ERG;
+    const selling = venue.quote({ ...sell(0n), amountIn: undefined, amountOut: wanted });
+    if (typeof selling !== "object") throw new Error("no quote");
+    expect(selling.amountOut).toBeGreaterThanOrEqual(wanted);
+    const fewer = venue.quote(sell(selling.amountIn - 1n));
+    expect(typeof fewer === "object" && fewer.amountOut).toBeLessThan(wanted);
     expect(venue.quote(buy(1_000n))).toBe("tooSmall");
     expect(venue.quote({ ...buy(0n), amountIn: undefined, amountOut: POOL_SIGUSD })).toBe(
       "tooLarge"
@@ -232,15 +296,19 @@ describe("ergoDexVenue", () => {
     expect(venue.quote({ ...buy(ERG), toTokenId: "ab".repeat(32) })).toBeUndefined();
   });
 
-  it("tells the price impact, its fee aside", () => {
-    // large enough for rounding to a whole cent not to count
-    const small = venue.quote(buy(100n * ERG));
-    const large = venue.quote(buy(10_000n * ERG));
-    if (typeof small !== "object" || typeof large !== "object") throw new Error("no quote");
+  it("tells the price impact, its fee and rounding aside", () => {
+    const impact = (amountIn: bigint) => {
+      const quote = venue.quote(buy(amountIn));
+      if (typeof quote !== "object") throw new Error("no quote");
+      return venue.priceImpact?.(quote) ?? NaN;
+    };
 
-    expect(venue.priceImpact?.(small)).toBeLessThan(0.002);
+    // 1 ERG buys about 15.4 cents, paid as 15: that rounding isn't impact
+    expect(impact(ERG)).toBeLessThan(0.00001);
+    expect(impact(ERG)).toBeLessThan(impact(10n * ERG));
+    expect(impact(10n * ERG)).toBeLessThan(impact(1_000n * ERG));
     // a trade the size of a fifteenth of the pool moves its price by about as much
-    expect(venue.priceImpact?.(large)).toBeCloseTo(0.06, 2);
+    expect(impact(10_000n * ERG)).toBeCloseTo(0.06, 2);
   });
 
   it("makes a swap that pays its own network fee", () => {
@@ -259,6 +327,11 @@ describe("ergoDexVenue", () => {
       .toEIP12Object();
 
     expect(chain.execute(tx, { signers: [user] })).toBe(true);
-    expect(user.balance.nanoergs).toBe(ERG - RECOMMENDED_MIN_FEE_VALUE);
+    // the network fee is in the 1 ERG spent
+    expect(user.balance.nanoergs).toBe(ERG);
+    const feeTree = ErgoAddress.decode(SERVICE_FEE.address).ergoTree;
+    expect(tx.outputs.find((o) => o.ergoTree === feeTree)?.value).toBe(
+      serviceFeeOn(ERG - RECOMMENDED_MIN_FEE_VALUE).toString()
+    );
   });
 });

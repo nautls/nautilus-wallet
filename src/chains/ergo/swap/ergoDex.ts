@@ -2,7 +2,8 @@ import type { Amount, Base58String, Box, ErgoTreeHex } from "@fleet-sdk/common";
 import { OutputBuilder, SAFE_MIN_BOX_VALUE, type FleetPlugin } from "@fleet-sdk/core";
 import { parse } from "@fleet-sdk/serializer";
 import { ERG_TOKEN_ID } from "@/constants/ergo";
-import { ergPair, type SwapQuote, type SwapVenue } from "./venue";
+import { IMPLEMENTOR_FEE } from "@/dapps/sigma-usd/quotes";
+import { ergPair, type SwapFee, type SwapQuote, type SwapVenue } from "./venue";
 
 /**
  * ErgoDEX v1 ERG/token pool, constants included. Matching the whole tree, not only the template,
@@ -143,61 +144,133 @@ export function ErgoDexSwapPlugin(pool: ErgoDexPool, swap: ErgoDexSwap): FleetPl
   };
 }
 
-/** Trades through one pool, quoted at its current reserves. */
+/**
+ * The wallet's fee on ErgoDEX swaps, on the ERG side of the trade: out of what the buyer spends
+ * or what the seller gets. Waived when it couldn't fill a box of its own.
+ */
+export const SERVICE_FEE = { share: 1n, of: 100n, address: IMPLEMENTOR_FEE.address };
+
+export function serviceFeeOn(nanoErgs: bigint): bigint {
+  const fee = (nanoErgs * SERVICE_FEE.share) / SERVICE_FEE.of;
+  return fee < SAFE_MIN_BOX_VALUE ? 0n : fee;
+}
+
+/** The least ERG that leaves at least `net` once the service fee is taken out. */
+function grossOf(net: bigint): bigint {
+  // under the waiver nothing is taken, and over it no smaller amount leaves enough
+  if (serviceFeeOn(net) === 0n) return net;
+
+  const keep = SERVICE_FEE.of - SERVICE_FEE.share;
+  let gross = (net * SERVICE_FEE.of + keep - 1n) / keep;
+  while (gross - 1n - serviceFeeOn(gross - 1n) >= net) gross--;
+  return gross;
+}
+
+type Trade = Pick<SwapQuote, "fromTokenId" | "amountIn" | "txFee">;
+
+/** Trades through one pool, quoted at its current reserves, its service fee included. */
 export function ergoDexVenue(pool: ErgoDexPool): SwapVenue {
+  /**
+   * What the pool takes and pays for the swapper's `amountIn`, the service fee, and what reaches
+   * the swapper once that and the network fee are out of the ERG side.
+   */
+  function forward({ fromTokenId, amountIn, txFee }: Trade) {
+    const buying = fromTokenId === ERG_TOKEN_ID;
+    const direction: SwapDirection = buying ? "ergToToken" : "tokenToErg";
+    const tooSmall = { failure: "tooSmall" as const };
+
+    const afterNetworkFee = buying ? amountIn - txFee : amountIn;
+    if (afterNetworkFee <= 0n) return tooSmall;
+    const serviceIn = buying ? serviceFeeOn(afterNetworkFee) : 0n;
+    const poolIn = afterNetworkFee - serviceIn;
+
+    const poolOut = quoteSwap(pool, direction, poolIn);
+    if (poolOut === undefined) return { failure: swapFailure(pool, direction, poolIn) };
+    if (buying) return { direction, poolIn, poolOut, service: serviceIn, amountOut: poolOut };
+
+    const service = serviceFeeOn(poolOut);
+    const amountOut = poolOut - service - txFee;
+    // a sale the fees eat up would cost ERG instead of paying it
+    if (amountOut <= 0n) return tooSmall;
+    return { direction, poolIn, poolOut, service, amountOut };
+  }
+
   const venue: SwapVenue = {
     id: pool.box.assets[0].tokenId,
     kind: "ergodex",
+    name: "ErgoDEX",
     pairs: [[ERG_TOKEN_ID, pool.tokenId]],
 
     quote(request) {
       const pair = ergPair(request);
       if (pair?.tokenId !== pool.tokenId) return;
-      const direction: SwapDirection = pair.buying ? "ergToToken" : "tokenToErg";
 
-      if (request.amountOut === undefined) {
-        const { amountIn } = request;
-        const amountOut = quoteSwap(pool, direction, amountIn);
-        if (amountOut === undefined) return swapFailure(pool, direction, amountIn);
-        return { ...request, venue, amountIn, amountOut };
+      let amountIn = request.amountIn;
+      if (request.amountOut !== undefined) {
+        // a wanted output is never too small for a pool: one unit out has a price
+        const input = pair.buying
+          ? quoteSwapInput(pool, "ergToToken", request.amountOut)
+          : quoteSwapInput(pool, "tokenToErg", grossOf(request.amountOut + request.txFee));
+        if (input === undefined) return "tooLarge";
+        amountIn = pair.buying ? grossOf(input) + request.txFee : input;
       }
+      if (amountIn === undefined) return;
 
-      // a wanted output is never too small for a pool: one unit out has a price
-      const amountIn = quoteSwapInput(pool, direction, request.amountOut);
-      const amountOut = amountIn === undefined ? undefined : quoteSwap(pool, direction, amountIn);
-      if (amountIn === undefined || amountOut === undefined) return "tooLarge";
-      return { ...request, venue, amountIn, amountOut };
+      const trade = forward({ ...request, amountIn });
+      if ("failure" in trade) return request.amountOut === undefined ? trade.failure : "tooLarge";
+      return { ...request, venue, amountIn, amountOut: trade.amountOut };
     },
 
     plugin(quote, { recipient, txFee }) {
-      const direction = directionOf(quote);
-      const { amountIn, amountOut } = quote;
-      const swap = ErgoDexSwapPlugin(pool, { direction, amountIn, amountOut, recipient });
+      const trade = forward({ ...quote, txFee });
+      if ("failure" in trade) throw new Error("The pool can't make this trade");
+
+      const { direction, poolIn, poolOut, service } = trade;
+      const swap = ErgoDexSwapPlugin(pool, {
+        direction,
+        amountIn: poolIn,
+        amountOut: poolOut,
+        recipient
+      });
       return (context) => {
         swap(context);
+        if (service > 0n) context.addOutputs(new OutputBuilder(service, SERVICE_FEE.address));
         context.setFee(txFee);
       };
     },
 
-    label: () => ({
-      key: "swap.ergoDex",
-      fees: { fee: Number(FEE_DENOM - pool.feeNum) / Number(FEE_DENOM) }
-    }),
+    fees(quote) {
+      const trade = forward(quote);
+      if ("failure" in trade) return [];
+
+      const buying = trade.direction === "ergToToken";
+      const fees: SwapFee[] = [
+        {
+          kind: "pool",
+          share: Number(FEE_DENOM - pool.feeNum) / Number(FEE_DENOM),
+          // when selling, the fee is taken in the token: what it costs is the ERG it would fetch
+          nanoErgs: buying
+            ? (trade.poolIn * (FEE_DENOM - pool.feeNum)) / FEE_DENOM
+            : maxOut({ ...pool, feeNum: FEE_DENOM }, "tokenToErg", trade.poolIn) - trade.poolOut
+        }
+      ];
+
+      if (trade.service > 0n) {
+        const share = Number(SERVICE_FEE.share) / Number(SERVICE_FEE.of);
+        fees.push({ kind: "service", share, nanoErgs: trade.service });
+      }
+      return fees;
+    },
 
     priceImpact(quote) {
-      const toErg = directionOf(quote) === "tokenToErg";
-      const reserveIn = toErg ? pool.tokenAmount : pool.nanoErgs;
-      const reserveOut = toErg ? pool.nanoErgs : pool.tokenAmount;
-      // what the input buys at the current price, after the pool's fee
-      const spot =
-        (Number(quote.amountIn) * Number(reserveOut) * Number(pool.feeNum)) /
-        (Number(reserveIn) * Number(FEE_DENOM));
-      return spot > 0 ? 1 - Number(quote.amountOut) / spot : undefined;
+      const trade = forward(quote);
+      if ("failure" in trade) return;
+      const reserveIn = trade.direction === "ergToToken" ? pool.nanoErgs : pool.tokenAmount;
+      // from the curve itself, as the output rounded down to the token's last unit would count
+      // that rounding as impact: a large share of a trade worth a few units
+      const tradedIn = Number(trade.poolIn) * Number(pool.feeNum);
+      return tradedIn / (Number(reserveIn) * Number(FEE_DENOM) + tradedIn);
     }
   };
   return venue;
-}
-
-function directionOf(quote: SwapQuote): SwapDirection {
-  return quote.fromTokenId === ERG_TOKEN_ID ? "ergToToken" : "tokenToErg";
 }

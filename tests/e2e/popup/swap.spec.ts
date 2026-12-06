@@ -6,6 +6,9 @@ import { assetIconMap } from "../../../src/mappers/assetIconMap";
 import { addressOf, TEST_TOKEN, WALLET_A } from "../fixtures/wallets";
 
 const ERG = 1_000_000_000n;
+/** The swap screen's default network fee. */
+const NETWORK_FEE = 2_200_000n;
+const SERVICE_FEE_ADDRESS = "9g2FAxryPZ98qH6W5E3qyVYj2kyqgUE7HjfA1CdBT25FJWewpav";
 const { stableCoinId, reserveCoinId } = SIGMA_USD_PARAMETERS.tokens;
 
 async function pickToAsset(page: Page, name: RegExp) {
@@ -13,6 +16,12 @@ async function pickToAsset(page: Page, name: RegExp) {
   await page.getByRole("option", { name }).click();
   // the asset popover traps focus until its exit animation finishes
   await expect(page.getByRole("option")).toHaveCount(0);
+}
+
+/** Opens the breakdown under the summary line, which starts closed. */
+async function openDetails(page: Page) {
+  const summary = page.locator("[data-swap-summary]");
+  if ((await summary.getAttribute("aria-expanded")) !== "true") await summary.click();
 }
 
 async function signSwap(page: Page) {
@@ -48,8 +57,17 @@ test.describe("swap", () => {
     const [ergAmount, usdAmount] = await page.getByPlaceholder("0").all();
     await ergAmount.fill("1");
     await expect(usdAmount).not.toHaveValue("");
+    // closed, the breakdown sums up to the rate and the total fee
+    await expect(page.locator("[data-swap-summary]")).toContainText(/1 ERG = .*Fees .* ERG/);
+    await openDetails(page);
     await expect(page.locator("[data-swap-route]")).toHaveAttribute("data-route-kind", "ergodex");
-    await expect(page.locator("[data-swap-price-impact]")).toBeVisible();
+    // 1 ERG barely moves a pool of 156,000 ERG
+    await expect(page.locator("[data-swap-price-impact]")).toHaveText("< 0.01%");
+    await expect(page.locator("[data-swap-route]")).toHaveText("ErgoDEX");
+    // every fee is itemized in ERG
+    await expect(page.locator("[data-swap-fee=pool]")).toContainText(/0\.5%.*0\.00493911 ERG/);
+    await expect(page.locator("[data-swap-fee=service]")).toContainText(/1%.*0\.009978 ERG/);
+    await expect(page.locator("[data-swap-total-fee]")).toContainText("ERG");
 
     await signSwap(page);
     await expect(popup.toast("Transaction sent")).toBeVisible();
@@ -58,7 +76,11 @@ test.describe("swap", () => {
     // the pool box is spent and its successor comes first
     expect(tx.inputs.map((i) => i.boxId)).toContain(pool.boxId);
     expect(tx.outputs[0].ergoTree).toBe(pool.ergoTree);
-    expect(BigInt(tx.outputs[0].value)).toBe(BigInt(pool.value) + ERG);
+    // the 1 ERG pays the network fee, then 1% of the rest goes to the service fee
+    const net = ERG - NETWORK_FEE;
+    expect(BigInt(tx.outputs[0].value)).toBe(BigInt(pool.value) + net - net / 100n);
+    const feeTree = ErgoAddress.decode(SERVICE_FEE_ADDRESS).ergoTree;
+    expect(tx.outputs.find((o) => o.ergoTree === feeTree)?.value).toBe(String(net / 100n));
 
     const ownTree = ErgoAddress.decode(await addressOf(WALLET_A, 0)).ergoTree;
     const bought = tx.outputs
@@ -84,6 +106,7 @@ test.describe("swap", () => {
     await usdAmount.fill("1");
     await expect(page.getByRole("alert")).toHaveCount(0);
     await expect(ergAmount).not.toHaveValue("");
+    await openDetails(page);
     await expect(page.locator("[data-swap-route]")).toHaveAttribute("data-route-kind", "ergodex");
     // the typed amount stays as typed
     await expect(usdAmount).toHaveValue("1");
@@ -105,6 +128,7 @@ test.describe("swap", () => {
 
     await pickToAsset(page, /SigRSV/);
     await page.getByPlaceholder("0").first().fill("1");
+    await openDetails(page);
     await expect(page.locator("[data-swap-route]")).toHaveAttribute("data-route-kind", "sigmausd");
 
     await signSwap(page);
@@ -130,6 +154,7 @@ test.describe("swap", () => {
     await expect(page.getByRole("button", { name: "ERG" })).toHaveCount(1);
 
     await page.getByPlaceholder("0").first().fill("5");
+    await openDetails(page);
     await expect(page.locator("[data-swap-route]")).toHaveAttribute("data-route-kind", "ergodex");
 
     await signSwap(page);
@@ -181,7 +206,16 @@ test.describe("swap", () => {
     await page.getByRole("option", { name: /TestToken/ }).click();
     await expect(page.getByRole("option")).toHaveCount(0);
 
+    // a tenth of the pool's tokens moves its price by about as much, shown even when closed
+    await page.getByPlaceholder("0").first().fill("100");
+    await expect(page.locator("[data-swap-impact-warning]")).toHaveAttribute(
+      "aria-label",
+      /^Price impact \d+(\.\d+)?%$/
+    );
+
     await page.getByPlaceholder("0").first().fill("10");
+    await expect(page.locator("[data-swap-impact-warning]")).toHaveCount(0);
+    await openDetails(page);
     await expect(page.locator("[data-swap-route]")).toHaveAttribute("data-route-kind", "ergodex");
 
     await signSwap(page);
@@ -223,12 +257,15 @@ test.describe("swap", () => {
     await expect(page.getByRole("button", { name: "Swap" })).toBeDisabled();
   });
 
-  test("sells a token for less ERG than a box can hold", async ({ popup, chain }) => {
-    // a TestToken cent is worth 10 nanoERG here
+  test("sells a token for less ERG than a box can hold, not for less than the fees", async ({
+    popup,
+    chain
+  }) => {
+    // a TestToken is worth about 0.025 ERG here
     const pool = addErgoDexPool(chain, {
       tokenId: TEST_TOKEN.tokenId,
       nanoErgs: ERG,
-      tokens: 100_000_000n
+      tokens: 4_000n
     });
     await popup.navigate("swap");
     const page = popup.page;
@@ -236,16 +273,26 @@ test.describe("swap", () => {
     await page.getByRole("button", { name: "ERG" }).first().click();
     await page.getByRole("option", { name: /TestToken/ }).click();
     await expect(page.getByRole("option")).toHaveCount(0);
+    const [tokenAmount, ergAmount] = await page.getByPlaceholder("0").all();
 
-    await page.getByPlaceholder("0").first().fill("1");
+    // worth less than the network fee: selling would cost ERG
+    await tokenAmount.fill("0.01");
+    await expect(page.getByRole("alert")).toHaveText("Enter a larger amount");
+
+    // about 0.0024 ERG, of which the network fee leaves too little for a box of its own
+    await tokenAmount.fill("0.1");
+    await openDetails(page);
     await expect(page.locator("[data-swap-route]")).toHaveAttribute("data-route-kind", "ergodex");
+    const received = BigInt(Math.round(Number(await ergAmount.inputValue()) * 1e9));
+    expect(received).toBeGreaterThan(0n);
+    expect(received).toBeLessThan(1_000_000n);
 
     await signSwap(page);
     await expect(popup.toast("Transaction sent")).toBeVisible();
 
     const [tx] = chain.submitted;
     expect(tx.outputs[0].ergoTree).toBe(pool.ergoTree);
-    expect(BigInt(pool.value) - BigInt(tx.outputs[0].value)).toBeLessThan(1_000_000n);
+    expect(BigInt(pool.value) - BigInt(tx.outputs[0].value)).toBe(received + NETWORK_FEE);
   });
 
   test("is disabled for read-only wallets", async ({ popup }) => {

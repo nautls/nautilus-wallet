@@ -23,6 +23,7 @@ export function sigmaUsdVenue(bank: SigmaUSDBank): SwapVenue {
   const venue: SwapVenue = {
     id: "sigmausd",
     kind: "sigmausd",
+    name: "SigmaUSD",
     pairs: [
       [ERG_TOKEN_ID, stableCoinId],
       [ERG_TOKEN_ID, reserveCoinId]
@@ -36,7 +37,7 @@ export function sigmaUsdVenue(bank: SigmaUSDBank): SwapVenue {
       const amountIn =
         request.amountOut === undefined
           ? request.amountIn
-          : inputFor(bank, coin, pair.buying, request.amountOut);
+          : inputFor(bank, coin, pair.buying, request.amountOut, request.txFee);
       if (amountIn === undefined) return "tooLarge";
 
       const amountOut = outputFor(bank, coin, pair.buying, amountIn, request.txFee);
@@ -55,18 +56,28 @@ export function sigmaUsdVenue(bank: SigmaUSDBank): SwapVenue {
       return AgeUSDExchangePlugin(bank, { ...action, recipient, transactionFee: txFee });
     },
 
-    label: () => ({
-      key: "swap.sigmaUsd",
-      fees: {
-        protocol: PROTOCOL_FEE,
-        service: Number(IMPLEMENTOR_FEE.percentage) / 10 ** Number(IMPLEMENTOR_FEE.precision)
-      }
-    })
+    fees(quote) {
+      const buying = quote.fromTokenId === ERG_TOKEN_ID;
+      const coin = coinTypeOf(buying ? quote.toTokenId : quote.fromTokenId) as CoinType;
+      const coins = buying ? quote.amountOut : quote.amountIn;
+      return [
+        {
+          kind: "protocol",
+          share: PROTOCOL_FEE,
+          nanoErgs: bank.getFeeAmountFor(coins, coin, "protocol", 0n)
+        },
+        {
+          kind: "service",
+          share: Number(IMPLEMENTOR_FEE.percentage) / 10 ** Number(IMPLEMENTOR_FEE.precision),
+          nanoErgs: bank.getFeeAmountFor(coins, coin, "implementor", 0n)
+        }
+      ];
+    }
   };
   return venue;
 }
 
-/** The bank's fees are in the amount, so the network fee is left out to compare with others. */
+/** What the bank pays for `amountIn`, its fees and the network fee out. */
 function outputFor(
   bank: SigmaUSDBank,
   coin: CoinType,
@@ -75,28 +86,29 @@ function outputFor(
   txFee: bigint
 ): bigint | NoRouteReason {
   if (buying) {
-    const amountOut = mintableFor(bank, coin, amountIn, 0n);
+    const amountOut = mintableFor(bank, coin, amountIn, txFee);
     if (amountOut <= 0n) return "tooSmall";
     return bank.canMint(amountOut, coin) ? amountOut : "tooLarge";
   }
 
   if (!bank.canRedeem(amountIn, coin)) return "tooLarge";
-  const amountOut = ergAmountFor(bank, "redeeming", coin, amountIn, 0n);
-  // the network fee comes out of the redeemed ERG, into a box of its own
-  return amountOut - txFee < SAFE_MIN_BOX_VALUE ? "tooSmall" : amountOut;
+  const amountOut = ergAmountFor(bank, "redeeming", coin, amountIn, txFee);
+  // what's redeemed is paid in a box of its own
+  return amountOut < SAFE_MIN_BOX_VALUE ? "tooSmall" : amountOut;
 }
 
-/** The least the bank takes to pay at least `amountOut`, net of its fees. */
+/** The least the bank takes to pay at least `amountOut`, its fees and the network fee out. */
 function inputFor(
   bank: SigmaUSDBank,
   coin: CoinType,
   buying: boolean,
-  amountOut: bigint
+  amountOut: bigint,
+  txFee: bigint
 ): bigint | undefined {
-  if (buying) return ergAmountFor(bank, "minting", coin, amountOut, 0n);
+  if (buying) return ergAmountFor(bank, "minting", coin, amountOut, txFee);
 
   // redeeming pays whole coins' worth, so search the fewest coins that pay enough
-  const pays = (coins: bigint) => ergAmountFor(bank, "redeeming", coin, coins, 0n) >= amountOut;
+  const pays = (coins: bigint) => ergAmountFor(bank, "redeeming", coin, coins, txFee) >= amountOut;
   let high = 1n;
   while (!pays(high)) {
     high *= 2n;

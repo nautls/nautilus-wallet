@@ -9,7 +9,7 @@ import { ERG_TOKEN_ID } from "@/constants/ergo";
 export type SwapRequest = {
   fromTokenId: string;
   toTokenId: string;
-  /** In nanoERG. The same for every venue, so it only rules out trades it would eat up. */
+  /** In nanoERG, taken out of the ERG side of the trade. */
   txFee: bigint;
 } & ({ amountIn: bigint; amountOut?: undefined } | { amountOut: bigint; amountIn?: undefined });
 
@@ -17,8 +17,8 @@ export type SwapRequest = {
 export type NoRouteReason = "tooSmall" | "tooLarge";
 
 /**
- * A trade a venue would make. Amounts are gross of the network fee, which every venue charges the
- * swapper once, so quotes from any venues compare as they are.
+ * A trade a venue would make, every fee included, the network fee too: `amountIn` is all that
+ * leaves the swapper's wallet, and `amountOut` all that reaches it.
  */
 export type SwapQuote = {
   venue: SwapVenue;
@@ -26,6 +26,8 @@ export type SwapQuote = {
   toTokenId: string;
   amountIn: bigint;
   amountOut: bigint;
+  /** The network fee the quote has in. */
+  txFee: bigint;
 };
 
 /** One place to trade, frozen at the chain state it was read from. */
@@ -45,12 +47,18 @@ export interface SwapVenue {
   /** Makes the trade quoted, paying the network fee, with what's bought going to `recipient`. */
   plugin(quote: SwapQuote, options: SwapOptions): FleetPlugin;
 
-  /** For the route line: an i18n key, and the fees it names as shares of the trade. */
-  label(): { key: string; fees: Record<string, number> };
+  /** Shown as the route. */
+  readonly name: string;
+
+  /** Every fee in the quote, but the network fee, worth in nanoERG what it costs the swapper. */
+  fees(quote: SwapQuote): SwapFee[];
 
   /** How much less than its current price the trade gets, fees aside. */
   priceImpact?(quote: SwapQuote): number | undefined;
 }
+
+/** `share` is of the trade, as the venue charges it. */
+export type SwapFee = { kind: "pool" | "protocol" | "service"; share: number; nanoErgs: bigint };
 
 export type SwapOptions = { recipient: Base58String | ErgoTreeHex; txFee: bigint };
 
