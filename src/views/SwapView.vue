@@ -1,18 +1,11 @@
 <script setup lang="ts">
 import { computed, ref, useTemplateRef, watch } from "vue";
-import {
-  ArrowDownIcon,
-  ArrowDownUpIcon,
-  CircleAlertIcon,
-  InfoIcon,
-  SlidersHorizontalIcon,
-  TriangleAlertIcon
-} from "@lucide/vue";
+import { CircleAlertIcon, InfoIcon, SlidersHorizontalIcon, TriangleAlertIcon } from "@lucide/vue";
 import { I18nT, useI18n } from "vue-i18n";
 import { useAssetsStore } from "@/stores/assetsStore";
 import { useWalletStore } from "@/stores/walletStore";
 import ActionFooter from "@/components/ActionFooter.vue";
-import { AssetInputSelect, type SelectableAsset } from "@/components/asset";
+import { AssetIcon, AssetSwapPair, type SelectableAsset } from "@/components/asset";
 import {
   TransactionFeeConfig,
   TransactionSignDialog,
@@ -159,6 +152,12 @@ const toAssets = computed(() => {
     .map(target);
 });
 
+/** The deepest markets, to pick from at a click until a token is picked. */
+const QUICK_PICKS = 6;
+const quickPicks = computed(() =>
+  isErg(fromTokenId.value) && !toTokenId.value ? toAssets.value.slice(0, QUICK_PICKS) : []
+);
+
 const fromAsset = computed({
   get: () => asset(fromTokenId.value),
   set: (value) => {
@@ -283,7 +282,7 @@ const totalFee = computed(() =>
 const error = computed(() => {
   if (fromAmount.value && fromAvailable.value && fromAmount.value.gt(fromAvailable.value)) {
     const max = `${format.number.decimal(fromAvailable.value)} ${format.asset.name(fromAsset.value)}`;
-    return { field: "from", message: t("validation.maxAmount", { max }) };
+    return { field: "from" as const, message: t("validation.maxAmount", { max }) };
   }
   if (request.value && !loading.value && !route.value) {
     const reason = noRouteReason(request.value, venues.value);
@@ -319,6 +318,13 @@ function flip() {
   }
 }
 
+const submitLabel = computed(() => {
+  if (!toTokenId.value) return t("swap.selectToken");
+  if (!request.value) return t("swap.enterAmount");
+  if (isHighImpact.value && !error.value) return t("swap.swapAnyway");
+  return t("common.swap");
+});
+
 function swap() {
   const req = request.value;
   const quoted = route.value;
@@ -352,40 +358,21 @@ function udec(amount: BigNumber, decimals: number): bigint {
   <div class="flex h-full min-h-0 flex-col">
     <div class="flex min-h-0 grow flex-col gap-4 overflow-y-auto p-4">
       <div class="flex flex-col gap-1.5">
-        <div class="relative flex flex-col gap-2">
-          <AssetInputSelect
-            id="swap-from"
-            v-model:amount="fromAmount"
-            v-model:selected-asset="fromAsset"
-            :reserved-amount="isErg(fromTokenId) ? reservedErgAmount : undefined"
-            :assets="fromAssets"
-            :loading="loading"
-            :invalid="error?.field === 'from'"
-            :described-by="error?.field === 'from' ? ERROR_ID : undefined"
-          />
-          <AssetInputSelect
-            id="swap-to"
-            v-model:amount="toAmount"
-            v-model:selected-asset="toAsset"
-            :assets="toAssets"
-            :loading="loading"
-            :invalid="error?.field === 'to'"
-            :described-by="error?.field === 'to' ? ERROR_ID : undefined"
-          />
-
-          <Button
-            id="swap-flip-assets"
-            :disabled="!canFlip"
-            tabindex="-1"
-            size="icon"
-            variant="outline"
-            class="group bg-background dark:bg-background hover:bg-accent dark:hover:bg-accent absolute top-1/2 left-1/2 z-10 size-8 -translate-x-1/2 -translate-y-1/2 disabled:opacity-100"
-            @click="flip"
-          >
-            <ArrowDownIcon class="group-hover:hidden in-disabled:opacity-50" />
-            <ArrowDownUpIcon class="hidden group-hover:block" />
-          </Button>
-        </div>
+        <AssetSwapPair
+          v-model:from-amount="fromAmount"
+          v-model:from-asset="fromAsset"
+          v-model:to-amount="toAmount"
+          v-model:to-asset="toAsset"
+          id-prefix="swap"
+          :from-assets="fromAssets"
+          :to-assets="toAssets"
+          :from-reserved-amount="isErg(fromTokenId) ? reservedErgAmount : undefined"
+          :can-flip="canFlip"
+          :loading="loading"
+          :invalid-field="error?.field"
+          :error-id="ERROR_ID"
+          @flip="flip"
+        />
 
         <p
           v-if="error"
@@ -534,11 +521,36 @@ function udec(amount: BigNumber, decimals: number): bigint {
           </AccordionContent>
         </AccordionItem>
       </Accordion>
+
+      <div v-if="quickPicks.length" class="flex flex-col gap-2">
+        <div id="swap-quick-picks" class="text-muted-foreground px-2 text-xs">
+          {{ t("swap.popular") }}
+        </div>
+        <div role="group" aria-labelledby="swap-quick-picks" class="flex flex-wrap gap-2">
+          <Button
+            v-for="pick in quickPicks"
+            :key="pick.tokenId"
+            data-swap-quick-pick
+            variant="outline"
+            size="sm"
+            class="rounded-full px-2.5"
+            @click="toAsset = pick"
+          >
+            <AssetIcon class="size-4" :token-id="pick.tokenId" :type="pick.metadata?.type" />
+            {{ format.asset.name(pick) }}
+          </Button>
+        </div>
+      </div>
     </div>
 
     <ActionFooter>
-      <TxActionButton id="swap-submit" :disabled="!route || !!error" @click="swap">
-        {{ t("common.swap") }}
+      <TxActionButton
+        id="swap-submit"
+        :disabled="!route || !!error"
+        :variant="isHighImpact && !error ? 'destructive' : undefined"
+        @click="swap"
+      >
+        {{ submitLabel }}
       </TxActionButton>
     </ActionFooter>
   </div>

@@ -14,7 +14,8 @@ export interface SelectableAsset extends AssetBalance {
   disabled?: boolean;
 }
 
-const EMPTY_ASSET: SelectableAsset = { tokenId: "EMPTY_ASSET", balance: bn(0) };
+// a negative balance hides the max button, which would offer 0 of nothing
+const EMPTY_ASSET: SelectableAsset = { tokenId: "EMPTY_ASSET", balance: bn(-1) };
 const { t } = useI18n();
 
 interface Props {
@@ -26,6 +27,7 @@ interface Props {
   disabled?: boolean;
   invalid?: boolean;
   describedBy?: string;
+  label?: string;
 }
 
 const props = defineProps<Props>();
@@ -46,6 +48,7 @@ const amount = useVModel(props, "amount", emits, { passive: true });
     :validate="false"
     :invalid="props.invalid"
     :described-by="props.describedBy"
+    :label="props.label"
     :reserved-amount="props.reservedAmount"
     :disabled="!selectedAsset || props.disabled"
     :asset="selectedAsset ?? EMPTY_ASSET"

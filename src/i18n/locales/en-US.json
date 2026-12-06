@@ -249,7 +249,14 @@
     }
   },
   "swap": {
+    "youPay": "You pay",
+    "youReceive": "You receive",
+    "reverse": "Reverse direction",
+    "selectToken": "Select a token",
+    "enterAmount": "Enter an amount",
+    "swapAnyway": "Swap anyway",
     "route": "Route",
+    "popular": "Popular",
     "fees": {
       "pool": "Pool fee",
       "poolDesc": "Goes to the pool's liquidity providers.",

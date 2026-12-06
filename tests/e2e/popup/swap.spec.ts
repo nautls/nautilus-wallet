@@ -12,7 +12,7 @@ const SERVICE_FEE_ADDRESS = "9g2FAxryPZ98qH6W5E3qyVYj2kyqgUE7HjfA1CdBT25FJWewpav
 const { stableCoinId, reserveCoinId } = SIGMA_USD_PARAMETERS.tokens;
 
 async function pickToAsset(page: Page, name: RegExp) {
-  await page.getByRole("button", { name: "Select" }).click();
+  await page.getByRole("button", { name: "Select", exact: true }).click();
   await page.getByRole("option", { name }).click();
   // the asset popover traps focus until its exit animation finishes
   await expect(page.getByRole("option")).toHaveCount(0);
@@ -120,6 +120,25 @@ test.describe("swap", () => {
     expect(bought).toBeGreaterThanOrEqual(100n);
   });
 
+  test("picks a popular token at a click", async ({ popup, chain }) => {
+    addErgoDexPool(chain);
+    await popup.navigate("swap");
+    const page = popup.page;
+    const picks = page.getByRole("group", { name: "Popular" }).getByRole("button");
+
+    // the deepest pool first, then the bank's coins
+    await expect(picks.first()).toHaveText("SigUSD");
+    await expect(picks).toHaveText(["SigUSD", "SigRSV"]);
+
+    await picks.filter({ hasText: "SigRSV" }).click();
+    // once picked, the token shows in the field and the picks step aside
+    await expect(page.locator("#swap-to").getByRole("button", { name: "SigRSV" })).toBeVisible();
+    await expect(picks).toHaveCount(0);
+    await page.getByPlaceholder("0").first().fill("1");
+    await openDetails(page);
+    await expect(page.locator("[data-swap-route]")).toHaveAttribute("data-route-kind", "sigmausd");
+  });
+
   test("buys SigRSV from the bank when it pays more than a pool", async ({ popup, chain }) => {
     // SigRSV at about five times the bank's price
     addErgoDexPool(chain, { tokenId: reserveCoinId, nanoErgs: 1_000n * ERG, tokens: 1_000_000n });
@@ -178,7 +197,7 @@ test.describe("swap", () => {
     await popup.navigate("swap");
     const page = popup.page;
 
-    await page.getByRole("button", { name: "Select" }).click();
+    await page.getByRole("button", { name: "Select", exact: true }).click();
     await expect(page.getByRole("option", { name: /DeepToken/ })).toBeVisible();
     await expect(page.getByRole("option", { name: /TestToken/ })).toHaveCount(0);
     await expect(page.getByRole("option", { name: /ergold/ })).toHaveCount(0);
@@ -196,7 +215,7 @@ test.describe("swap", () => {
     await popup.navigate("swap");
     const page = popup.page;
 
-    await page.getByRole("button", { name: "Select" }).click();
+    await page.getByRole("button", { name: "Select", exact: true }).click();
     await expect(page.getByRole("option", { name: /SigUSD/ })).toBeVisible();
     await expect(page.getByRole("option", { name: /TestToken/ })).toHaveCount(0);
     await page.getByRole("option", { name: /SigUSD/ }).click();
@@ -233,7 +252,7 @@ test.describe("swap", () => {
     await popup.navigate("swap");
     const page = popup.page;
 
-    await page.getByRole("button", { name: "Select" }).click();
+    await page.getByRole("button", { name: "Select", exact: true }).click();
     await expect(page.getByRole("option", { name: /SigRSV/ })).toBeVisible();
     await expect(page.getByRole("option", { name: /SigUSD/ })).toHaveCount(1);
     await expect(page.getByRole("option", { name: /SigUSD/ })).toContainText("03faf2c");

@@ -5,8 +5,6 @@ import { Maybe, useRegle } from "@regle/core";
 import { withMessage, withParams } from "@regle/rules";
 import { pausableWatch } from "@vueuse/core";
 import {
-  ArrowDownIcon,
-  ArrowDownUpIcon,
   CircleAlertIcon,
   DollarSignIcon,
   InfoIcon,
@@ -18,7 +16,7 @@ import { useAppStore } from "@/stores/appStore";
 import { useAssetsStore } from "@/stores/assetsStore";
 import { useWalletStore } from "@/stores/walletStore";
 import ActionFooter from "@/components/ActionFooter.vue";
-import { AssetInputSelect, type SelectableAsset as Asset } from "@/components/asset";
+import { AssetSwapPair, type SelectableAsset as Asset } from "@/components/asset";
 import {
   TransactionFeeConfig,
   TransactionSignDialog,
@@ -30,7 +28,6 @@ import {
   AccordionItem,
   AccordionTrigger
 } from "@/components/ui/accordion";
-import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatsCard } from "@/components/ui/stats-card";
@@ -454,38 +451,23 @@ function udec(amount: BigNumber | undefined, decimals?: number): bigint {
       </div>
 
       <div class="flex flex-col gap-1.5">
-        <div class="relative flex flex-col gap-2">
-          <AssetInputSelect
-            v-model:amount="fromAmount"
-            v-model:selected-asset="fromAsset"
-            :reserved-amount="fromAsset && isErg(fromAsset.tokenId) ? reservedErgAmount : undefined"
-            :disabled="loading"
-            :assets="fromAssets"
-            :invalid="error?.field === 'from'"
-            :described-by="error?.field === 'from' ? ERROR_ID : undefined"
-          />
-          <AssetInputSelect
-            v-model:amount="toAmount"
-            v-model:selected-asset="toAsset"
-            :disabled="loading"
-            :assets="toAssets"
-            :invalid="error?.field === 'to'"
-            :described-by="error?.field === 'to' ? ERROR_ID : undefined"
-          />
-
-          <Button
-            id="sigmausd-flip-assets"
-            :disabled="loading || !canFlipAssets"
-            tabindex="-1"
-            size="icon"
-            variant="outline"
-            class="group bg-background dark:bg-background hover:bg-accent dark:hover:bg-accent absolute top-1/2 left-1/2 z-10 size-8 -translate-x-1/2 -translate-y-1/2 disabled:opacity-100"
-            @click="flipAssets"
-          >
-            <ArrowDownIcon class="group-hover:hidden in-disabled:opacity-50" />
-            <ArrowDownUpIcon class="hidden group-hover:block" />
-          </Button>
-        </div>
+        <AssetSwapPair
+          v-model:from-amount="fromAmount"
+          v-model:from-asset="fromAsset"
+          v-model:to-amount="toAmount"
+          v-model:to-asset="toAsset"
+          id-prefix="sigmausd"
+          :from-assets="fromAssets"
+          :to-assets="toAssets"
+          :from-reserved-amount="
+            fromAsset && isErg(fromAsset.tokenId) ? reservedErgAmount : undefined
+          "
+          :can-flip="!loading && canFlipAssets"
+          :disabled="loading"
+          :invalid-field="error?.field"
+          :error-id="ERROR_ID"
+          @flip="flipAssets"
+        />
 
         <p
           v-if="error"
