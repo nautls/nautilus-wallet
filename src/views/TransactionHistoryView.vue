@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef, watch } from "vue";
 import {
-  ArrowDownRightIcon,
+  ArrowDownLeftIcon,
   ArrowUpDownIcon,
   ArrowUpRightIcon,
   ClockIcon,
@@ -12,7 +12,7 @@ import { useI18n } from "vue-i18n";
 import { useAppStore } from "@/stores/appStore";
 import { useAssetsStore } from "@/stores/assetsStore";
 import { useChainStore } from "@/stores/chainStore";
-import { AssetIcon, AssetIconStack } from "@/components/asset";
+import { AssetIcon, AssetIconStack, SwapIcon } from "@/components/asset";
 import HiddenAmount from "@/components/HiddenAmount.vue";
 import {
   SignedAmount,
@@ -33,9 +33,9 @@ import { ERG_DECIMALS, ERG_TOKEN_ID } from "@/constants/ergo";
 import type { TransactionSummary } from "@/types/transactions";
 
 const KIND_ICONS = {
-  received: ArrowDownRightIcon,
+  received: ArrowDownLeftIcon,
   sent: ArrowUpRightIcon,
-  swapped: ArrowUpDownIcon,
+  swapped: SwapIcon,
   mixed: ArrowUpDownIcon,
   noChange: EqualIcon
 };

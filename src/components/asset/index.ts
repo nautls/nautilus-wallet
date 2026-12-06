@@ -28,3 +28,4 @@ export { default as AssetInputSelect, type SelectableAsset } from "./AssetInputS
 export { default as AssetSwapPair } from "./AssetSwapPair.vue";
 export { default as AssetInfoDialog } from "./AssetInfoDialog.vue";
 export { default as AssetImageSandbox } from "./AssetImageSandbox.vue";
+export { default as SwapIcon } from "./SwapIcon.vue";

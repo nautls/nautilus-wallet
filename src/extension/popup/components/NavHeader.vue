@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { ArrowLeftRightIcon, ChartPieIcon, ClockIcon, LayoutGridIcon } from "@lucide/vue";
+import { ChartPieIcon, ClockIcon, LayoutGridIcon } from "@lucide/vue";
 import { useI18n } from "vue-i18n";
 import { useRoute } from "vue-router";
 import { useWalletStore } from "@/stores/walletStore";
+import { SwapIcon } from "@/components/asset";
 
 const wallet = useWalletStore();
 const route = useRoute();
@@ -13,7 +14,7 @@ const readonly = computed(() => wallet.type === "readonly");
 const navItems = computed(() => [
   { to: "/", icon: ChartPieIcon, label: t("header.nav.assets"), disabled: false },
   { to: "/history", icon: ClockIcon, label: t("header.nav.history"), disabled: false },
-  { to: "/swap", icon: ArrowLeftRightIcon, label: t("header.nav.swap"), disabled: readonly.value },
+  { to: "/swap", icon: SwapIcon, label: t("header.nav.swap"), disabled: readonly.value },
   { to: "/dapps", icon: LayoutGridIcon, label: t("header.nav.dApps"), disabled: readonly.value }
 ]);
 
