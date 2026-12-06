@@ -201,7 +201,11 @@ describe("noRouteReason", () => {
 
 describe("router", () => {
   /** A venue that answers with a fixed quote or reason, at any amount. */
-  function fake(answer: Partial<SwapQuote> | NoRouteReason | undefined, id = "fake"): SwapVenue {
+  function fake(
+    answer: Partial<SwapQuote> | NoRouteReason | undefined,
+    id = "fake",
+    impact?: number
+  ): SwapVenue {
     const venue: SwapVenue = {
       id,
       kind: "fake",
@@ -212,7 +216,8 @@ describe("router", () => {
           : answer,
       plugin: () => () => undefined,
       name: "Fake",
-      fees: () => []
+      fees: () => [],
+      ...(impact !== undefined && { priceImpact: () => impact })
     };
     return venue;
   }
@@ -232,6 +237,18 @@ describe("router", () => {
 
     expect(quoteRoutes(sellFor(10n), [a, b, c]).map((r) => r.venue.id)).toEqual(["b", "c", "a"]);
     expect(quoteRoutes(wantOut(5n), [a, b, c]).map((r) => r.venue.id)).toEqual(["b", "c", "a"]);
+  });
+
+  it("breaks a tie by the least price impact, counting none as zero", () => {
+    // as a deep pool, a dust pool and the bank pay the same few cents for a small buy
+    const dust = fake({ amountIn: 10n, amountOut: 5n }, "dust", 0.65);
+    const deep = fake({ amountIn: 10n, amountOut: 5n }, "deep", 0.00001);
+    const bank = fake({ amountIn: 10n, amountOut: 5n }, "bank");
+    const order = (request: SwapRequest) =>
+      quoteRoutes(request, [dust, deep, bank]).map((r) => r.venue.id);
+
+    expect(order(sellFor(10n))).toEqual(["bank", "deep", "dust"]);
+    expect(order(wantOut(5n))).toEqual(["bank", "deep", "dust"]);
   });
 
   it("drops quotes that pay less than the output wanted", () => {

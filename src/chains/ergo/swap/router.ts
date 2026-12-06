@@ -2,7 +2,7 @@ import type { NoRouteReason, SwapQuote, SwapRequest, SwapVenue } from "./venue";
 
 /**
  * Every venue's quote for the request, best first: the one paying the most for `amountIn`, or
- * taking the least for at least `amountOut`.
+ * taking the least for at least `amountOut`, then the one moving its price the least.
  */
 export function quoteRoutes(request: SwapRequest, venues: readonly SwapVenue[]): SwapQuote[] {
   return scan(request, venues).routes;
@@ -41,7 +41,10 @@ function scan(request: SwapRequest, venues: readonly SwapVenue[]) {
     else if (quote && (wanted === undefined || quote.amountOut >= wanted)) routes.push(quote);
   }
 
-  routes.sort(wanted === undefined ? byMostOut : byLeastIn);
+  // a small trade in a token of few decimals rounds to the same amount through pools of any
+  // depth: without this, a dust pool listed first would take it at a huge price impact
+  const byAmount = wanted === undefined ? byMostOut : byLeastIn;
+  routes.sort((a, b) => byAmount(a, b) || impactOf(a) - impactOf(b));
   return { routes, reasons };
 }
 
@@ -51,4 +54,8 @@ function byMostOut(a: SwapQuote, b: SwapQuote) {
 
 function byLeastIn(a: SwapQuote, b: SwapQuote) {
   return a.amountIn === b.amountIn ? 0 : a.amountIn < b.amountIn ? -1 : 1;
+}
+
+function impactOf(quote: SwapQuote): number {
+  return quote.venue.priceImpact?.(quote) ?? 0;
 }
