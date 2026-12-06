@@ -272,6 +272,7 @@
     "feeSummary": "Fees {amount}",
     "noRoute": "Enter another amount or select another asset",
     "amountTooSmall": "Enter a larger amount",
+    "amountTooSmallForFee": "Enter a larger amount or lower the network fee",
     "amountTooLarge": "Enter a smaller amount",
     "priceChanged": "The price changed. Check the new quote and try again."
   },

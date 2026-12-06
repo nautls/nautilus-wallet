@@ -278,7 +278,9 @@ const error = computed(() => {
     const reason = noRouteReason(request.value, venues.value);
     const message =
       reason === "tooSmall"
-        ? t("swap.amountTooSmall")
+        ? txFee.value.value.gt(RECOMMENDED_FEE)
+          ? t("swap.amountTooSmallForFee")
+          : t("swap.amountTooSmall")
         : reason === "tooLarge"
           ? t("swap.amountTooLarge")
           : t("swap.noRoute");
@@ -376,8 +378,9 @@ function udec(amount: BigNumber, decimals: number): bigint {
         </p>
       </div>
 
+      <!-- kept without a route, so a network fee that blocks every route can be lowered -->
       <Accordion
-        v-if="route && rate"
+        v-if="request && !loading"
         v-model="isFeeBreakdownOpen"
         type="single"
         collapsible
@@ -391,13 +394,14 @@ function udec(amount: BigNumber, decimals: number): bigint {
             <div class="flex w-full items-center justify-between gap-2 pl-2">
               <div>
                 {{
+                  rate &&
                   format.number.namedCurrency(1, format.asset.name(fromAsset)) +
-                  " = " +
-                  format.number.namedCurrency(
-                    rate,
-                    format.asset.name(toAsset),
-                    Math.min(toDecimals, 4)
-                  )
+                    " = " +
+                    format.number.namedCurrency(
+                      rate,
+                      format.asset.name(toAsset),
+                      Math.min(toDecimals, 4)
+                    )
                 }}
               </div>
               <div v-if="!isFeeBreakdownOpen" class="flex items-center gap-2">
@@ -427,7 +431,7 @@ function udec(amount: BigNumber, decimals: number): bigint {
             </div>
           </AccordionTrigger>
           <AccordionContent class="space-y-0.5 px-2 pt-2 pb-0 text-xs tabular-nums">
-            <div class="flex h-5 items-center justify-between">
+            <div v-if="route" class="flex h-5 items-center justify-between">
               <div class="font-medium">{{ t("swap.route") }}</div>
               <div data-swap-route :data-route-kind="route.venue.kind">{{ route.venue.name }}</div>
             </div>

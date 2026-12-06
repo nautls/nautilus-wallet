@@ -195,6 +195,30 @@ test.describe("swap", () => {
     await expect(fee).toContainText("0.0033 ERG");
   });
 
+  test("keeps the network fee settings when the fee leaves no route", async ({ popup, chain }) => {
+    addErgoDexPool(chain);
+    await popup.navigate("swap");
+    const page = popup.page;
+
+    await pickToAsset(page, /SigUSD/);
+    await page.getByPlaceholder("0").first().fill("1");
+    await openDetails(page);
+    await page.locator("[data-swap-adjust-fee]").click();
+    const slider = page.getByRole("slider");
+    // 1.1 ERG, more than the ERG paid
+    await slider.press("End");
+
+    await expect(page.getByRole("alert")).toHaveText(
+      "Enter a larger amount or lower the network fee"
+    );
+    await expect(page.locator("[data-swap-route]")).toHaveCount(0);
+    await expect(page.locator("[data-swap-network-fee]")).toContainText("1.1 ERG");
+
+    await slider.press("Home");
+    await expect(page.getByRole("alert")).toHaveCount(0);
+    await expect(page.locator("[data-swap-route]")).toHaveText("ErgoDEX");
+  });
+
   test("picks a popular token at a click", async ({ popup, chain }) => {
     addErgoDexPool(chain);
     await popup.navigate("swap");
