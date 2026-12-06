@@ -1,9 +1,9 @@
 import { computed, reactive, shallowReactive, watch } from "vue";
 import { acceptHMRUpdate, defineStore } from "pinia";
 import { ensureDefaults, isEmpty, uniq } from "@fleet-sdk/common";
-import type { BoxView } from "@hergmes/sdk";
+import type { BoxView, Key } from "@hergmes/sdk";
 import {
-  DEX_POOL_TEMPLATES,
+  DEX_POOL_KEYS,
   findPools,
   poolRates,
   wholeTokenRate
@@ -155,16 +155,16 @@ export const useAssetsStore = defineStore("assets", () => {
     (relay, _, onCleanup) => {
       if (!relay) return;
 
-      const views = new Map<string, BoxView>();
-      const refused = new Set<string>();
+      const views = new Map<Key, BoxView>();
+      const refused = new Set<Key>();
       const price = () => {
-        const settled = DEX_POOL_TEMPLATES.every((t) => views.has(t) || refused.has(t));
+        const settled = DEX_POOL_KEYS.every((k) => views.has(k) || refused.has(k));
         if (views.size === 0 || (!settled && !poolsWaited)) return;
 
         const height =
           relay.tip?.height ?? Math.max(...[...views.values()].map((v) => v.lastChange.height));
         pools = poolRates(findPools(views, height));
-        poolsComplete = DEX_POOL_TEMPLATES.every((t) => views.has(t));
+        poolsComplete = DEX_POOL_KEYS.every((k) => views.has(k));
         updatePrices();
       };
       poolsWaited = false;
@@ -174,21 +174,21 @@ export const useAssetsStore = defineStore("assets", () => {
         else updatePrices();
       }, POOLS_WAIT_MS);
 
-      const stops = DEX_POOL_TEMPLATES.map((template) =>
-        relayStore.follow({ template }, ({ phase, boxes, error }) => {
+      const stops = DEX_POOL_KEYS.map((key) =>
+        relayStore.follow(key, ({ phase, boxes, error }) => {
           if (phase === "rejected") {
-            if (refused.has(template)) return;
+            if (refused.has(key)) return;
             // final: the SDK retries passing failures as `waiting`
-            log.warn(`The relay refused DEX pool template ${template}`, error);
-            refused.add(template);
+            log.warn("The relay refused DEX pools", key, error);
+            refused.add(key);
             return price();
           }
 
           if (phase !== "live" || !boxes) return;
           // the mempool's changes come as often as blocks, but only blocks move the prices
-          if (boxes.lastChange.headerId === views.get(template)?.lastChange.headerId) return;
+          if (boxes.lastChange.headerId === views.get(key)?.lastChange.headerId) return;
 
-          views.set(template, boxes);
+          views.set(key, boxes);
           price();
         })
       );

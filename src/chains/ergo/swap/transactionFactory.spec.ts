@@ -1,16 +1,11 @@
 import type { Amount, Box } from "@fleet-sdk/common";
 import { MockChain, type KeyedMockChainParty } from "@fleet-sdk/mock-chain";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ERGODEX_N2T_POOL_TREE } from "@/chains/ergo/dexPools";
 import { ERG_TOKEN_ID } from "@/constants/ergo";
 import { createBank } from "@/dapps/sigma-usd/quotes";
 import snapshot from "../../../../tests/e2e/fixtures/data/sigmausd.json";
-import {
-  ERGODEX_N2T_POOL_TREE,
-  ergoDexVenue,
-  parseN2TPool,
-  quoteSwap,
-  type ErgoDexPool
-} from "./ergoDex";
+import { ergoDexVenue, parseN2TPool, quoteSwap, type ErgoDexPool } from "./ergoDex";
 import poolBox from "./fixtures/ergoDexSigUsdPool.json";
 import { bestRoute } from "./router";
 import { sigmaUsdVenue } from "./sigmaUsd";

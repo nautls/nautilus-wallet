@@ -2,7 +2,8 @@ import { computed, type Ref, shallowRef, watch } from "vue";
 import { SIGMA_USD_PARAMETERS } from "@fleet-sdk/ageusd-plugin";
 import type { Amount, Box } from "@fleet-sdk/common";
 import { useRelayStore } from "@/stores/relayStore";
-import { deepestPools, ERGODEX_POOL_TEMPLATE, MIN_POOL_NANOERGS } from "@/chains/ergo/dexPools";
+import { ERGODEX_POOLS_KEY } from "@/chains/ergo/services/assetPricingService";
+import { deepestPools, MIN_POOL_NANOERGS } from "@/chains/ergo/dexPools";
 import { ergoDexVenue, parseN2TPool, type ErgoDexPool } from "@/chains/ergo/swap/ergoDex";
 import { sigmaUsdVenue } from "@/chains/ergo/swap/sigmaUsd";
 import type { SwapVenue } from "@/chains/ergo/swap/venue";
@@ -56,7 +57,7 @@ function useErgoDexPools() {
       let parsed = new Map<string, ParsedPool>();
       // not `relayStore.follow`: its checkpoint for this key belongs to the asset pricing, which
       // follows the confirmed pools only
-      const subscription = relay.subscribe({ template: ERGODEX_POOL_TEMPLATE });
+      const subscription = relay.subscribe(ERGODEX_POOLS_KEY);
       subscription.subscribe(({ phase, boxes }) => {
         if (phase !== "snapshot" && phase !== "catching_up") poolsSettled.value = true;
         if (phase !== "live" || !boxes) return;

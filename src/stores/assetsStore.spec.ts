@@ -1,9 +1,9 @@
 import { reactive, ref, watch } from "vue";
 import { ensureUTxOBigInt } from "@fleet-sdk/common";
-import type { BoxView, ConfirmedBox, SubscriptionState } from "@hergmes/sdk";
+import type { BoxView, ConfirmedBox, Key, SubscriptionState } from "@hergmes/sdk";
 import { createPinia, setActivePinia } from "pinia";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ERGODEX_POOL_TEMPLATE, LITHOS_POOL_TEMPLATE } from "@/chains/ergo/dexPools";
+import { ERGODEX_POOLS_KEY, LITHOS_POOLS_KEY } from "@/chains/ergo/services/assetPricingService";
 import { IAssetInfo } from "@/types/database";
 import { AssetType } from "@/types/internal";
 import { useAssetsStore } from "./assetsStore";
@@ -16,7 +16,7 @@ const mocks = vi.hoisted(() => ({
   getAnyOf: vi.fn(),
   bulkPut: vi.fn(),
   stored: new Map<string, unknown>(),
-  listeners: new Map<string, (state: Partial<SubscriptionState>) => void>()
+  listeners: new Map<object, (state: Partial<SubscriptionState>) => void>()
 }));
 
 vi.mock("./appStore", () => ({
@@ -37,12 +37,9 @@ vi.mock("./relayStore", async () => {
     useRelayStore: () => {
       mocks.relay = reactive({
         relay: mocks.initialRelay,
-        follow: (
-          key: { template: string },
-          listener: (state: Partial<SubscriptionState>) => void
-        ) => {
-          mocks.listeners.set(key.template, listener);
-          return () => mocks.listeners.delete(key.template);
+        follow: (key: object, listener: (state: Partial<SubscriptionState>) => void) => {
+          mocks.listeners.set(key, listener);
+          return () => mocks.listeners.delete(key);
         }
       });
       return mocks.relay;
@@ -236,8 +233,7 @@ describe("prices", () => {
   };
 
   const RATES_KEY = "ergoPriceRates";
-  const emit = (template: string, state: Partial<SubscriptionState>) =>
-    mocks.listeners.get(template)?.(state);
+  const emit = (key: Key, state: Partial<SubscriptionState>) => mocks.listeners.get(key)?.(state);
   const storeRates = (tokens: [string, number][] = []) =>
     mocks.stored.set(RATES_KEY, { lastUpdated: Date.now(), ergFiat: 2, tokens: new Map(tokens) });
 
@@ -264,11 +260,11 @@ describe("prices", () => {
     storeRates();
     const assets = await pricedStore();
 
-    emit(ERGODEX_POOL_TEMPLATE, live("1", [pool]));
+    emit(ERGODEX_POOLS_KEY, live("1", [pool]));
     await vi.advanceTimersByTimeAsync(0);
     expect(assets.ergRate(TOKEN)).toBe(0);
 
-    emit(LITHOS_POOL_TEMPLATE, live("2", []));
+    emit(LITHOS_POOLS_KEY, live("2", []));
     await vi.advanceTimersByTimeAsync(0);
     expect(assets.ergRate(TOKEN)).toBe(6);
     expect(assets.ergPrice).toBe(2);
@@ -282,11 +278,11 @@ describe("prices", () => {
 
     mocks.relay.relay = mockRelay();
     await vi.advanceTimersByTimeAsync(0);
-    emit(ERGODEX_POOL_TEMPLATE, live("1", [pool]));
+    emit(ERGODEX_POOLS_KEY, live("1", [pool]));
     await vi.advanceTimersByTimeAsync(0);
     expect(assets.ergRate(TOKEN)).toBe(0);
 
-    emit(LITHOS_POOL_TEMPLATE, live("2", []));
+    emit(LITHOS_POOLS_KEY, live("2", []));
     await vi.advanceTimersByTimeAsync(0);
     expect(assets.ergRate(TOKEN)).toBe(6);
   });
@@ -295,8 +291,8 @@ describe("prices", () => {
     storeRates();
     const assets = await pricedStore();
 
-    emit(ERGODEX_POOL_TEMPLATE, live("1", [pool]));
-    emit(LITHOS_POOL_TEMPLATE, { phase: "catching_up", boxes: live("2", []).boxes });
+    emit(ERGODEX_POOLS_KEY, live("1", [pool]));
+    emit(LITHOS_POOLS_KEY, { phase: "catching_up", boxes: live("2", []).boxes });
     await vi.advanceTimersByTimeAsync(0);
     expect(assets.ergRate(TOKEN)).toBe(0);
 
@@ -306,8 +302,8 @@ describe("prices", () => {
 
   it("prices pools that went live before the stored prices loaded", async () => {
     const assets = useAssetsStore();
-    emit(ERGODEX_POOL_TEMPLATE, live("1", [pool]));
-    emit(LITHOS_POOL_TEMPLATE, live("2", []));
+    emit(ERGODEX_POOLS_KEY, live("1", [pool]));
+    emit(LITHOS_POOLS_KEY, live("2", []));
     await assets.loadMetadata([TOKEN]);
     await vi.advanceTimersByTimeAsync(0);
 
@@ -332,8 +328,8 @@ describe("prices", () => {
     );
 
     await vi.advanceTimersByTimeAsync(1_000);
-    emit(ERGODEX_POOL_TEMPLATE, live("1", [pool]));
-    emit(LITHOS_POOL_TEMPLATE, live("2", []));
+    emit(ERGODEX_POOLS_KEY, live("1", [pool]));
+    emit(LITHOS_POOLS_KEY, live("2", []));
     await vi.advanceTimersByTimeAsync(5_000);
 
     expect(writes).toEqual([[2, 6]]);
@@ -344,8 +340,8 @@ describe("prices", () => {
     storeRates([[OTHER, 3_000_000_000]]);
     const assets = await pricedStore();
 
-    emit(ERGODEX_POOL_TEMPLATE, live("1", [pool]));
-    emit(LITHOS_POOL_TEMPLATE, { phase: "rejected" });
+    emit(ERGODEX_POOLS_KEY, live("1", [pool]));
+    emit(LITHOS_POOLS_KEY, { phase: "rejected" });
     await vi.advanceTimersByTimeAsync(0);
 
     expect(assets.ergRate(TOKEN)).toBe(6);
@@ -356,8 +352,8 @@ describe("prices", () => {
     storeRates();
     const assets = await pricedStore();
 
-    emit(ERGODEX_POOL_TEMPLATE, live("1", [pool]));
-    emit(ERGODEX_POOL_TEMPLATE, { phase: "rejected" });
+    emit(ERGODEX_POOLS_KEY, live("1", [pool]));
+    emit(ERGODEX_POOLS_KEY, { phase: "rejected" });
     await vi.advanceTimersByTimeAsync(0);
 
     expect(assets.ergRate(TOKEN)).toBe(0);

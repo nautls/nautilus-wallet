@@ -1,10 +1,10 @@
 import type { Amount, Box } from "@fleet-sdk/common";
-import type { BoxView } from "@hergmes/sdk";
+import type { BoxView, Key } from "@hergmes/sdk";
 import { bn } from "@/common/bigNumber";
 import { ERG_DECIMALS } from "@/constants/ergo";
 import {
   deepestPools,
-  ERGODEX_POOL_TEMPLATE,
+  ERGODEX_N2T_POOL_ADDRESS,
   LITHOS_POOL_TEMPLATE,
   MIN_POOL_NANOERGS,
   parseErgoDexPool,
@@ -15,22 +15,26 @@ import {
 /** About 30 days of blocks. */
 const MAX_POOL_IDLE_BLOCKS = 30 * 720;
 
-const PARSERS = new Map<string, (box: Box<Amount>) => PoolReserves | undefined>([
-  [ERGODEX_POOL_TEMPLATE, parseErgoDexPool],
-  [LITHOS_POOL_TEMPLATE, parseLithosPool]
+export const ERGODEX_POOLS_KEY: Key = { address: ERGODEX_N2T_POOL_ADDRESS };
+/** Each Lithos pool has a tree of its own, so only the template finds them all. */
+export const LITHOS_POOLS_KEY: Key = { template: LITHOS_POOL_TEMPLATE };
+
+const PARSERS = new Map<Key, (box: Box<Amount>) => PoolReserves | undefined>([
+  [ERGODEX_POOLS_KEY, parseErgoDexPool],
+  [LITHOS_POOLS_KEY, parseLithosPool]
 ]);
 
-/** The pool contracts tokens are priced from. */
-export const DEX_POOL_TEMPLATES = [...PARSERS.keys()];
+/** The relay keys of the pools tokens are priced from. */
+export const DEX_POOL_KEYS = [...PARSERS.keys()];
 
 /**
- * Each token's deepest ERG pool across DEXes, from each template's confirmed boxes: a pending
- * swap may still be dropped.
+ * Each token's deepest ERG pool across DEXes, from each key's confirmed boxes: a pending swap may
+ * still be dropped.
  */
-export function findPools(views: Map<string, BoxView>, height: number): Map<string, PoolReserves> {
+export function findPools(views: Map<Key, BoxView>, height: number): Map<string, PoolReserves> {
   const pools: PoolReserves[] = [];
-  for (const [template, view] of views) {
-    const parse = PARSERS.get(template);
+  for (const [key, view] of views) {
+    const parse = PARSERS.get(key);
     if (!parse) continue;
 
     for (const box of view.confirmed) {

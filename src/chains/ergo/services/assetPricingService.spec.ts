@@ -2,8 +2,13 @@ import { ensureUTxOBigInt } from "@fleet-sdk/common";
 import { SColl, SLong } from "@fleet-sdk/serializer";
 import type { BoxView, ConfirmedBox } from "@hergmes/sdk";
 import { describe, expect, it } from "vitest";
-import { ERGODEX_POOL_TEMPLATE, LITHOS_POOL_TEMPLATE } from "../dexPools";
-import { findPools, poolRates, wholeTokenRate } from "./assetPricingService";
+import {
+  ERGODEX_POOLS_KEY,
+  findPools,
+  LITHOS_POOLS_KEY,
+  poolRates,
+  wholeTokenRate
+} from "./assetPricingService";
 
 const HEIGHT = 100_000;
 
@@ -73,11 +78,11 @@ function view(boxes: TestBox[]): BoxView {
   };
 }
 
-/** ERG per whole token, from the given boxes of each template. */
+/** ERG per whole token, from the given boxes of each DEX. */
 function rates(ergoDex: TestBox[] = [], lithos: TestBox[] = []) {
   const views = new Map([
-    [ERGODEX_POOL_TEMPLATE, view(ergoDex)],
-    [LITHOS_POOL_TEMPLATE, view(lithos)]
+    [ERGODEX_POOLS_KEY, view(ergoDex)],
+    [LITHOS_POOLS_KEY, view(lithos)]
   ]);
 
   const units = poolRates(findPools(views, HEIGHT));
@@ -132,7 +137,7 @@ describe("token prices from DEX pools", () => {
 
   it("prices a token in nanoERG per unit, without its decimals", () => {
     const pools = findPools(
-      new Map([[ERGODEX_POOL_TEMPLATE, view([ergoDexPool(6_000n * ERG, SIGUSD, 100_000n)])]]),
+      new Map([[ERGODEX_POOLS_KEY, view([ergoDexPool(6_000n * ERG, SIGUSD, 100_000n)])]]),
       HEIGHT
     );
 

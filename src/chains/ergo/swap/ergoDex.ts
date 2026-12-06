@@ -2,21 +2,13 @@ import type { Amount, Base58String, Box, ErgoTreeHex } from "@fleet-sdk/common";
 import { OutputBuilder, SAFE_MIN_BOX_VALUE, type FleetPlugin } from "@fleet-sdk/core";
 import { parse } from "@fleet-sdk/serializer";
 import { ERG_TOKEN_ID } from "@/constants/ergo";
-import { ERGODEX_POOL_TEMPLATE, parseErgoDexPool } from "@/chains/ergo/dexPools";
+import { ERGODEX_N2T_POOL_TREE, parseErgoDexPool } from "@/chains/ergo/dexPools";
 import { IMPLEMENTOR_FEE } from "@/dapps/sigma-usd/quotes";
 import { ergPair, type SwapFee, type SwapQuote, type SwapVenue } from "./venue";
 
-/**
- * ErgoDEX v1 ERG/token pool, constants included. Matching the whole tree, not only the template,
- * pins the fee denominator and storage rent the quotes below assume.
- */
-export const ERGODEX_N2T_POOL_TREE =
-  "1999030f0400040204020404040405feffffffffffffffff0105feffffffffffffffff01050004d00f040004000406050005000580dac409" +
-  ERGODEX_POOL_TEMPLATE;
-
-const FEE_DENOM = 1000n;
+export const FEE_DENOM = 1000n;
 /** The pool contract requires its successor to hold more than this. */
-const MIN_STORAGE_RENT = 10_000_000n;
+export const MIN_STORAGE_RENT = 10_000_000n;
 
 export type SwapDirection = "ergToToken" | "tokenToErg";
 

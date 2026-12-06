@@ -1,6 +1,7 @@
 import type { Amount, Box, EIP12UnsignedTransaction } from "@fleet-sdk/common";
 import {
   ErgoAddress,
+  ErgoTree,
   RECOMMENDED_MIN_FEE_VALUE,
   SAFE_MIN_BOX_VALUE,
   TransactionBuilder
@@ -8,9 +9,10 @@ import {
 import { MockChain } from "@fleet-sdk/mock-chain";
 import { describe, expect, it } from "vitest";
 import {
-  ERGODEX_N2T_POOL_TREE,
   ErgoDexSwapPlugin,
   ergoDexVenue,
+  FEE_DENOM,
+  MIN_STORAGE_RENT,
   parseN2TPool,
   quoteSwap,
   quoteSwapInput,
@@ -20,6 +22,7 @@ import {
   type ErgoDexPool,
   type SwapDirection
 } from "./ergoDex";
+import { ERGODEX_N2T_POOL_TREE } from "@/chains/ergo/dexPools";
 import { ERG_TOKEN_ID } from "@/constants/ergo";
 import poolBox from "./fixtures/ergoDexSigUsdPool.json";
 
@@ -103,6 +106,12 @@ describe("parseN2TPool", () => {
     // the same template with a different storage rent constant
     const tree = ERGODEX_N2T_POOL_TREE.replace("0580dac409", "0500");
     expect(parseN2TPool({ ...poolBox, ergoTree: tree })).toBeUndefined();
+  });
+
+  it("accepts only the pool tree whose constants the quotes assume", () => {
+    const { constants } = new ErgoTree(ERGODEX_N2T_POOL_TREE);
+    expect(BigInt(constants[8].data as number)).toBe(FEE_DENOM);
+    expect(constants[14].data).toBe(MIN_STORAGE_RENT);
   });
 });
 
