@@ -1,8 +1,67 @@
+import type { Amount, Box } from "@fleet-sdk/common";
 import { describe, expect, it, vi } from "vitest";
-import { uniqueByName } from "./useSwapSources";
+import { nextTick, reactive } from "vue";
+import { uniqueByName, useSwapSources } from "./useSwapSources";
+import ergoDexBox from "@/chains/ergo/swap/fixtures/ergoDexSigUsdPool.json";
+import litBox from "@/chains/ergo/swap/fixtures/lithosLitPool.json";
 
-vi.mock("@/stores/relayStore", () => ({}));
-vi.mock("@/dapps/sigma-usd/useSigmaUsdBoxes", () => ({}));
+const ERGODEX_SIGUSD_NFT = ergoDexBox.assets[0].tokenId;
+const LITHOS_LIT_NFT = litBox.assets[0].tokenId;
+const LIT = litBox.assets[1].tokenId;
+
+const mocks = vi.hoisted(() => ({
+  wallet: { type: "standard" },
+  /** Each subscribed key's pools, as the relay sends them. */
+  pools: new Map<string, Box<Amount>[]>()
+}));
+
+vi.mock("@/stores/walletStore", () => ({ useWalletStore: () => mocks.wallet }));
+vi.mock("@/stores/relayStore", () => ({
+  useRelayStore: () => ({
+    relay: {},
+    follow(key: object, listener: (state: object) => void) {
+      const boxes = mocks.pools.get(JSON.stringify(key)) ?? [];
+      listener({ phase: "live", boxes: { spendable: boxes, confirmed: boxes } });
+      return () => {};
+    }
+  })
+}));
+vi.mock("@/dapps/sigma-usd/useSigmaUsdBoxes", async () => {
+  const { ref } = await import("vue");
+  return {
+    useSigmaUsdBoxes: () => ({ bankBox: ref(), oracleBox: ref(), loading: ref(false) })
+  };
+});
+
+describe("useSwapSources", () => {
+  async function sources() {
+    const { ERGODEX_POOLS_KEY, LITHOS_POOLS_KEY } =
+      await import("@/chains/ergo/services/assetPricingService");
+    mocks.pools.set(JSON.stringify(ERGODEX_POOLS_KEY), [ergoDexBox]);
+    mocks.pools.set(JSON.stringify(LITHOS_POOLS_KEY), [litBox]);
+    return useSwapSources();
+  }
+
+  it("swaps through both ErgoDEX and Lithos pools", async () => {
+    mocks.wallet = reactive({ type: "standard" });
+    const { venues, listed } = await sources();
+
+    expect(venues.value.map((v) => v.id)).toEqual([ERGODEX_SIGUSD_NFT, LITHOS_LIT_NFT]);
+    expect(listed.value.get(LIT)).toBe(2_507_989_209_576n);
+  });
+
+  it("leaves Lithos out for Ledger wallets, which can't sign its pools", async () => {
+    mocks.wallet = reactive({ type: "ledger" });
+    const { venues, listed } = await sources();
+
+    expect(venues.value.map((v) => v.kind)).toEqual(["ergodex"]);
+    expect(listed.value.has(LIT)).toBe(false);
+
+    mocks.wallet.type = "standard";
+    await nextTick();
+    expect(venues.value.map((v) => v.kind)).toEqual(["ergodex", "lithos"]);
+  });
+});
 
 const NAMES: Record<string, string | undefined> = {
   real: "SigUSD",

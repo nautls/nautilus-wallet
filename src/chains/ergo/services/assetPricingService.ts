@@ -12,9 +12,6 @@ import {
   type PoolReserves
 } from "../dexPools";
 
-/** About 30 days of blocks. */
-const MAX_POOL_IDLE_BLOCKS = 30 * 720;
-
 export const ERGODEX_POOLS_KEY: Key = { address: ERGODEX_N2T_POOL_ADDRESS };
 /** Each Lithos pool has a tree of its own, so only the template finds them all. */
 export const LITHOS_POOLS_KEY: Key = { template: LITHOS_POOL_TEMPLATE };
@@ -31,16 +28,13 @@ export const DEX_POOL_KEYS = [...PARSERS.keys()];
  * Each token's deepest ERG pool across DEXes, from each key's confirmed boxes: a pending swap may
  * still be dropped.
  */
-export function findPools(views: Map<Key, BoxView>, height: number): Map<string, PoolReserves> {
+export function findPools(views: Map<Key, BoxView>): Map<string, PoolReserves> {
   const pools: PoolReserves[] = [];
   for (const [key, view] of views) {
     const parse = PARSERS.get(key);
     if (!parse) continue;
 
     for (const box of view.confirmed) {
-      // a pool box is replaced by every swap, so one left alone that long has a price nobody trades at
-      if (height - box.inclusionHeight > MAX_POOL_IDLE_BLOCKS) continue;
-
       const pool = parse(box);
       if (pool) pools.push(pool);
     }

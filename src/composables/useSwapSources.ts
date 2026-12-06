@@ -1,11 +1,15 @@
 import { computed, type Ref, shallowRef, watch } from "vue";
 import { SIGMA_USD_PARAMETERS } from "@fleet-sdk/ageusd-plugin";
 import type { Amount, Box } from "@fleet-sdk/common";
+import type { Key } from "@hergmes/sdk";
 import { useRelayStore } from "@/stores/relayStore";
-import { ERGODEX_POOLS_KEY } from "@/chains/ergo/services/assetPricingService";
-import { deepestPools, MIN_POOL_NANOERGS } from "@/chains/ergo/dexPools";
-import { ergoDexVenue, parseN2TPool, type ErgoDexPool } from "@/chains/ergo/swap/ergoDex";
+import { useWalletStore } from "@/stores/walletStore";
+import { ERGODEX_POOLS_KEY, LITHOS_POOLS_KEY } from "@/chains/ergo/services/assetPricingService";
+import { deepestPools, MIN_POOL_NANOERGS, type PoolReserves } from "@/chains/ergo/dexPools";
+import { ergoDexVenue, parseN2TPool } from "@/chains/ergo/swap/ergoDex";
+import { lithosVenue, parseLithosSwapPool } from "@/chains/ergo/swap/lithos";
 import { sigmaUsdVenue } from "@/chains/ergo/swap/sigmaUsd";
+import { canSignV3 } from "@/chains/ergo/transaction/blindSigning";
 import type { SwapVenue } from "@/chains/ergo/swap/venue";
 import { ERG_TOKEN_ID } from "@/constants/ergo";
 import { createBank } from "@/dapps/sigma-usd/quotes";
@@ -28,22 +32,51 @@ export function useSwapSources(): {
   listed: Ref<Map<string, bigint>>;
   loading: Ref<boolean>;
 } {
-  const ergoDex = useErgoDexPools();
+  const wallet = useWalletStore();
+  const pools = [
+    usePools(ERGODEX_POOLS_KEY, parseN2TPool, ergoDexVenue),
+    usePools(LITHOS_POOLS_KEY, parseLithosSwapPool, lithosVenue)
+  ];
   const sigmaUsd = useSigmaUsdBank();
-  const venues = computed(() => [...ergoDex.venues.value, ...sigmaUsd.venues.value]);
-  const listed = computed(() => new Map([...sigmaUsd.listed, ...ergoDex.listed.value]));
-  const loading = computed(() => ergoDex.loading.value || sigmaUsd.loading.value);
+
+  const signable = (venue: SwapVenue) => !venue.requiresV3 || canSignV3(wallet.type);
+  const venues = computed(() => [
+    ...pools.flatMap((source) => source.venues.value).filter(signable),
+    ...sigmaUsd.venues.value
+  ]);
+  const listed = computed(() => {
+    const confirmed = pools
+      .flatMap((source) => source.confirmedPools.value)
+      .filter(({ venue }) => signable(venue))
+      .map(({ pool }) => pool);
+    const deepest = deepestPools(confirmed, MIN_POOL_NANOERGS);
+    return new Map([
+      ...sigmaUsd.listed,
+      ...[...deepest].map(([id, pool]) => [id, pool.nanoErgs] as const)
+    ]);
+  });
+  const loading = computed(
+    () => pools.some((source) => source.loading.value) || sigmaUsd.loading.value
+  );
 
   return { venues, listed, loading };
 }
 
-/** Every ErgoDEX ERG/token pool, and the tokens deep enough to list. */
-function useErgoDexPools() {
+/** Every pool under `key` that `parse` reads, each traded through by its `venueOf`. */
+function usePools<P extends PoolReserves>(
+  key: Key,
+  parse: (box: Box<Amount>) => P | undefined,
+  venueOf: (pool: P) => SwapVenue
+) {
   const relayStore = useRelayStore();
   const venues = shallowRef<SwapVenue[]>([]);
   /** Ranks listings: a pending tx could pad a pool for as long as it takes to be listed. */
-  const confirmedPools = shallowRef<ErgoDexPool[]>([]);
+  const confirmedPools = shallowRef<NonNullable<ParsedPool>[]>([]);
   const poolsSettled = shallowRef(false);
+  const parsePool = (box: Box<Amount>): ParsedPool => {
+    const pool = parse(box);
+    return pool && { pool, venue: venueOf(pool) };
+  };
 
   watch(
     () => relayStore.relay,
@@ -55,47 +88,31 @@ function useErgoDexPools() {
 
       // each message holds every pool, though few changed: those that didn't are parsed once
       let parsed = new Map<string, ParsedPool>();
-      // not `relayStore.follow`: its checkpoint for this key belongs to the asset pricing, which
-      // follows the confirmed pools only
-      const subscription = relay.subscribe(ERGODEX_POOLS_KEY);
-      subscription.subscribe(({ phase, boxes }) => {
+      // followed, not subscribed, so whichever of this and the asset pricing holds the key first
+      // resumes it from its checkpoint
+      const stop = relayStore.follow(key, ({ phase, boxes }) => {
         if (phase !== "snapshot" && phase !== "catching_up") poolsSettled.value = true;
         if (phase !== "live" || !boxes) return;
 
         const seen = new Map<string, ParsedPool>();
-        const parse = (box: Box<Amount>) => {
+        const parseOnce = (box: Box<Amount>) => {
           const known = seen.get(box.boxId) ?? parsed.get(box.boxId) ?? parsePool(box);
           seen.set(box.boxId, known);
           return known;
         };
-        venues.value = uniquePools(boxes.spendable, parse).map(({ venue }) => venue);
-        confirmedPools.value = uniquePools(boxes.confirmed, parse).map(({ pool }) => pool);
+        venues.value = uniquePools(boxes.spendable, parseOnce).map(({ venue }) => venue);
+        confirmedPools.value = uniquePools(boxes.confirmed, parseOnce);
         parsed = seen;
       });
-      onCleanup(() => subscription.close());
+      onCleanup(stop);
     },
     { immediate: true }
   );
 
-  const listed = computed(
-    () =>
-      new Map(
-        [...deepestPools(confirmedPools.value, MIN_POOL_NANOERGS)].map(([id, pool]) => [
-          id,
-          pool.nanoErgs
-        ])
-      )
-  );
-
-  return { venues, listed, loading: computed(() => !poolsSettled.value) };
+  return { venues, confirmedPools, loading: computed(() => !poolsSettled.value) };
 }
 
-type ParsedPool = { pool: ErgoDexPool; venue: SwapVenue } | undefined;
-
-function parsePool(box: Box<Amount>): ParsedPool {
-  const pool = parseN2TPool(box);
-  return pool && { pool, venue: ergoDexVenue(pool) };
-}
+type ParsedPool = { pool: PoolReserves; venue: SwapVenue } | undefined;
 
 function useSigmaUsdBank() {
   const { bankBox, oracleBox, loading } = useSigmaUsdBoxes();

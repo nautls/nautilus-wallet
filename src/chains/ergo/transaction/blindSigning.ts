@@ -4,6 +4,7 @@ import { blake2b256, hex } from "@fleet-sdk/crypto";
 import { serializeTransaction } from "@fleet-sdk/serializer";
 import { ErgoHDKey, generateProof } from "@fleet-sdk/wallet";
 import { P2PK_TREE_PREFIX } from "@/constants/ergo";
+import type { WalletType } from "@/types/internal";
 import { computeBoxId, hasValidBoxIds } from "../boxId";
 
 const MIN_UNSUPPORTED_ERGOTREE_VERSION = 3;
@@ -15,6 +16,11 @@ const CONSTANT_PLACEHOLDER_0 = "7300";
 /** ergo-lib-wasm can't parse ErgoTree v3 or later. */
 export function isV3ErgoTree(ergoTree: string): boolean {
   return new ErgoTree(ergoTree).version >= MIN_UNSUPPORTED_ERGOTREE_VERSION;
+}
+
+/** Ledger devices can't sign ErgoTree v3 yet. */
+export function canSignV3(walletType: WalletType): boolean {
+  return walletType !== "ledger";
 }
 
 export function hasV3ErgoTree(tx: EIP12UnsignedTransaction): boolean {

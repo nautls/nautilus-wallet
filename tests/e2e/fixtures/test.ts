@@ -186,6 +186,15 @@ export function updateOracle(chain: MockChain, oracle: MockBox, rate: bigint): M
   return box;
 }
 
+/** Adds the mainnet ERG/LIT Lithos pool, an ErgoTree v3 contract. Returns the pool box. */
+export function addLithosPool(chain: MockChain): MockBox {
+  const box = JSON.parse(
+    readFileSync(path.resolve(import.meta.dirname, "data/lithos.json"), "utf8")
+  ) as MockBox;
+  chain.addBox(box);
+  return box;
+}
+
 /**
  * Adds the mainnet ERG/SigUSD ErgoDEX pool, or, given `reserves`, a pool with the same contract
  * and its own NFT trading ERG against `reserves.tokenId`. Returns the pool box.

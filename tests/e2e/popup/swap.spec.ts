@@ -1,7 +1,15 @@
 import { SIGMA_USD_PARAMETERS } from "@fleet-sdk/ageusd-plugin";
 import { ErgoAddress } from "@fleet-sdk/core";
 import type { Page } from "@playwright/test";
-import { addErgoDexPool, addSigmaUsdBoxes, expect, fundWallet, test } from "../fixtures/test";
+import { parse } from "@fleet-sdk/serializer";
+import {
+  addErgoDexPool,
+  addLithosPool,
+  addSigmaUsdBoxes,
+  expect,
+  fundWallet,
+  test
+} from "../fixtures/test";
 import { assetIconMap } from "../../../src/mappers/assetIconMap";
 import { addressOf, TEST_TOKEN, WALLET_A } from "../fixtures/wallets";
 
@@ -89,6 +97,50 @@ test.describe("swap", () => {
       .find((a) => a.tokenId === stableCoinId);
     expect(BigInt(bought?.amount ?? 0)).toBe(
       BigInt(pool.assets[2].amount) - BigInt(tx.outputs[0].assets[2].amount)
+    );
+  });
+
+  test("buys LIT from the Lithos pool", async ({ popup, chain }) => {
+    const pool = addLithosPool(chain);
+    const lit = pool.assets[1].tokenId;
+    chain.addToken({ tokenId: lit, name: "LIT", decimals: 9 });
+    await popup.navigate("swap");
+    const page = popup.page;
+
+    await pickToAsset(page, /LIT/);
+    const [ergAmount, litAmount] = await page.getByPlaceholder("0").all();
+    await ergAmount.fill("1");
+    await expect(litAmount).not.toHaveValue("");
+    await openDetails(page);
+    await expect(page.locator("[data-swap-route]")).toHaveAttribute("data-route-kind", "lithos");
+    await expect(page.locator("[data-swap-route]")).toHaveText("LithosDex");
+    // 0.15% to the providers, then 0.15% of the rest left in the pool, shown as one
+    await expect(page.locator("[data-swap-fee=pool]")).toContainText("0.3%");
+
+    await signSwap(page);
+    await expect(popup.toast("Transaction sent")).toBeVisible();
+
+    const [tx] = chain.submitted;
+    // the contract takes its swap path from a context var on the pool, which must come first
+    expect(tx.inputs[0].boxId).toBe(pool.boxId);
+    expect(tx.inputs[0].spendingProof?.extension).toEqual({ 0: "0200" });
+    expect(tx.outputs[0].ergoTree).toBe(pool.ergoTree);
+
+    // the 1 ERG pays the network fee and the service fee; the providers' share of the rest is
+    // owed to the vault
+    const net = ERG - NETWORK_FEE;
+    const poolIn = net - net / 100n;
+    expect(BigInt(tx.outputs[0].value)).toBe(BigInt(pool.value) + poolIn);
+    const pending = parse<bigint[]>(tx.outputs[0].additionalRegisters.R6 as string);
+    expect(pending).toEqual([(poolIn * 15n) / 10_000n, 0n]);
+
+    const ownTree = ErgoAddress.decode(await addressOf(WALLET_A, 0)).ergoTree;
+    const bought = tx.outputs
+      .filter((o) => o.ergoTree === ownTree)
+      .flatMap((o) => o.assets)
+      .find((a) => a.tokenId === lit);
+    expect(BigInt(bought?.amount ?? 0)).toBe(
+      BigInt(pool.assets[1].amount) - BigInt(tx.outputs[0].assets[1].amount)
     );
   });
 

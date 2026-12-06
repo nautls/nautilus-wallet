@@ -16,12 +16,10 @@ import {
   parseN2TPool,
   quoteSwap,
   quoteSwapInput,
-  SERVICE_FEE,
-  serviceFeeOn,
   swapFailure,
-  type ErgoDexPool,
-  type SwapDirection
+  type ErgoDexPool
 } from "./ergoDex";
+import { SERVICE_FEE, serviceFeeOn, type SwapDirection } from "./poolVenue";
 import { ERGODEX_N2T_POOL_TREE } from "@/chains/ergo/dexPools";
 import { ERG_TOKEN_ID } from "@/constants/ergo";
 import poolBox from "./fixtures/ergoDexSigUsdPool.json";

@@ -50,6 +50,9 @@ export interface SwapVenue {
   /** Shown as the route. */
   readonly name: string;
 
+  /** Spends an ErgoTree v3 box, which not every wallet can sign yet. */
+  readonly requiresV3?: boolean;
+
   /** Every fee in the quote, but the network fee, worth in nanoERG what it costs the swapper. */
   fees(quote: SwapQuote): SwapFee[];
 

@@ -161,9 +161,7 @@ export const useAssetsStore = defineStore("assets", () => {
         const settled = DEX_POOL_KEYS.every((k) => views.has(k) || refused.has(k));
         if (views.size === 0 || (!settled && !poolsWaited)) return;
 
-        const height =
-          relay.tip?.height ?? Math.max(...[...views.values()].map((v) => v.lastChange.height));
-        pools = poolRates(findPools(views, height));
+        pools = poolRates(findPools(views));
         poolsComplete = DEX_POOL_KEYS.every((k) => views.has(k));
         updatePrices();
       };

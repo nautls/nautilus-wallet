@@ -85,7 +85,7 @@ function rates(ergoDex: TestBox[] = [], lithos: TestBox[] = []) {
     [LITHOS_POOLS_KEY, view(lithos)]
   ]);
 
-  const units = poolRates(findPools(views, HEIGHT));
+  const units = poolRates(findPools(views));
   return new Map([...units].map(([id, rate]) => [id, wholeTokenRate(rate, DECIMALS.get(id)!)]));
 }
 
@@ -126,19 +126,9 @@ describe("token prices from DEX pools", () => {
     expect(prices.size).toBe(0);
   });
 
-  it("ignores pools nobody traded with for a month", () => {
-    const prices = rates([
-      { ...ergoDexPool(9_000n * ERG, SIGUSD, 100_000n), inclusionHeight: HEIGHT - 21_601 },
-      { ...ergoDexPool(6_000n * ERG, SIGUSD, 100_000n), inclusionHeight: HEIGHT - 21_600 }
-    ]);
-
-    expect(prices.get(SIGUSD)).toBe(6);
-  });
-
   it("prices a token in nanoERG per unit, without its decimals", () => {
     const pools = findPools(
-      new Map([[ERGODEX_POOLS_KEY, view([ergoDexPool(6_000n * ERG, SIGUSD, 100_000n)])]]),
-      HEIGHT
+      new Map([[ERGODEX_POOLS_KEY, view([ergoDexPool(6_000n * ERG, SIGUSD, 100_000n)])]])
     );
 
     expect(poolRates(pools)).toEqual(new Map([[SIGUSD, 60_000_000]]));
