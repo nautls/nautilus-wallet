@@ -172,6 +172,29 @@ test.describe("swap", () => {
     expect(bought).toBeGreaterThanOrEqual(100n);
   });
 
+  test("keeps the network fee picked when its settings open again", async ({ popup, chain }) => {
+    addErgoDexPool(chain);
+    await popup.navigate("swap");
+    const page = popup.page;
+
+    await pickToAsset(page, /SigUSD/);
+    await page.getByPlaceholder("0").first().fill("1");
+    await openDetails(page);
+    const fee = page.locator("[data-swap-network-fee]");
+    await expect(fee).toContainText("0.0022 ERG");
+
+    // each opening mounts the settings again, which must start from the fee in use
+    await page.locator("[data-swap-adjust-fee]").click();
+    await expect(fee).toContainText("0.0022 ERG");
+    await page.getByRole("slider").press("ArrowRight");
+    await expect(fee).toContainText("0.0033 ERG");
+    await page.keyboard.press("Escape");
+
+    await page.locator("[data-swap-adjust-fee]").click();
+    await expect(page.getByRole("slider")).toHaveAttribute("aria-valuenow", "3");
+    await expect(fee).toContainText("0.0033 ERG");
+  });
+
   test("picks a popular token at a click", async ({ popup, chain }) => {
     addErgoDexPool(chain);
     await popup.navigate("swap");

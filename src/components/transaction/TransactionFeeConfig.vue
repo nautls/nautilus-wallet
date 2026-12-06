@@ -19,7 +19,7 @@ import {
   fetchBabelBoxes,
   getNanoErgsPerTokenRate
 } from "@/chains/ergo/babelFees";
-import { BigNumber, bn, decimalize } from "@/common/bigNumber";
+import { BigNumber, bn, decimalize, undecimalize } from "@/common/bigNumber";
 import { log } from "@/common/logger";
 import { cn } from "@/common/utils";
 import { useFormat } from "@/composables/useFormat";
@@ -157,7 +157,7 @@ async function loadAssets() {
     metadata: assetsStore.metadata.get(ERG_TOKEN_ID)
   };
 
-  multiplier.value = 1;
+  multiplier.value = multiplierOf(props.modelValue);
   assets.value = [erg];
   intSelected.value = { tokenId: ERG_TOKEN_ID, nanoErgsPerToken: bn(0) };
   cachedMinRequired.value = bn(0);
@@ -210,6 +210,17 @@ async function loadAssets() {
   assets.value = assets.value.concat(newAssets);
 
   loading.value = false;
+}
+
+/** Where the slider stands for an ERG fee, so mounting again keeps the fee picked before. */
+function multiplierOf(fee: FeeSettings): number {
+  if (fee.tokenId !== ERG_TOKEN_ID) return 1;
+  const times = undecimalize(bn(fee.value), ERG_DECIMALS)
+    .div(BN_MIN_ERG_FEE)
+    .integerValue(BigNumber.ROUND_HALF_UP)
+    .toNumber();
+
+  return Math.min(Math.max(times, 1), props.maxMultiplier);
 }
 
 function getTokenUnitsFor(nanoErgs: BigNumber): BigNumber {

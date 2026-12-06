@@ -474,7 +474,7 @@ function udec(amount: BigNumber, decimals: number): bigint {
                 <div>{{ format.number.namedCurrency(fee.amount, "ERG") }}</div>
               </div>
             </TooltipProvider>
-            <div class="flex h-5 items-center justify-between">
+            <div data-swap-network-fee class="flex h-5 items-center justify-between">
               <div class="flex items-center gap-1 font-medium">
                 {{ t("transaction.sign.networkFee") }}
                 <TooltipProvider :delay-duration="100">
