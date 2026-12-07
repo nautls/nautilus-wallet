@@ -1,62 +1,86 @@
 import type { Amount, Box } from "@fleet-sdk/common";
-import { parse } from "@fleet-sdk/serializer";
-
-/** ErgoDEX ERG/token pool contract template. */
-export const ERGODEX_POOL_TEMPLATE =
-  "d819d601b2a5730000d602e4c6a70404d603db63087201d604db6308a7d605b27203730100d606b27204730200d607b27203730300d608b27204730400d6099973058c720602d60a999973068c7205027209d60bc17201d60cc1a7d60d99720b720cd60e91720d7307d60f8c720802d6107e720f06d6117e720d06d612998c720702720fd6137e720c06d6147308d6157e721206d6167e720a06d6177e720906d6189c72117217d6199c72157217d1ededededededed93c27201c2a793e4c672010404720293b27203730900b27204730a00938c7205018c720601938c7207018c72080193b17203730b9593720a730c95720e929c9c721072117e7202069c7ef07212069a9c72137e7214067e9c720d7e72020506929c9c721372157e7202069c7ef0720d069a9c72107e7214067e9c72127e7202050695ed720e917212730d907216a19d721872139d72197210ed9272189c721672139272199c7216721091720b730e";
+import { ErgoTree } from "@fleet-sdk/core";
+import { hex } from "@fleet-sdk/crypto";
+import { register, type PoolReserves } from "./pools";
 
 /** LithosDex ERG/token pool contract template. */
 export const LITHOS_POOL_TEMPLATE =
   "d831d601c5a7d602b2a5730000d603db63087202d604db6308a7d605b27203730100d606b27204730200d6078c720601d608b27203730300d609b27204730400d60a8c720901d60be4c6a70511d60cc17202d60de4c672020611d60eb2720d730500d60f99720c720ed6108c720502d611b2720d730600d6129972107211d613e4e30002d614c1a7d615e4c6a70611d616b27215730700d6179972147216d61899720f7217d61999720e7216d61a997308e4c672020405d61b997309e4c6a70405d61c99721a721bd61ddad9011d0eb0a4730ad9011f41639a8c721f01b0db63088c721f02730bd90121414d0ed802d6238c722102d6248c72210195938c722301721d9a72248c722302722401720ad61e8c720902d61f93721d721ed6208c720802d621730cd6229c9c722172217221d623e4c6a70706d624e4c672020706d625b27215730d00d6269972117225d627e4c6a70806d628e4c672020806d62999720c7214d62a8c720602d62b997210722ad62c99722a7225d62db2720b730e00d62e997212722cd62f730fd630ed93722472239372287227d6317310d1ed96830a0193c5b2a4731100720193c27202c2a793b27203731200b27204731300938c7205017207938c720801720a93b17203731493e4c672020511720b91720c7315ed91720f7316917212731793b1720d7318959372137319d804d6327e721906d6337e721b06d6347e722606d635ededededed93721c731a721f937220721e9372249a72239d9c7232722272339372289a72279d9c723472227233ec947229731b94722b731c95917218731dd801d6367e731e06ededed929c9c7e722c067e7218067e722d069c7ef0722e069a9c7e72170672367e9c7218722d069372329d9c7eb2720b731f00067e722906723693722673207235d801d6367e732106ededed929c9c7e7217067e722e067e722d069c7ef07218069a9c7e722c0672367e9c722e722d069372349d9c7eb2720b732200067e722b06723693721973237235959372137324d804d6327e721b06d633b2a5732500d634db63087233d635b27234732600968312017230721f9372197327937226732891721c7329907e721c06a19d9c7e72180672327e7217069d9c7e722e0672327e722c0693cbc27233722f938c723501720a938c723502732a93b17234732b92c17233732cefe6c67233080e93e4c672330406722393e4c672330506722793e4c67233060e720193e4c672330705721c93dad901360eb0a5732dd9013841639a8c723801b0db63088c723802732ed9013a414d0ed802d63c8c723a02d63d8c723a0195938c723c0172369a723d8c723c02723d017201732f93722099721e7330959372137331d805d632b2a4733200d633b2db63087232733300d6347e721b06d6357e721c06d6369a721e733496830b0172309372197335937226733693cbc27232722f938c723301720a938c7233027337ed929c7e72180672349c72357e721706929c7e722e0672349c72357e722c0692721a7338939c7339721ce4c67232070593721d7236937220723695937213733ad808d632b2a4733b00d633db63087232d634b27233733c00d635b2a5733d00d636db63087235d6378602830102733e733fd638b272367340017237d6398c723802968312017230721f937220721eec91721673419172257342938c723401723193b272367343007234937229f0721693722bf0722592c172359ac1723272169272399a8cb272337344017237027225ec938c7238017207937239734593e4c672350406722393e4c672350506722793720e7346937211734793721c7348937218734993722e734a95937213734bd811d632b2a5734c00d633e4c672320705d634b2a4734d00d635e4c672340705d636b2db63087234734e00d637db63087232d638b27237734f00d6397e723506d63a7e723306d63bb2a4735000d63cdb6308723bd63db2723c735100d63eb2a5735200d63fdb6308723ed640860283010273537354d641b2723f7355017240d6428c72410296831d0172309591721c7356d801d6437e721b06907e721c06a19d9c7e72180672437e7217069d9c7e722e0672437e722c06d802d6437e721b06d6447e721c06ed929c7e72180672439c72447e721706929c7e722e0672439c72447e722c0692721a735793721c997233723594721c7358917233735993cbc27234722f938c723601720a938c723602735a93cbc27232722f938c723801720a938c723802735b93b17237735c92c17232735defe6c67232080e93e4c67232060ee4c67234060e93721d9a721e735e937220721e93e4c6723204069972239d9c7239997223e4c672340406723a93e4c6723205069972279d9c7239997227e4c672340506723a938c723d01723193b2723f735f00723d92c1723e9ac1723b72169272429a8cb2723c7360017240027225ec938c7241017207937242736193e4c6723e0406722393e4c6723e0506722793720e736293721173637364";
 
-/** What a pool trades with: ERG against one token, both in base units. */
-export type PoolReserves = { tokenId: string; nanoErgs: bigint; tokenAmount: bigint };
+export const FEE_DENOM = 10_000n;
+/** The pool contract requires its successor to hold more than this. */
+export const LITHOS_MIN_RENT = 10_000_000n;
+/** The pool's LP supply is this less the liquidity in R4. */
+const LOCKED_LP = 0x7fff_ffff_ffff_ffffn;
+
+export type LithosPool = PoolReserves & {
+  box: Box<Amount>;
+  /** Reserves the pool trades with are what it holds less these fees it owes its vault. */
+  pending: readonly [bigint, bigint];
+  /** The share of the net input the curve trades with, over 10000. The rest stays in the pool. */
+  feeNum: bigint;
+  /** The share of the gross input set aside for the providers, over 10000, by what's sold. */
+  ergFee: bigint;
+  tokenFee: bigint;
+  supply: bigint;
+  acc: readonly [bigint, bigint];
+};
 
 /**
- * Anyone can send a box to a pool contract, so a box without a pool's tokens and registers is
- * left out.
+ * Anyone can deploy the pool template with constants of their own, so the swap path, which the
+ * constants don't touch, is all that's trusted: the registers are checked to be what it reads.
  */
-export function parseErgoDexPool(box: Box<Amount>): PoolReserves | undefined {
-  // pool NFT, LP token, then the pool's token
-  if (box.assets.length !== 3 || !box.additionalRegisters.R4) return;
-
-  const { tokenId, amount } = box.assets[2];
-  return reserves(tokenId, BigInt(box.value), BigInt(amount));
-}
-
-export function parseLithosPool(box: Box<Amount>): PoolReserves | undefined {
+export function parseLithosPool(box: Box<Amount>): LithosPool | undefined {
   // pool NFT, the pool's token, then the provision token
-  if (box.assets.length !== 3) return;
+  if (box.assets.length !== 3 || BigInt(box.value) <= LITHOS_MIN_RENT) return;
+  if (!hasLithosTemplate(box.ergoTree)) return;
 
-  // R6 holds the fees owed to the vault, in ERG and token, which the pool doesn't trade with
-  const pending = parse<unknown>(box.additionalRegisters.R6, "safe");
-  if (!Array.isArray(pending) || pending.length !== 2) return;
-  if (!pending.every((x) => typeof x === "bigint")) return;
+  const regs = box.additionalRegisters;
+  const liquidity = register<bigint>(regs.R4, "SLong");
+  const fees = register<bigint[]>(regs.R5, "SColl[SLong]");
+  const pending = register<bigint[]>(regs.R6, "SColl[SLong]");
+  const accX = register<bigint>(regs.R7, "SBigInt");
+  const accY = register<bigint>(regs.R8, "SBigInt");
+  if (liquidity === undefined || accX === undefined || accY === undefined) return;
+  if (fees?.length !== 3 || pending?.length !== 2) return;
+
+  const [feeNum, ergFee, tokenFee] = fees;
+  if (feeNum <= 0n || feeNum > FEE_DENOM) return;
+  if (!isInputFee(ergFee) || !isInputFee(tokenFee)) return;
+
+  if (pending[0] < 0n || pending[1] < 0n) return;
+
+  const supply = LOCKED_LP - liquidity;
+  if (supply <= 0n) return;
 
   const { tokenId, amount } = box.assets[1];
-  return reserves(tokenId, BigInt(box.value) - pending[0], BigInt(amount) - pending[1]);
-}
-
-/**
- * Each token's pool with the most ERG, among those with at least `minNanoErgs`. Anyone can open a
- * pool at any price, but outweighing the real one takes more ERG than it holds.
- */
-export function deepestPools(
-  pools: Iterable<PoolReserves>,
-  minNanoErgs: bigint
-): Map<string, PoolReserves> {
-  const deepest = new Map<string, PoolReserves>();
-  for (const pool of pools) {
-    if (pool.nanoErgs < minNanoErgs) continue;
-
-    const current = deepest.get(pool.tokenId);
-    if (!current || pool.nanoErgs > current.nanoErgs) deepest.set(pool.tokenId, pool);
-  }
-
-  return deepest;
-}
-
-function reserves(tokenId: string, nanoErgs: bigint, tokenAmount: bigint) {
+  const nanoErgs = BigInt(box.value) - pending[0];
+  const tokenAmount = BigInt(amount) - pending[1];
   if (nanoErgs <= 0n || tokenAmount <= 0n) return;
-  return { tokenId, nanoErgs, tokenAmount };
+
+  return {
+    box,
+    tokenId,
+    nanoErgs,
+    tokenAmount,
+    pending: [pending[0], pending[1]],
+    feeNum,
+    ergFee,
+    tokenFee,
+    supply,
+    acc: [accX, accY]
+  };
+}
+
+function hasLithosTemplate(ergoTree: string): boolean {
+  try {
+    return hex.encode(new ErgoTree(ergoTree).template) === LITHOS_POOL_TEMPLATE;
+  } catch {
+    return false;
+  }
+}
+
+/** At the whole denominator, a fee would leave the curve nothing to trade. */
+function isInputFee(fee: bigint): boolean {
+  return fee >= 0n && fee < FEE_DENOM;
 }

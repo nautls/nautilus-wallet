@@ -24,13 +24,54 @@ export function keyId(key: Key): string {
   return `template:${key.template}`;
 }
 
+type Followed = {
+  followers: number;
+  /** Resumed from the key's checkpoint, saving a new one at each change, while followed. */
+  held: Promise<Subscription | undefined>;
+  /** `held` once settled. */
+  subscription?: Subscription;
+};
+
+function followKey(relay: Relay, key: Key, id: string): Followed {
+  const followed: Followed = {
+    followers: 0,
+    held: loadCheckpoint(id).then((resume) => {
+      // let go by every follower while the checkpoint was read: nothing to subscribe for
+      if (followed.followers === 0) return;
+
+      const subscription = relay.subscribe(key, { resume });
+      followed.subscription = subscription;
+      let saved = resume?.lastChange.headerId;
+      subscription.subscribe((state) => {
+        // saved at each change: a popup can close before a write started at close ends
+        const next = checkpoint(state);
+        if (!next || next.lastChange.headerId === saved) return;
+        saved = next.lastChange.headerId;
+        dbContext.relayCheckpoints
+          .put({ key: id, checkpoint: next })
+          .catch((e) => log.error("Failed to save a relay checkpoint", e));
+      });
+      return subscription;
+    })
+  };
+  return followed;
+}
+
 /**
  * The page's relay, for subscriptions; the service worker can't hold its socket. `undefined`
  * while no relay URL is set, as on testnet builds.
  */
 export const useRelayStore = defineStore("relay", () => {
   const app = useAppStore();
-  let current: { url: string; relay: Relay; holds: Map<string, Subscription> } | undefined;
+  let current:
+    | {
+        url: string;
+        relay: Relay;
+        holds: Map<string, Subscription>;
+        /** Keys some `follow` holds, each subscribed once from its checkpoint. */
+        followed: Map<string, Followed>;
+      }
+    | undefined;
 
   // built on first read, since this store is created while the app store's setup still runs,
   // before its settings exist
@@ -39,7 +80,9 @@ export const useRelayStore = defineStore("relay", () => {
     if (current?.url === url) return current.relay;
 
     current?.relay.close();
-    current = url ? { url, relay: markRaw(new Relay(url)), holds: new Map() } : undefined;
+    current = url
+      ? { url, relay: markRaw(new Relay(url)), holds: new Map(), followed: new Map() }
+      : undefined;
     return current?.relay;
   });
 
@@ -111,38 +154,36 @@ export const useRelayStore = defineStore("relay", () => {
    * Holds a key's boxes from the checkpoint an earlier page saved, so the relay replays only the
    * blocks that changed the key since rather than sending every box, and saves a new one at each
    * change. Answers a function that lets the key go.
+   *
+   * Followers of a key share one subscription, which reads and saves its checkpoint once: the
+   * SDK would ignore a later follower's resume on a key it already holds.
    */
   function follow(key: Key, listener: (state: SubscriptionState) => void): () => void {
     const held = relay.value;
-    if (!held) return () => {};
+    const context = current;
+    if (!held || !context) return () => {};
 
     const id = keyId(key);
+    const shared = context.followed.get(id) ?? followKey(held, key, id);
+    // a refusal is final for the SDK, but a new subscribe tries the key again, for every follower
+    if (shared.subscription?.state.phase === "rejected") held.subscribe(key).close();
+    context.followed.set(id, shared);
+    shared.followers++;
+
     let closed = false;
-    let hold: Subscription | undefined;
     let stop: (() => void) | undefined;
-
-    loadCheckpoint(id).then((resume) => {
-      if (closed) return;
-
-      hold = held.subscribe(key, { resume });
-      let saved = resume?.lastChange.headerId;
-      stop = hold.subscribe((state) => {
-        listener(state);
-
-        // saved at each change: a popup can close before a write started at close ends
-        const next = checkpoint(state);
-        if (!next || next.lastChange.headerId === saved) return;
-        saved = next.lastChange.headerId;
-        dbContext.relayCheckpoints
-          .put({ key: id, checkpoint: next })
-          .catch((e) => log.error("Failed to save a relay checkpoint", e));
-      });
+    shared.held.then((subscription) => {
+      if (!closed && subscription) stop = subscription.subscribe(listener);
     });
 
     return () => {
+      if (closed) return;
       closed = true;
       stop?.();
-      hold?.close();
+      if (--shared.followers > 0) return;
+
+      if (context.followed.get(id) === shared) context.followed.delete(id);
+      shared.held.then((subscription) => subscription?.close());
     };
   }
 

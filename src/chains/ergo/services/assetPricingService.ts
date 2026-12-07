@@ -1,48 +1,48 @@
 import type { Amount, Box } from "@fleet-sdk/common";
-import type { BoxView } from "@hergmes/sdk";
+import type { BoxView, Key } from "@hergmes/sdk";
 import { bn } from "@/common/bigNumber";
 import { ERG_DECIMALS } from "@/constants/ergo";
-import {
-  deepestPools,
-  ERGODEX_POOL_TEMPLATE,
-  LITHOS_POOL_TEMPLATE,
-  parseErgoDexPool,
-  parseLithosPool,
-  type PoolReserves
-} from "../dexPools";
+import { ERGODEX_N2T_POOL_ADDRESS, parseErgoDexPool } from "../dex/ergoDex";
+import { LITHOS_POOL_TEMPLATE, parseLithosPool } from "../dex/lithos";
+import { deepestPools, MIN_POOL_NANOERGS, type PoolReserves } from "../dex/pools";
 
-const MIN_POOL_NANOERGS = 1_000n * 10n ** BigInt(ERG_DECIMALS);
-/** About 30 days of blocks. */
-const MAX_POOL_IDLE_BLOCKS = 30 * 720;
+export const ERGODEX_POOLS_KEY: Key = { address: ERGODEX_N2T_POOL_ADDRESS };
+/** Each Lithos pool has a tree of its own, so only the template finds them all. */
+export const LITHOS_POOLS_KEY: Key = { template: LITHOS_POOL_TEMPLATE };
 
-const PARSERS = new Map<string, (box: Box<Amount>) => PoolReserves | undefined>([
-  [ERGODEX_POOL_TEMPLATE, parseErgoDexPool],
-  [LITHOS_POOL_TEMPLATE, parseLithosPool]
+const PARSERS = new Map<Key, (box: Box<Amount>) => PoolReserves | undefined>([
+  [ERGODEX_POOLS_KEY, parseErgoDexPool],
+  [LITHOS_POOLS_KEY, parseLithosPool]
 ]);
 
-/** The pool contracts tokens are priced from. */
-export const DEX_POOL_TEMPLATES = [...PARSERS.keys()];
+/** The relay keys of the pools tokens are priced from. */
+export const DEX_POOL_KEYS = [...PARSERS.keys()];
 
 /**
- * Each token's deepest ERG pool across DEXes, from each template's confirmed boxes: a pending
- * swap may still be dropped.
+ * Finds each token's deepest ERG pool across DEXes, from each key's confirmed boxes: a pending
+ * swap may still be dropped. Each block changes few pools, so a box is parsed once, and kept for
+ * as long as the next call still holds it.
  */
-export function findPools(views: Map<string, BoxView>, height: number): Map<string, PoolReserves> {
-  const pools: PoolReserves[] = [];
-  for (const [template, view] of views) {
-    const parse = PARSERS.get(template);
-    if (!parse) continue;
+export function poolFinder(): (views: Map<Key, BoxView>) => Map<string, PoolReserves> {
+  let parsed = new Map<string, PoolReserves | undefined>();
 
-    for (const box of view.confirmed) {
-      // a pool box is replaced by every swap, so one left alone that long has a price nobody trades at
-      if (height - box.inclusionHeight > MAX_POOL_IDLE_BLOCKS) continue;
+  return (views) => {
+    const seen = new Map<string, PoolReserves | undefined>();
+    const pools: PoolReserves[] = [];
+    for (const [key, view] of views) {
+      const parse = PARSERS.get(key);
+      if (!parse) continue;
 
-      const pool = parse(box);
-      if (pool) pools.push(pool);
+      for (const box of view.confirmed) {
+        const pool = parsed.has(box.boxId) ? parsed.get(box.boxId) : parse(box);
+        seen.set(box.boxId, pool);
+        if (pool) pools.push(pool);
+      }
     }
-  }
 
-  return deepestPools(pools, MIN_POOL_NANOERGS);
+    parsed = seen;
+    return deepestPools(pools, MIN_POOL_NANOERGS);
+  };
 }
 
 /** nanoERG per token unit. */

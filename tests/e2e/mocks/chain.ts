@@ -1,8 +1,9 @@
 import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
-import type { SignedTransaction } from "@fleet-sdk/common";
+import type { ContextExtension, SignedInput, SignedTransaction } from "@fleet-sdk/common";
 import { ErgoAddress, ErgoBox, ErgoTree, FEE_CONTRACT } from "@fleet-sdk/core";
 import { hex } from "@fleet-sdk/crypto";
+import { deserializeTransaction } from "@fleet-sdk/serializer";
 import { Transaction } from "ergo-lib-wasm-browser";
 import type { BrowserContext, Route, WebSocketRoute } from "@playwright/test";
 
@@ -693,11 +694,28 @@ export class MockChain {
 }
 
 /**
- * A signed tx from the hex the relay takes. ergo-lib rather than Fleet's deserializer, which
- * can't read ErgoTrees without a size flag, like the SigmaUSD and Babel Fee contracts'.
+ * A signed tx from the hex the relay takes. ergo-lib first, as Fleet's deserializer can't read
+ * ErgoTrees without a size flag, like the SigmaUSD and Babel Fee contracts'; Fleet's for ErgoTree
+ * v3, like Lithos pools', which ergo-lib can't read yet and which always carry the flag.
  */
 function parseTransaction(body: string): SignedTransaction {
-  const tx = Transaction.sigma_parse_bytes(hex.decode(body.trim()));
+  const bytes = hex.decode(body.trim());
+  let tx: Transaction;
+  try {
+    tx = Transaction.sigma_parse_bytes(bytes);
+  } catch {
+    const parsed = deserializeTransaction<SignedTransaction>(bytes);
+    // Fleet reads an input without a proof as unsigned, extension and all; ergo-lib as signed
+    const inputs = parsed.inputs.map((input) => {
+      const unsigned = input as Partial<SignedInput> & { extension?: ContextExtension };
+      if (unsigned.spendingProof) return input;
+      return {
+        boxId: input.boxId,
+        spendingProof: { proofBytes: "", extension: unsigned.extension ?? {} }
+      };
+    });
+    return { ...parsed, inputs } as SignedTransaction;
+  }
   try {
     return tx.to_js_eip12() as SignedTransaction;
   } finally {

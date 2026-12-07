@@ -2,30 +2,39 @@
 import { useVModel } from "@vueuse/core";
 import { ChevronsUpDownIcon, Loader2Icon } from "@lucide/vue";
 import { useI18n } from "vue-i18n";
-import { AssetIcon, AssetInput, AssetSelect } from "@/components/asset";
 import { Button } from "@/components/ui/button";
 import { PopoverTrigger } from "@/components/ui/popover";
+import type { AssetBalance } from "@/stores/walletStore";
 import { type BigNumber, bn } from "@/common/bigNumber";
-import { Asset } from ".";
+import AssetIcon from "./AssetIcon.vue";
+import AssetInput from "./AssetInput.vue";
+import AssetSelect from "./AssetSelect.vue";
 
-const EMPTY_ASSET: Asset = { tokenId: "EMPTY_ASSET", balance: bn(0) };
+export interface SelectableAsset extends AssetBalance {
+  disabled?: boolean;
+}
+
+// a negative balance hides the max button, which would offer 0 of nothing
+const EMPTY_ASSET: SelectableAsset = { tokenId: "EMPTY_ASSET", balance: bn(-1) };
 const { t } = useI18n();
 
 interface Props {
   loading?: boolean;
-  assets: Asset[];
-  selectedAsset: Asset | undefined;
+  assets: SelectableAsset[];
+  selectedAsset: SelectableAsset | undefined;
   amount: BigNumber | undefined;
   reservedAmount?: BigNumber;
   disabled?: boolean;
   invalid?: boolean;
   describedBy?: string;
+  label?: string;
+  fiatToggle?: boolean;
 }
 
-const props = defineProps<Props>();
+const props = withDefaults(defineProps<Props>(), { fiatToggle: true });
 
 const emits = defineEmits<{
-  (e: "update:selectedAsset", payload: Asset): void;
+  (e: "update:selectedAsset", payload: SelectableAsset): void;
   (e: "update:amount", payload: BigNumber): void;
 }>();
 
@@ -40,9 +49,11 @@ const amount = useVModel(props, "amount", emits, { passive: true });
     :validate="false"
     :invalid="props.invalid"
     :described-by="props.describedBy"
+    :label="props.label"
     :reserved-amount="props.reservedAmount"
     :disabled="!selectedAsset || props.disabled"
     :asset="selectedAsset ?? EMPTY_ASSET"
+    :fiat-toggle="props.fiatToggle"
     class="gap-2 px-4 py-3"
   >
     <template #asset="{ asset, baseCurrencyName }">

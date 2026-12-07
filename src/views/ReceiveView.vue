@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SubpageHeader from "@/components/SubpageHeader.vue";
 import { computed, ref } from "vue";
 import {
   CircleCheckIcon,
@@ -83,6 +84,7 @@ function openExplorer(address: StateAddress) {
 </script>
 
 <template>
+  <SubpageHeader :title="t('header.nav.receive')" />
   <ScrollArea type="scroll">
     <div class="flex flex-col gap-4 p-4">
       <div class="flex flex-col items-center gap-2 text-center">

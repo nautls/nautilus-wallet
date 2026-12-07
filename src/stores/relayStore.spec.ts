@@ -2,6 +2,7 @@ import { reactive } from "vue";
 import type { Checkpoint, ClientMessage, SubscriptionState } from "@hergmes/sdk";
 import { createPinia, setActivePinia } from "pinia";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { dbContext } from "@/database/dbContext";
 import { MockSocket } from "../../tests/unit/mocks/relaySocket";
 import { useRelayStore } from "./relayStore";
 
@@ -183,6 +184,76 @@ describe("follow", () => {
     expect(state.boxes?.confirmed.map((b) => b.boxId)).toEqual([BOX.boxId]);
   });
 
+  it("saves one checkpoint per change for a key followed twice", async () => {
+    const put = vi.spyOn(dbContext.relayCheckpoints, "put");
+    const store = useRelayStore();
+    store.follow(KEY, () => {});
+    await untilLive(store).live;
+
+    expect(put).toHaveBeenCalledTimes(1);
+  });
+
+  it("resumes a key held twice from its checkpoint, whichever holder is first", async () => {
+    mocks.checkpoints.set(ID, {
+      key: ID,
+      checkpoint: { key: KEY, lastChange: AS_OF, boxes: [BOX] }
+    });
+    const store = useRelayStore();
+    store.follow(KEY, () => {});
+    const { live } = untilLive(store);
+    await live;
+
+    expect(ops("subscribe")).toBe(1);
+    expect(fetch).not.toHaveBeenCalled();
+    expect(MockSocket.sent.find((m) => m.op === "subscribe")).toEqual(
+      expect.objectContaining({ from: AS_OF })
+    );
+  });
+
+  it("reads the checkpoint once for a key followed twice", async () => {
+    const get = vi.spyOn(dbContext.relayCheckpoints, "get");
+    const store = useRelayStore();
+    await untilLive(store).live;
+
+    const states: SubscriptionState[] = [];
+    store.follow(KEY, (state) => states.push(state));
+    await vi.waitFor(() => expect(states.at(-1)?.phase).toBe("live"));
+
+    expect(get).toHaveBeenCalledTimes(1);
+    expect(ops("subscribe")).toBe(1);
+  });
+
+  it("keeps the key for the follower left when the other lets go", async () => {
+    const store = useRelayStore();
+    const first = untilLive(store);
+    await first.live;
+    const states: SubscriptionState[] = [];
+    const stop = store.follow(KEY, (state) => states.push(state));
+    await vi.waitFor(() => expect(states.length).toBeGreaterThan(0));
+
+    first.stop();
+    await Promise.resolve();
+    expect(ops("unsubscribe")).toBe(0);
+
+    stop();
+    await vi.waitFor(() => expect(ops("unsubscribe")).toBe(1));
+  });
+
+  it("tries a key the relay refused again for a new follower, and for the others too", async () => {
+    MockSocket.respond = refuse;
+    const store = useRelayStore();
+    const first: SubscriptionState[] = [];
+    store.follow(KEY, (state) => first.push(state));
+    await vi.waitFor(() => expect(first.at(-1)?.phase).toBe("rejected"));
+
+    MockSocket.respond = accept;
+    const { live } = untilLive(store);
+    await live;
+
+    expect(ops("subscribe")).toBe(2);
+    await vi.waitFor(() => expect(first.at(-1)?.phase).toBe("live"));
+  });
+
   it("subscribes to nothing once let go before its checkpoint was read", async () => {
     const store = useRelayStore();
     const stop = store.follow(KEY, () => {});
@@ -194,5 +265,7 @@ describe("follow", () => {
     expect(MockSocket.sent.find((m) => m.op === "subscribe")).toEqual(
       expect.objectContaining({ key: { template: "d804" } })
     );
+    // nor read a snapshot for it
+    expect(fetch).toHaveBeenCalledTimes(1);
   });
 });

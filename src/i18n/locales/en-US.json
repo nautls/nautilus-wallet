@@ -1,6 +1,7 @@
 {
   "common": {
     "cancel": "Cancel",
+    "breadcrumb": "Breadcrumb",
     "search": "Search",
     "copy": "Copy",
     "copied": "Copied",
@@ -102,6 +103,7 @@
       "history": "History",
       "receive": "Receive",
       "send": "Send",
+      "swap": "Swap",
       "dApps": "dApps"
     },
     "menu": {
@@ -246,6 +248,32 @@
       "success": "Transaction sent",
       "signError": "Transaction signing failed"
     }
+  },
+  "swap": {
+    "youPay": "You pay",
+    "youReceive": "You receive",
+    "reverse": "Reverse direction",
+    "selectToken": "Select a token",
+    "enterAmount": "Enter an amount",
+    "swapAnyway": "Swap anyway",
+    "route": "Route",
+    "popular": "Popular",
+    "fees": {
+      "pool": "Pool fee",
+      "poolDesc": "Goes to the pool's liquidity providers.",
+      "protocol": "Protocol fee",
+      "protocolDesc": "Goes to the SigmaUSD bank reserves.",
+      "service": "Service fee",
+      "serviceDesc": "Goes to Nautilus to fund its development."
+    },
+    "priceImpact": "Price impact",
+    "largePriceDifference": "Large price difference ({percent})",
+    "feeSummary": "Fees {amount}",
+    "noRoute": "Enter another amount or select another asset",
+    "amountTooSmall": "Enter a larger amount",
+    "amountTooSmallForFee": "Enter a larger amount or lower the network fee",
+    "amountTooLarge": "Enter a smaller amount",
+    "priceChanged": "The price changed. Check the new quote and try again."
   },
   "wallet": {
     "masterPassword": "Master password",

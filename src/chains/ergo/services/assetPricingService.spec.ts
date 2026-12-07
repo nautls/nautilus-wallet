@@ -1,9 +1,21 @@
 import { ensureUTxOBigInt } from "@fleet-sdk/common";
-import { SColl, SLong } from "@fleet-sdk/serializer";
+import { SColl, SInt, SLong, SShort } from "@fleet-sdk/serializer";
 import type { BoxView, ConfirmedBox } from "@hergmes/sdk";
-import { describe, expect, it } from "vitest";
-import { ERGODEX_POOL_TEMPLATE, LITHOS_POOL_TEMPLATE } from "../dexPools";
-import { findPools, poolRates, wholeTokenRate } from "./assetPricingService";
+import { describe, expect, it, vi } from "vitest";
+import { ERGODEX_N2T_POOL_TREE, parseErgoDexPool } from "../dex/ergoDex";
+import litBox from "../swap/venues/fixtures/lithosLitPool.json";
+import {
+  ERGODEX_POOLS_KEY,
+  LITHOS_POOLS_KEY,
+  poolFinder,
+  poolRates,
+  wholeTokenRate
+} from "./assetPricingService";
+
+vi.mock("../dex/ergoDex", async (actual) => {
+  const module = await actual<typeof import("../dex/ergoDex")>();
+  return { ...module, parseErgoDexPool: vi.fn(module.parseErgoDexPool) };
+});
 
 const HEIGHT = 100_000;
 
@@ -13,14 +25,19 @@ const RSN = "8b08cdd5449a9592a9e79711d7d79249d7a03c535d17efaee83e216e80a44c4b";
 const LIT = "c1980d829988229516430a47a5eca376060b6ce859616db0936e78ab25cb6de7";
 
 let nextId = 0;
-function box(value: bigint, assets: [string, bigint][], registers = {}) {
+function box(
+  value: bigint,
+  assets: [string, bigint][],
+  registers: Record<string, string> = {},
+  ergoTree = ""
+) {
   return {
     inclusionHeight: HEIGHT - 10,
     boxId: (nextId++).toString(16).padStart(64, "0"),
     transactionId: "b".repeat(64),
     index: 0,
     value: value.toString(),
-    ergoTree: "",
+    ergoTree,
     creationHeight: 1,
     assets: assets.map(([tokenId, amount]) => ({ tokenId, amount: amount.toString() })),
     additionalRegisters: registers
@@ -35,9 +52,8 @@ function ergoDexPool(nanoErgs: bigint, tokenId: string, amount: bigint) {
       ["c".repeat(64), 1000n],
       [tokenId, amount]
     ],
-    {
-      R4: "04ca0f"
-    }
+    { R4: SInt(997).toHex() },
+    ERGODEX_N2T_POOL_TREE
   );
 }
 
@@ -49,9 +65,8 @@ function lithosPool(nanoErgs: bigint, tokenId: string, amount: bigint, pending: 
       [tokenId, amount],
       ["e".repeat(64), 1000n]
     ],
-    {
-      R6: SColl(SLong, pending).toHex()
-    }
+    { ...litBox.additionalRegisters, R6: SColl(SLong, pending).toHex() },
+    litBox.ergoTree
   );
 }
 
@@ -73,14 +88,14 @@ function view(boxes: TestBox[]): BoxView {
   };
 }
 
-/** ERG per whole token, from the given boxes of each template. */
+/** ERG per whole token, from the given boxes of each DEX. */
 function rates(ergoDex: TestBox[] = [], lithos: TestBox[] = []) {
   const views = new Map([
-    [ERGODEX_POOL_TEMPLATE, view(ergoDex)],
-    [LITHOS_POOL_TEMPLATE, view(lithos)]
+    [ERGODEX_POOLS_KEY, view(ergoDex)],
+    [LITHOS_POOLS_KEY, view(lithos)]
   ]);
 
-  const units = poolRates(findPools(views, HEIGHT));
+  const units = poolRates(poolFinder()(views));
   return new Map([...units].map(([id, rate]) => [id, wholeTokenRate(rate, DECIMALS.get(id)!)]));
 }
 
@@ -110,7 +125,12 @@ describe("token prices from DEX pools", () => {
       [
         ergoDexPool(999n * ERG, SIGUSD, 100_000n),
         box(9_000n * ERG, [[RSN, 1_000n]]),
-        { ...ergoDexPool(9_000n * ERG, RSN, 1_000n), additionalRegisters: {} }
+        { ...ergoDexPool(9_000n * ERG, RSN, 1_000n), additionalRegisters: {} },
+        // a fee of a type the contract fails on: the pool can't be traded with
+        {
+          ...ergoDexPool(9_000n * ERG, RSN, 1_000n),
+          additionalRegisters: { R4: SShort(997).toHex() }
+        }
       ],
       [
         lithosPool(9_000n * ERG, LIT, 1_000n, [0n, 1_000n]),
@@ -121,22 +141,34 @@ describe("token prices from DEX pools", () => {
     expect(prices.size).toBe(0);
   });
 
-  it("ignores pools nobody traded with for a month", () => {
-    const prices = rates([
-      { ...ergoDexPool(9_000n * ERG, SIGUSD, 100_000n), inclusionHeight: HEIGHT - 21_601 },
-      { ...ergoDexPool(6_000n * ERG, SIGUSD, 100_000n), inclusionHeight: HEIGHT - 21_600 }
-    ]);
-
-    expect(prices.get(SIGUSD)).toBe(6);
-  });
-
   it("prices a token in nanoERG per unit, without its decimals", () => {
-    const pools = findPools(
-      new Map([[ERGODEX_POOL_TEMPLATE, view([ergoDexPool(6_000n * ERG, SIGUSD, 100_000n)])]]),
-      HEIGHT
+    const pools = poolFinder()(
+      new Map([[ERGODEX_POOLS_KEY, view([ergoDexPool(6_000n * ERG, SIGUSD, 100_000n)])]])
     );
 
     expect(poolRates(pools)).toEqual(new Map([[SIGUSD, 60_000_000]]));
+  });
+
+  it("parses each box once across blocks, and forgets boxes that were spent", () => {
+    const findPools = poolFinder();
+    const kept = ergoDexPool(6_000n * ERG, SIGUSD, 100_000n);
+    const spent = ergoDexPool(5_000n * ERG, RSN, 1_000_000n);
+    const successor = ergoDexPool(5_000n * ERG, RSN, 2_000_000n);
+
+    findPools(new Map([[ERGODEX_POOLS_KEY, view([kept, spent])]]));
+    vi.mocked(parseErgoDexPool).mockClear();
+    const pools = findPools(new Map([[ERGODEX_POOLS_KEY, view([kept, successor])]]));
+
+    expect(vi.mocked(parseErgoDexPool).mock.calls.map(([box]) => box.boxId)).toEqual([
+      successor.boxId
+    ]);
+    expect(pools.get(RSN)?.tokenAmount).toBe(2_000_000n);
+    expect(pools.get(SIGUSD)?.tokenAmount).toBe(100_000n);
+
+    // a box the last call didn't hold is parsed again
+    vi.mocked(parseErgoDexPool).mockClear();
+    findPools(new Map([[ERGODEX_POOLS_KEY, view([kept, spent])]]));
+    expect(vi.mocked(parseErgoDexPool).mock.calls.map(([box]) => box.boxId)).toEqual([spent.boxId]);
   });
 
   it("converts a unit rate to ERG per whole token", () => {

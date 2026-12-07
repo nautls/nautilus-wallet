@@ -454,7 +454,7 @@ test("read-only wallets can't send", async ({ chain, popup }) => {
   await fundWallet(chain, WALLET_A);
   await popup.importReadOnlyWallet("Watcher", await xpubOf(WALLET_A));
 
-  await expect(popup.navLink("send")).toHaveClass(/pointer-events-none/);
+  await expect(popup.navLink("send")).toHaveAttribute("aria-disabled", "true");
   await expect(popup.navLink("dapps")).toHaveClass(/pointer-events-none/);
 });
 

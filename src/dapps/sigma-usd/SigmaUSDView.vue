@@ -5,8 +5,6 @@ import { Maybe, useRegle } from "@regle/core";
 import { withMessage, withParams } from "@regle/rules";
 import { pausableWatch } from "@vueuse/core";
 import {
-  ArrowDownIcon,
-  ArrowDownUpIcon,
   CircleAlertIcon,
   DollarSignIcon,
   InfoIcon,
@@ -18,6 +16,7 @@ import { useAppStore } from "@/stores/appStore";
 import { useAssetsStore } from "@/stores/assetsStore";
 import { useWalletStore } from "@/stores/walletStore";
 import ActionFooter from "@/components/ActionFooter.vue";
+import { AssetSwapPair, type SelectableAsset as Asset } from "@/components/asset";
 import {
   TransactionFeeConfig,
   TransactionSignDialog,
@@ -29,7 +28,6 @@ import {
   AccordionItem,
   AccordionTrigger
 } from "@/components/ui/accordion";
-import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatsCard } from "@/components/ui/stats-card";
@@ -43,8 +41,15 @@ import { ERG_DECIMALS, ERG_TOKEN_ID, MIN_BOX_VALUE, SAFE_MIN_FEE_VALUE } from "@
 import { AssetInfo, FeeSettings } from "@/types/internal";
 import { staticBigNumber } from "@/validators";
 import { useSigmaUsdBoxes } from "./useSigmaUsdBoxes";
-import { Asset, AssetInputSelect } from "./components";
 import { ERG_INFO, SIGSRV_INFO, SIGUSD_INFO } from "./metadata";
+import {
+  bankAllows,
+  coinTypeOf,
+  createBank,
+  ergAmountFor,
+  mintableFor,
+  redeemableFor
+} from "./quotes";
 import { createExchangeTransaction } from "./transactionFactory";
 
 const _0 = bn(0);
@@ -61,13 +66,7 @@ const { open: openTransactionSignDialog } = useProgrammaticDialog(TransactionSig
 
 const { bankBox, oracleBox, loading } = useSigmaUsdBoxes();
 const bank = computed(() =>
-  bankBox.value && oracleBox.value
-    ? new SigmaUSDBank(bankBox.value, oracleBox.value).setImplementorFee({
-        percentage: 22n,
-        precision: 4n,
-        address: "9g2FAxryPZ98qH6W5E3qyVYj2kyqgUE7HjfA1CdBT25FJWewpav"
-      })
-    : undefined
+  bankBox.value && oracleBox.value ? createBank(bankBox.value, oracleBox.value) : undefined
 );
 const lastChanged = ref<"from" | "to">("from");
 const isFeeBreakdownOpen = ref<string | undefined>();
@@ -245,10 +244,8 @@ function findErgAmount(
   asset: Asset,
   bankInstance: SigmaUSDBank
 ): bigint {
-  let x = udec(token, asset.metadata?.decimals);
-  return action === "minting"
-    ? bankInstance.getMintingCostFor(x, getCoinType(asset), "total", txFeeNanoergs.value)
-    : bankInstance.getRedeemingAmountFor(x, getCoinType(asset), "total", txFeeNanoergs.value);
+  const x = udec(token, asset.metadata?.decimals);
+  return ergAmountFor(bankInstance, action, getCoinType(asset), x, txFeeNanoergs.value);
 }
 
 function findTokenAmount(
@@ -263,33 +260,13 @@ function findTokenAmount(
 }
 
 function findMintingTokenAmount(ergAmount: BigNumber, asset: Asset, bank: SigmaUSDBank): bigint {
-  const type = getCoinType(asset);
-  const txFee = txFeeNanoergs.value;
-  const p = type === "stable" ? bank.stableCoinPrice : bank.reserveCoinPrice;
-
-  let x = udec(ergAmount, ERG_DECIMALS);
-  let low = 0n;
-  let high = x;
-  let mid = 0n;
-
-  while (low <= high) {
-    mid = low + (high - low) / 2n;
-    const c = bank.getMintingCostFor(mid / p, type, "total", txFee);
-
-    if (c === x || (c < x && c + p > x)) return mid / p;
-    if (c < x) low = mid + 1n;
-    else high = mid - 1n;
-  }
-
-  return mid / p;
+  const x = udec(ergAmount, ERG_DECIMALS);
+  return mintableFor(bank, getCoinType(asset), x, txFeeNanoergs.value);
 }
 
 function findRedeemingTokenAmount(ergAmount: BigNumber, asset: Asset, bank: SigmaUSDBank): bigint {
-  const p = getCoinType(asset) === "stable" ? bank.stableCoinPrice : bank.reserveCoinPrice;
   const x = udec(ergAmount, ERG_DECIMALS);
-  const fees = bank.getProtocolFee(x) + bank.getImplementorFee(x) + txFeeNanoergs.value;
-
-  return (x + fees) / p;
+  return redeemableFor(bank, getCoinType(asset), x, txFeeNanoergs.value);
 }
 
 function getMax(asset: Ref<Asset | undefined>, action: ActionType): BigNumber {
@@ -365,18 +342,9 @@ function can(
     }
   }
 
-  balance = balance ?? _0;
-  const rr = bankInfo.value.reserveRatio;
-  if (asset.tokenId === SIGUSD_INFO.tokenId) {
-    if (action === "sell") return balance.gt(0); // can always sell SigUSD if balance is above 0
-    return rr >= 400; // can only buy SigUSD if reserve is above 400%
-  }
-  if (asset.tokenId === SIGSRV_INFO.tokenId) {
-    if (action === "sell") return rr >= 400 && balance.gt(0); // can only sell SigSRV if reserve is above 400% and balance is above 0
-    return rr <= 800; // can only buy SigRSV if reserve is below 800%
-  }
-
-  return true; // can always buy/sell ERG
+  if (asset.tokenId !== SIGUSD_INFO.tokenId && asset.tokenId !== SIGSRV_INFO.tokenId) return true;
+  if (action === "sell" && !balance?.gt(0)) return false;
+  return bankAllows(bank.value, action, getCoinType(asset));
 }
 
 function sendTransaction() {
@@ -436,8 +404,7 @@ function getFee(feeType: FeeType, asset?: Asset, amount?: BigNumber): BigNumber 
 }
 
 function getCoinType(asset: AssetInfo | undefined): CoinType {
-  if (asset?.tokenId === SIGUSD_INFO.tokenId) return "stable";
-  else return "reserve";
+  return coinTypeOf(asset?.tokenId) ?? "reserve";
 }
 
 function udec(amount: BigNumber | undefined, decimals?: number): bigint {
@@ -490,38 +457,23 @@ function udec(amount: BigNumber | undefined, decimals?: number): bigint {
       </div>
 
       <div class="flex flex-col gap-1.5">
-        <div class="relative flex flex-col gap-2">
-          <AssetInputSelect
-            v-model:amount="fromAmount"
-            v-model:selected-asset="fromAsset"
-            :reserved-amount="fromAsset && isErg(fromAsset.tokenId) ? reservedErgAmount : undefined"
-            :disabled="loading"
-            :assets="fromAssets"
-            :invalid="error?.field === 'from'"
-            :described-by="error?.field === 'from' ? ERROR_ID : undefined"
-          />
-          <AssetInputSelect
-            v-model:amount="toAmount"
-            v-model:selected-asset="toAsset"
-            :disabled="loading"
-            :assets="toAssets"
-            :invalid="error?.field === 'to'"
-            :described-by="error?.field === 'to' ? ERROR_ID : undefined"
-          />
-
-          <Button
-            id="sigmausd-flip-assets"
-            :disabled="loading || !canFlipAssets"
-            tabindex="-1"
-            size="icon"
-            variant="outline"
-            class="group bg-background dark:bg-background hover:bg-accent dark:hover:bg-accent absolute top-1/2 left-1/2 z-10 size-8 -translate-x-1/2 -translate-y-1/2 disabled:opacity-100"
-            @click="flipAssets"
-          >
-            <ArrowDownIcon class="group-hover:hidden in-disabled:opacity-50" />
-            <ArrowDownUpIcon class="hidden group-hover:block" />
-          </Button>
-        </div>
+        <AssetSwapPair
+          v-model:from-amount="fromAmount"
+          v-model:from-asset="fromAsset"
+          v-model:to-amount="toAmount"
+          v-model:to-asset="toAsset"
+          id-prefix="sigmausd"
+          :from-assets="fromAssets"
+          :to-assets="toAssets"
+          :from-reserved-amount="
+            fromAsset && isErg(fromAsset.tokenId) ? reservedErgAmount : undefined
+          "
+          :can-flip="!loading && canFlipAssets"
+          :disabled="loading"
+          :invalid-field="error?.field"
+          :error-id="ERROR_ID"
+          @flip="flipAssets"
+        />
 
         <p
           v-if="error"

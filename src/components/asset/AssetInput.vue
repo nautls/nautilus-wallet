@@ -1,5 +1,14 @@
 <script setup lang="ts">
-import { computed, HTMLAttributes, onMounted, reactive, ref, useTemplateRef, watch } from "vue";
+import {
+  computed,
+  HTMLAttributes,
+  onMounted,
+  reactive,
+  ref,
+  useId,
+  useTemplateRef,
+  watch
+} from "vue";
 import { required, withMessage } from "@regle/rules";
 import { ArrowDownUpIcon, ArrowUpLeftIcon, TrashIcon } from "@lucide/vue";
 import { useI18n } from "vue-i18n";
@@ -23,12 +32,15 @@ interface Props {
   validate?: boolean;
   invalid?: boolean;
   describedBy?: string;
+  label?: string;
   asset: AssetBalance;
   modelValue?: BigNumber;
   reservedAmount?: BigNumber;
   minAmount?: BigNumber;
   class?: HTMLAttributes["class"];
   inputClass?: HTMLAttributes["class"];
+  /** Whether the amount can be typed in fiat. */
+  fiatToggle?: boolean;
 }
 
 const MAX_ASSET_NAME_LEN = 16;
@@ -42,7 +54,8 @@ const props = withDefaults(defineProps<Props>(), {
   reservedAmount: undefined,
   minAmount: undefined,
   class: undefined,
-  inputClass: undefined
+  inputClass: undefined,
+  fiatToggle: true
 });
 
 let basePrecision = props.asset.metadata?.decimals ?? 0;
@@ -51,6 +64,7 @@ let fiatPrecision = MIN_FIAT_PRECISION;
 const emit = defineEmits(["remove", "update:modelValue"]);
 
 const inputEl = useTemplateRef("value-input");
+const inputId = useId();
 const maskOpt = reactive<MaskOptions>({ numeralDecimalScale: basePrecision });
 
 const {
@@ -107,7 +121,7 @@ function convert(value: BigNumber | undefined | null, to: "base" | "denom" | "au
   fiatPrecision = getPrecision(assetPrice);
 
   return to === "denom"
-    ? value.times(assetPrice).decimalPlaces(fiatPrecision, BigNumber.ROUND_UP)
+    ? value.times(assetPrice).decimalPlaces(fiatPrecision, BigNumber.ROUND_HALF_UP)
     : value.dividedBy(assetPrice);
 }
 
@@ -236,9 +250,9 @@ function tokenRate(tokenId: string): number {
       :class="
         cn(
           'border-input dark:bg-input/30 relative flex w-full cursor-text flex-col gap-1 rounded-md border bg-transparent px-3 py-2 text-sm shadow-xs transition-[color,box-shadow] outline-none',
-          'focus-within:border-ring focus-within:ring-ring/50 focus-within:ring-3',
+          'has-[input:focus]:border-ring has-[input:focus]:ring-ring/50 has-[input:focus]:ring-3',
           'has-aria-invalid:ring-destructive/20 dark:has-aria-invalid:ring-destructive/40 has-aria-invalid:border-destructive',
-          props.disabled && 'border-input/50 cursor-not-allowed focus-within:ring-0',
+          props.disabled && 'border-input/50 cursor-not-allowed has-[input:focus]:ring-0',
           props.class
         )
       "
@@ -260,8 +274,17 @@ function tokenRate(tokenId: string): number {
         <TrashIcon class="m-auto size-4 p-0.5" />
       </Button>
 
+      <label
+        v-if="props.label"
+        :for="inputId"
+        class="text-muted-foreground cursor-text text-xs font-medium select-none"
+      >
+        {{ props.label }}
+      </label>
+
       <div class="flex flex-row gap-2 text-sm">
         <input
+          :id="inputId"
           ref="value-input"
           :disabled="props.disabled"
           :aria-invalid="(props.validate && r$.$error) || props.invalid ? true : undefined"
@@ -298,19 +321,24 @@ function tokenRate(tokenId: string): number {
 
       <div class="flex flex-row gap-2 select-none">
         <div class="text-muted-foreground flex grow flex-row items-center gap-1 text-xs">
-          <Button
-            v-if="isConvertible"
-            :disabled="props.disabled"
-            type="button"
-            tabindex="-1"
-            variant="minimal"
-            size="condensed"
-            class="gap-1 text-xs [&_svg]:size-3"
-            @click="toggleDenominating"
-          >
-            <span>{{ formattedDenom }} {{ denomCurrencyName }}</span>
-            <ArrowDownUpIcon class="size-3"
-          /></Button>
+          <template v-if="isConvertible">
+            <Button
+              v-if="props.fiatToggle"
+              :disabled="props.disabled"
+              type="button"
+              tabindex="-1"
+              variant="minimal"
+              size="condensed"
+              class="gap-1 text-xs [&_svg]:size-3"
+              @click="toggleDenominating"
+            >
+              <span>{{ formattedDenom }} {{ denomCurrencyName }}</span>
+              <ArrowDownUpIcon class="size-3"
+            /></Button>
+            <span v-else :class="disabled && 'opacity-50'"
+              >{{ formattedDenom }} {{ denomCurrencyName }}</span
+            >
+          </template>
           <span v-else :class="disabled && 'opacity-50'">{{ t("asset.noConversionRate") }}</span>
         </div>
 

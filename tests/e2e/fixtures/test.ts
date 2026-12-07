@@ -185,3 +185,55 @@ export function updateOracle(chain: MockChain, oracle: MockBox, rate: bigint): M
   });
   return box;
 }
+
+/** Adds the mainnet ERG/LIT Lithos pool, an ErgoTree v3 contract. Returns the pool box. */
+export function addLithosPool(chain: MockChain): MockBox {
+  const box = JSON.parse(
+    readFileSync(path.resolve(import.meta.dirname, "data/lithos.json"), "utf8")
+  ) as MockBox;
+  chain.addBox(box);
+  return box;
+}
+
+/**
+ * Adds the mainnet ERG/SigUSD ErgoDEX pool, or, given `reserves`, a pool with the same contract
+ * and its own NFT trading ERG against `reserves.tokenId`. Returns the pool box.
+ */
+export function addErgoDexPool(
+  chain: MockChain,
+  reserves?: { tokenId: string; nanoErgs: bigint; tokens: bigint }
+): MockBox {
+  const mainnet = JSON.parse(
+    readFileSync(path.resolve(import.meta.dirname, "data/ergodex.json"), "utf8")
+  ) as MockBox;
+  if (!reserves) {
+    chain.addBox(mainnet);
+    return mainnet;
+  }
+
+  const transactionId = randomBytes(32).toString("hex");
+  const [, lp] = mainnet.assets;
+  const assets = [
+    { tokenId: randomBytes(32).toString("hex"), amount: "1" },
+    lp,
+    { tokenId: reserves.tokenId, amount: reserves.tokens.toString() }
+  ];
+  const candidate = {
+    value: reserves.nanoErgs,
+    ergoTree: mainnet.ergoTree,
+    creationHeight: chain.height,
+    assets: assets.map((a) => ({ tokenId: a.tokenId, amount: BigInt(a.amount) })),
+    additionalRegisters: mainnet.additionalRegisters
+  };
+  const box: MockBox = {
+    ...candidate,
+    boxId: new ErgoBox(candidate, transactionId, 0).boxId,
+    transactionId,
+    index: 0,
+    value: candidate.value.toString(),
+    assets
+  };
+
+  chain.addBox(box);
+  return box;
+}

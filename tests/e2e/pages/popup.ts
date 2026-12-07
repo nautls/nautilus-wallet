@@ -2,13 +2,14 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import type { TestWallet } from "../fixtures/wallets";
 import { toast } from "./common";
 
-export type NavItem = "assets" | "history" | "receive" | "send" | "dapps";
+export type NavItem = "assets" | "history" | "receive" | "send" | "swap" | "dapps";
 
 const NAV_PATHS: Record<NavItem, string> = {
   assets: "#/",
   history: "#/history",
   receive: "#/receive",
   send: "#/send",
+  swap: "#/swap",
   dapps: "#/dapps"
 };
 
@@ -42,13 +43,19 @@ export class Popup {
   /** Opens the wallet switcher by its name row, since the address below it is a copy button. */
   async openWalletSwitcher() {
     await this.walletSwitcher.click({ position: { x: 80, y: 12 } });
+    // reka-ui loads popover content lazily, and until it mounts, the page behind it stays in
+    // the accessibility tree: a role query can match the assets screen's buttons instead
+    await expect(this.page.locator("[data-slot=popover-content]")).toBeVisible();
   }
 
+  /** Send and receive are buttons on the assets screen; the rest are tab bar items. */
   navLink(item: NavItem): Locator {
-    return this.page.locator(`nav a[href="${NAV_PATHS[item]}"]`);
+    if (item === "send" || item === "receive") return this.page.locator(`#assets-${item}`);
+    return this.page.locator(`a[data-nav="${NAV_PATHS[item].slice(1)}"]`);
   }
 
   async navigate(item: NavItem) {
+    if (item === "send" || item === "receive") await this.navLink("assets").click();
     await this.navLink(item).click();
     await expect(this.page).toHaveURL(new RegExp(`${escape(NAV_PATHS[item])}$`));
   }

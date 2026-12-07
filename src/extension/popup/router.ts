@@ -5,8 +5,19 @@ import AssetsView from "@/views/assets/AssetsView.vue";
 const routes: Array<RouteRecordRaw> = [
   {
     path: "/",
-    name: "assets",
-    component: AssetsView
+    children: [
+      { path: "", name: "assets", component: AssetsView },
+      {
+        path: "receive",
+        name: "receive-page",
+        component: () => import("@/views/ReceiveView.vue")
+      },
+      {
+        path: "send",
+        name: "send-page",
+        component: () => import("@/views/SendView.vue")
+      }
+    ]
   },
   {
     path: "/add",
@@ -45,14 +56,9 @@ const routes: Array<RouteRecordRaw> = [
     component: () => import("@/views/TransactionHistoryView.vue")
   },
   {
-    path: "/receive",
-    name: "receive-page",
-    component: () => import("@/views/ReceiveView.vue")
-  },
-  {
-    path: "/send",
-    name: "send-page",
-    component: () => import("@/views/SendView.vue")
+    path: "/swap",
+    name: "swap-page",
+    component: () => import("@/views/SwapView.vue")
   },
   {
     path: "/dapps",

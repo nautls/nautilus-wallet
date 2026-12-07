@@ -1,13 +1,8 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import {
-  ArrowDownRightIcon,
-  ArrowUpDown,
-  ArrowUpRightIcon,
-  EqualIcon,
-  FlameIcon
-} from "@lucide/vue";
+import { ArrowDownLeftIcon, ArrowUpRightIcon, EqualIcon, FlameIcon } from "@lucide/vue";
 import { assetSignIconVariants, type AssetSignIconVariants } from ".";
+import SwapIcon from "./SwapIcon.vue";
 
 interface Props {
   type?: AssetSignIconVariants["variant"];
@@ -19,11 +14,11 @@ const props = withDefaults(defineProps<Props>(), {
 
 const icon = computed(() => {
   if (props.type === "positive") {
-    return ArrowDownRightIcon;
+    return ArrowDownLeftIcon;
   } else if (props.type === "negative") {
     return ArrowUpRightIcon;
   } else if (props.type === "swap") {
-    return ArrowUpDown;
+    return SwapIcon;
   } else if (props.type === "burn") {
     return FlameIcon;
   } else {
