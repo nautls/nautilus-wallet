@@ -100,7 +100,7 @@
     },
     "nav": {
       "assets": "Assets",
-      "history": "History",
+      "history": "Activity",
       "receive": "Receive",
       "send": "Send",
       "swap": "Swap"

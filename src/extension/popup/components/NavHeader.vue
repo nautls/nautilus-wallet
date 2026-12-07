@@ -1,12 +1,10 @@
 <script setup lang="ts">
-import { computed, onScopeDispose, ref, watch } from "vue";
-import { ArrowDownLeftIcon, ArrowUpRightIcon, ChartPieIcon, ClockIcon } from "@lucide/vue";
+import { computed, ref, watch } from "vue";
+import { ArrowDownLeftIcon, ArrowUpRightIcon, ChartPieIcon, HistoryIcon } from "@lucide/vue";
 import { useI18n } from "vue-i18n";
 import { useRoute } from "vue-router";
 import { useWalletStore } from "@/stores/walletStore";
 import { SwapIcon } from "@/components/asset";
-
-const EXPAND_DELAY_MS = 250;
 
 const wallet = useWalletStore();
 const route = useRoute();
@@ -15,7 +13,7 @@ const { t } = useI18n();
 const readonly = computed(() => wallet.type === "readonly");
 const navItems = computed(() => [
   { to: "/", icon: ChartPieIcon, label: t("header.nav.assets"), disabled: false },
-  { to: "/history", icon: ClockIcon, label: t("header.nav.history"), disabled: false },
+  { to: "/history", icon: HistoryIcon, label: t("header.nav.history"), disabled: false },
   { to: "/swap", icon: SwapIcon, label: t("header.nav.swap"), disabled: readonly.value },
   { to: "/receive", icon: ArrowDownLeftIcon, label: t("header.nav.receive"), disabled: false },
   { to: "/send", icon: ArrowUpRightIcon, label: t("header.nav.send"), disabled: readonly.value }
@@ -34,40 +32,10 @@ watch(activeIndex, (index, previous) => {
   slide.value = previous !== -1;
   indicatorIndex.value = index;
 });
-
-// labels show under every icon at once after the pointer rests on the bar; the delay keeps a
-// pass across the bar on the way to the content from showing them
-const expanded = ref(false);
-let expandTimer: ReturnType<typeof setTimeout> | undefined;
-
-function expand(delay = EXPAND_DELAY_MS) {
-  if (expanded.value || expandTimer) return;
-  expandTimer = setTimeout(() => {
-    expandTimer = undefined;
-    expanded.value = true;
-  }, delay);
-}
-
-function collapse() {
-  clearTimeout(expandTimer);
-  expandTimer = undefined;
-  expanded.value = false;
-}
-
-onScopeDispose(() => clearTimeout(expandTimer));
 </script>
 
 <template>
-  <nav
-    class="bg-header relative flex flex-row items-stretch border-b px-2"
-    @pointermove="(e: PointerEvent) => e.pointerType === 'mouse' && expand()"
-    @pointerleave="collapse"
-    @focusin="(e: FocusEvent) => (e.target as HTMLElement).matches(':focus-visible') && expand(0)"
-    @focusout="
-      (e: FocusEvent) =>
-        !(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node | null) && collapse()
-    "
-  >
+  <nav class="bg-header relative flex flex-row items-stretch border-b px-2">
     <router-link
       v-for="(item, index) in navItems"
       :key="item.to"
@@ -85,26 +53,18 @@ onScopeDispose(() => clearTimeout(expandTimer));
           index === activeIndex ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
           { 'pointer-events-none opacity-40': item.disabled }
         ]"
-        class="focus-visible:ring-ring/60 relative flex grow justify-center rounded-md py-3.5 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-inset"
+        class="focus-visible:ring-ring/60 relative flex flex-1 flex-col items-center gap-1 rounded-md pt-3.5 pb-1.5 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-inset"
         @click="navigate"
       >
         <component
           :is="item.icon"
-          class="ease-snap size-5.5 transition-[translate] duration-200 motion-reduce:transition-none"
-          :class="[
-            index === activeIndex ? 'stroke-[1.75px]' : 'stroke-[1.25px]',
-            { '-translate-y-1.5': expanded }
-          ]"
+          class="size-5.5"
+          :class="index === activeIndex ? 'stroke-[1.75px]' : 'stroke-[1.25px]'"
           aria-hidden="true"
         />
-        <span class="sr-only">{{ item.label }}</span>
         <span
-          class="ease-snap absolute top-8.5 left-1/2 -translate-x-1/2 text-[10px] leading-none whitespace-nowrap transition-[opacity,translate] duration-200 motion-reduce:transition-none"
-          :class="[
-            expanded ? 'translate-y-0 opacity-100' : 'translate-y-1 opacity-0',
-            { 'font-medium': index === activeIndex }
-          ]"
-          aria-hidden="true"
+          class="text-[10px] leading-none whitespace-nowrap"
+          :class="{ 'font-medium': index === activeIndex }"
         >
           {{ item.label }}
         </span>
