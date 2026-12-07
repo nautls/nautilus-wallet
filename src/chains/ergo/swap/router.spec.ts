@@ -8,7 +8,7 @@ import snapshot from "../../../../tests/e2e/fixtures/data/sigmausd.json";
 import { parseErgoDexPool, type ErgoDexPool } from "@/chains/ergo/dex/ergoDex";
 import { ergoDexVenue, quoteSwap } from "./venues/ergoDex";
 import poolBox from "./venues/fixtures/ergoDexSigUsdPool.json";
-import { bestRoute, noRouteReason, priceDifference, quoteRoutes } from "./router";
+import { bestRoute, fillLimit, noRouteReason, priceDifference, quoteRoutes } from "./router";
 import { sigmaUsdVenue } from "./venues/sigmaUsd";
 import type { NoRouteReason, SwapQuote, SwapRequest, SwapVenue } from "./venue";
 
@@ -197,6 +197,77 @@ describe("noRouteReason", () => {
     const huge = 10n ** 9n * ERG;
     expect(noRouteReason(buy(SIGUSD, huge), venues([], bank))).toBe("tooLarge");
     expect(noRouteReason(buy(SIGUSD, huge), venues([tooFew], bank))).toBeUndefined();
+  });
+});
+
+describe("fillLimit", () => {
+  const fills = (request: SwapRequest, sources: SwapVenue[]) => !!bestRoute(request, sources);
+
+  it("finds the least ERG that buys from a pool", () => {
+    const sources = venues([pool(1_000n * ERG, 1_000_000n)]);
+    const least = fillLimit(buy(SIGUSD, 1_000n), sources, "tooSmall");
+
+    expect(least).toBeDefined();
+    expect(fills(buy(SIGUSD, least!), sources)).toBe(true);
+    expect(noRouteReason(buy(SIGUSD, least! - 1n), sources)).toBe("tooSmall");
+  });
+
+  it("finds the most a shallow pool takes or pays", () => {
+    const shallow = pool(20_000_000n, 100n, OTHER_TOKEN);
+    const sources = venues([shallow]);
+
+    const most = fillLimit(sell(OTHER_TOKEN, 1_000n), sources, "tooLarge");
+    expect(fills(sell(OTHER_TOKEN, most!), sources)).toBe(true);
+    expect(noRouteReason(sell(OTHER_TOKEN, most! + 1n), sources)).toBe("tooLarge");
+
+    const want = (amountOut: bigint): SwapRequest => ({
+      fromTokenId: ERG_TOKEN_ID,
+      toTokenId: OTHER_TOKEN,
+      amountOut,
+      txFee: TX_FEE
+    });
+    const mostOut = fillLimit(want(100n), sources, "tooLarge");
+    expect(mostOut).toBe(99n);
+    expect(fills(want(mostOut!), sources)).toBe(true);
+  });
+
+  it("finds the least SigRSV the bank redeems", () => {
+    const sources = venues([], bank);
+    const least = fillLimit(sell(SIGRSV, 1n), sources, "tooSmall");
+    expect(fills(sell(SIGRSV, least!), sources)).toBe(true);
+    expect(noRouteReason(sell(SIGRSV, least! - 1n), sources)).toBe("tooSmall");
+  });
+
+  /** A venue that fills from `min` to `max`, and says why it doesn't outside. */
+  function between(min: bigint, max: bigint): SwapVenue {
+    const venue: SwapVenue = {
+      id: `${min}-${max}`,
+      kind: "fake",
+      pairs: [],
+      quote: (request) => {
+        const amount = request.amountIn ?? 0n;
+        if (amount < min) return "tooSmall";
+        if (amount > max) return "tooLarge";
+        return { venue, ...request, amountIn: amount, amountOut: 1n };
+      },
+      plugin: () => () => undefined,
+      name: "Fake",
+      fees: () => []
+    };
+    return venue;
+  }
+
+  it("takes the nearest limit of the venues that give the reason", () => {
+    const sources = [between(50n, 70n), between(30n, 40n), between(100n, 900n)];
+    expect(fillLimit(sell(OTHER_TOKEN, 3n), sources, "tooSmall")).toBe(30n);
+    expect(fillLimit(sell(OTHER_TOKEN, 10_000n), sources, "tooLarge")).toBe(900n);
+  });
+
+  it("finds nothing when no venue fills past the amount", () => {
+    const never = { ...between(1n, 0n), quote: () => "tooSmall" as const };
+    expect(fillLimit(sell(OTHER_TOKEN, 3n), [never], "tooSmall")).toBeUndefined();
+    expect(fillLimit(sell(OTHER_TOKEN, 3n), [between(1n, 2n)], "tooSmall")).toBeUndefined();
+    expect(fillLimit(sell(OTHER_TOKEN, 1n), [between(5n, 9n)], "tooLarge")).toBeUndefined();
   });
 });
 

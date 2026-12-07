@@ -26,9 +26,9 @@ import {
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { bestRoute, noRouteReason, priceDifference } from "@/chains/ergo/swap/router";
+import { bestRoute, fillLimit, noRouteReason, priceDifference } from "@/chains/ergo/swap/router";
 import { createSwapTransaction, PriceChangedError } from "@/chains/ergo/swap/transactionFactory";
-import type { SwapQuote, SwapRequest } from "@/chains/ergo/swap/venue";
+import type { NoRouteReason, SwapQuote, SwapRequest } from "@/chains/ergo/swap/venue";
 import { SAFE_MAX_CHANGE_TOKEN_LIMIT } from "@/chains/ergo/transaction/builder";
 import { BigNumber, bn, dbn, undecimalize } from "@/common/bigNumber";
 import { isErg } from "@/common/utils";
@@ -50,7 +50,7 @@ const ERROR_ID = "swap-error";
 /** The smallest share a percentage shows with two decimals. */
 const MIN_SHOWN_PERCENT = 0.0001;
 const QUICK_PICKS = 6;
-const MAX_SHOWN_DECIMALS = 4;
+const SHOWN_DECIMALS = 4;
 
 const wallet = useWalletStore();
 const assets = useAssetsStore();
@@ -312,23 +312,38 @@ const totalFee = computed(() =>
 
 const error = computed(() => {
   if (fromAmount.value && fromAvailable.value && fromAmount.value.gt(fromAvailable.value)) {
-    const max = `${format.number.decimal(maxShown(fromAvailable.value), undefined, Infinity)} ${format.asset.name(fromAsset.value)}`;
+    const max = amountLabel(fromAvailable.value, fromAsset.value, BigNumber.ROUND_DOWN);
     return { field: "from" as const, message: t("swap.maxPay", { max }) };
   }
   if (request.value && !loading.value && !route.value) {
     const reason = noRouteReason(request.value, venues.value);
-    const message =
-      reason === "tooSmall"
-        ? txFee.value.value.gt(RECOMMENDED_FEE)
-          ? t("swap.amountTooSmallForFee")
-          : t("swap.amountTooSmall")
-        : reason === "tooLarge"
-          ? t("swap.amountTooLarge")
-          : t("swap.noRoute");
-    return { field: lastChanged.value, message };
+    return { field: lastChanged.value, message: noRouteMessage(request.value, reason) };
   }
   return undefined;
 });
+
+/** Tells the amount some route takes, on the side typed in, when one can be found. */
+function noRouteMessage(req: SwapRequest, reason: NoRouteReason | undefined): string {
+  if (!reason) return t("swap.noRoute");
+
+  const orFee = reason === "tooSmall" && txFee.value.value.gt(RECOMMENDED_FEE);
+  const limit = fillLimit(req, venues.value, reason);
+  if (limit === undefined) {
+    if (reason === "tooLarge") return t("swap.amountTooLarge");
+    return orFee ? t("swap.amountTooSmallForFee") : t("swap.amountTooSmall");
+  }
+
+  const paying = lastChanged.value === "from";
+  const amount = dbn(limit, paying ? fromDecimals.value : toDecimals.value);
+  if (reason === "tooLarge") {
+    const max = amountLabel(amount, paying ? fromAsset.value : toAsset.value, BigNumber.ROUND_DOWN);
+    return paying ? t("swap.maxPay", { max }) : t("swap.maxReceive", { max });
+  }
+
+  const min = amountLabel(amount, paying ? fromAsset.value : toAsset.value, BigNumber.ROUND_UP);
+  if (paying) return orFee ? t("swap.minPayOrFee", { min }) : t("swap.minPay", { min });
+  return orFee ? t("swap.minReceiveOrFee", { min }) : t("swap.minReceive", { min });
+}
 
 // flipping buys what was sold, so it must pass the same check as picking it to buy
 const canFlip = computed(
@@ -382,10 +397,18 @@ function swap() {
   });
 }
 
-/** Rounded down, so the amount shown can be paid; exact when rounding would hide it. */
-function maxShown(amount: BigNumber): BigNumber {
-  const rounded = amount.decimalPlaces(MAX_SHOWN_DECIMALS, BigNumber.ROUND_DOWN);
-  return rounded.gt(0) ? rounded : amount;
+/**
+ * The amount with its asset, rounded the way that keeps it within the limit it tells: to a few
+ * decimals, or to two significant digits when that would hide it.
+ */
+function amountLabel(
+  amount: BigNumber,
+  asset: SelectableAsset | undefined,
+  rounding: BigNumber.RoundingMode
+): string {
+  const leadingZeros = amount.lt(1) ? -(amount.e ?? 0) - 1 : 0;
+  const shown = amount.decimalPlaces(Math.max(SHOWN_DECIMALS, leadingZeros + 2), rounding);
+  return `${format.number.decimal(shown, undefined, Infinity)} ${format.asset.name(asset)}`;
 }
 
 function udec(amount: BigNumber, decimals: number): bigint {

@@ -228,7 +228,7 @@ test.describe("swap", () => {
     await slider.press("End");
 
     await expect(page.getByRole("alert")).toHaveText(
-      "Enter a larger amount or lower the network fee"
+      /You need to pay at least [\d.]+ ERG or lower the network fee$/
     );
     await expect(page.locator("[data-swap-route]")).toHaveCount(0);
     await expect(page.locator("[data-swap-network-fee]")).toContainText("1.1 ERG");
@@ -425,12 +425,12 @@ test.describe("swap", () => {
     const [ergAmount, usdAmount] = await page.getByPlaceholder("0").all();
     // too little ERG to buy a cent from the pool, and the bank can't mint
     await ergAmount.fill("0.000001");
-    await expect(page.getByRole("alert")).toHaveText("Enter a larger amount");
+    await expect(page.getByRole("alert")).toHaveText(/You need to pay at least [\d.]+ ERG$/);
     await expect(page.getByRole("button", { name: "Swap" })).toBeDisabled();
 
     // more SigUSD than the pool holds
     await usdAmount.fill("30000");
-    await expect(page.getByRole("alert")).toHaveText("Enter a smaller amount");
+    await expect(page.getByRole("alert")).toHaveText(/You can receive up to [\d,.]+ SigUSD$/);
     await expect(page.getByRole("button", { name: "Swap" })).toBeDisabled();
   });
 
@@ -454,7 +454,7 @@ test.describe("swap", () => {
 
     // worth less than the network fee: selling would cost ERG
     await tokenAmount.fill("0.01");
-    await expect(page.getByRole("alert")).toHaveText("Enter a larger amount");
+    await expect(page.getByRole("alert")).toHaveText(/You need to pay at least [\d.]+ TestToken$/);
 
     // about 0.0024 ERG, of which the network fee leaves too little for a box of its own
     await tokenAmount.fill("0.1");
