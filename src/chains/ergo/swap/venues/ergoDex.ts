@@ -1,33 +1,8 @@
-import type { Amount, Box } from "@fleet-sdk/common";
 import { OutputBuilder, SAFE_MIN_BOX_VALUE, type FleetPlugin } from "@fleet-sdk/core";
-import { ERGODEX_N2T_POOL_TREE, parseErgoDexPool } from "@/chains/ergo/dexPools";
+import { FEE_DENOM, MIN_STORAGE_RENT, type ErgoDexPool } from "@/chains/ergo/dex/ergoDex";
 import { curveFor, curveImpact, curveIn, curveOut } from "./curve";
-import { poolVenue, register, type PoolSwap, type SwapDirection } from "./pool";
+import { poolVenue, type PoolSwap, type SwapDirection } from "./pool";
 import type { SwapVenue } from "../venue";
-
-export const FEE_DENOM = 1000n;
-/** The pool contract requires its successor to hold more than this. */
-export const MIN_STORAGE_RENT = 10_000_000n;
-
-export type ErgoDexPool = {
-  box: Box<Amount>;
-  tokenId: string;
-  nanoErgs: bigint;
-  tokenAmount: bigint;
-  /** The share of the input the pool trades with, over 1000. The rest is the pool's fee. */
-  feeNum: bigint;
-};
-
-export function parseN2TPool(box: Box<Amount>): ErgoDexPool | undefined {
-  if (box.ergoTree !== ERGODEX_N2T_POOL_TREE) return;
-  const reserves = parseErgoDexPool(box);
-  if (!reserves || reserves.nanoErgs <= MIN_STORAGE_RENT) return;
-
-  const feeNum = register<number>(box.additionalRegisters.R4, "SInt");
-  if (feeNum === undefined || feeNum <= 0 || feeNum > Number(FEE_DENOM)) return;
-
-  return { box, ...reserves, feeNum: BigInt(feeNum) };
-}
 
 function curve(pool: ErgoDexPool, direction: SwapDirection, feeNum = pool.feeNum) {
   return curveFor(pool, direction, feeNum, FEE_DENOM);

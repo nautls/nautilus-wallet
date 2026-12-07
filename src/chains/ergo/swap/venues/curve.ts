@@ -1,4 +1,4 @@
-import type { PoolReserves } from "@/chains/ergo/dexPools";
+import type { PoolReserves } from "@/chains/ergo/dex/pools";
 import type { SwapDirection } from "./pool";
 
 /**

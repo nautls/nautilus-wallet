@@ -3,16 +3,10 @@ import { ErgoAddress, RECOMMENDED_MIN_FEE_VALUE, TransactionBuilder } from "@fle
 import { MockChain } from "@fleet-sdk/mock-chain";
 import { parse, SBigInt, SColl, SLong, SPair } from "@fleet-sdk/serializer";
 import { describe, expect, it } from "vitest";
-import {
-  LITHOS_MIN_RENT,
-  lithosVenue,
-  parseLithosSwapPool,
-  quoteLithosSwap,
-  quoteLithosSwapInput,
-  type LithosPool
-} from "./lithos";
+import { lithosVenue, quoteLithosSwap, quoteLithosSwapInput } from "./lithos";
 import type { SwapDirection } from "./pool";
 import type { SwapRequest } from "../venue";
+import { LITHOS_MIN_RENT, parseLithosPool, type LithosPool } from "@/chains/ergo/dex/lithos";
 import { ERG_TOKEN_ID } from "@/constants/ergo";
 import cypxBox from "./fixtures/lithosCypxPool.json";
 import litBox from "./fixtures/lithosLitPool.json";
@@ -42,7 +36,7 @@ const V6_PARAMETERS = {
 };
 
 function parsed(box: Box<Amount> = litBox): LithosPool {
-  const pool = parseLithosSwapPool(box);
+  const pool = parseLithosPool(box);
   if (!pool) throw new Error("not a pool");
   return pool;
 }
@@ -107,7 +101,7 @@ function greedy(tx: EIP12UnsignedTransaction, direction: SwapDirection) {
   return copy;
 }
 
-describe("parseLithosSwapPool", () => {
+describe("parseLithosPool", () => {
   it("reads a mainnet ERG/LIT pool", () => {
     expect(parsed()).toMatchObject({
       tokenId: LIT,
@@ -131,29 +125,25 @@ describe("parseLithosSwapPool", () => {
   });
 
   it("rejects boxes the swap path can't spend", () => {
-    expect(parseLithosSwapPool({ ...litBox, ergoTree: OTHER.ergoTree })).toBeUndefined();
-    expect(parseLithosSwapPool({ ...litBox, value: LITHOS_MIN_RENT.toString() })).toBeUndefined();
-    expect(parseLithosSwapPool({ ...litBox, assets: litBox.assets.slice(0, 2) })).toBeUndefined();
+    expect(parseLithosPool({ ...litBox, ergoTree: OTHER.ergoTree })).toBeUndefined();
+    expect(parseLithosPool({ ...litBox, value: LITHOS_MIN_RENT.toString() })).toBeUndefined();
+    expect(parseLithosPool({ ...litBox, assets: litBox.assets.slice(0, 2) })).toBeUndefined();
     // no fee-per-share accumulator to advance
-    expect(parseLithosSwapPool(withRegister("R7", SLong(0n).toHex()))).toBeUndefined();
+    expect(parseLithosPool(withRegister("R7", SLong(0n).toHex()))).toBeUndefined();
     // a providers' fee that leaves the curve nothing
     expect(
-      parseLithosSwapPool(withRegister("R5", SColl(SLong, [9985n, 10_000n, 15n]).toHex()))
+      parseLithosPool(withRegister("R5", SColl(SLong, [9985n, 10_000n, 15n]).toHex()))
     ).toBeUndefined();
     expect(
-      parseLithosSwapPool(withRegister("R5", SColl(SLong, [0n, 15n, 15n]).toHex()))
+      parseLithosPool(withRegister("R5", SColl(SLong, [0n, 15n, 15n]).toHex()))
     ).toBeUndefined();
     // pending fees the contract can't read as a Coll[Long]
     expect(
-      parseLithosSwapPool(withRegister("R6", SPair(SLong(0n), SLong(0n)).toHex()))
+      parseLithosPool(withRegister("R6", SPair(SLong(0n), SLong(0n)).toHex()))
     ).toBeUndefined();
-    expect(
-      parseLithosSwapPool(withRegister("R6", SColl(SBigInt, [0n, 0n]).toHex()))
-    ).toBeUndefined();
+    expect(parseLithosPool(withRegister("R6", SColl(SBigInt, [0n, 0n]).toHex()))).toBeUndefined();
     // no supply: the contract would divide by zero
-    expect(
-      parseLithosSwapPool(withRegister("R4", SLong(0x7fffffffffffffffn).toHex()))
-    ).toBeUndefined();
+    expect(parseLithosPool(withRegister("R4", SLong(0x7fffffffffffffffn).toHex()))).toBeUndefined();
   });
 });
 

@@ -1,91 +1,16 @@
-import type { Amount, Box } from "@fleet-sdk/common";
-import { ErgoTree, ErgoUnsignedInput, OutputBuilder, SAFE_MIN_BOX_VALUE } from "@fleet-sdk/core";
-import { hex } from "@fleet-sdk/crypto";
+import { ErgoUnsignedInput, OutputBuilder, SAFE_MIN_BOX_VALUE } from "@fleet-sdk/core";
 import { SBigInt, SByte, SColl, SLong } from "@fleet-sdk/serializer";
-import { LITHOS_POOL_TEMPLATE, parseLithosPool } from "@/chains/ergo/dexPools";
+import { FEE_DENOM, LITHOS_MIN_RENT, type LithosPool } from "@/chains/ergo/dex/lithos";
 import { isV3ErgoTree } from "@/chains/ergo/transaction/blindSigning";
 import { curveFor, curveImpact, curveIn, curveOut } from "./curve";
-import { leastGross, poolVenue, register, type SwapDirection } from "./pool";
+import { leastGross, poolVenue, type SwapDirection } from "./pool";
 import type { SwapVenue } from "../venue";
 
-const FEE_DENOM = 10_000n;
-/** The pool contract requires its successor to hold more than this. */
-export const LITHOS_MIN_RENT = 10_000_000n;
-/** The pool's LP supply is this less the liquidity in R4. */
-const LOCKED_LP = 0x7fff_ffff_ffff_ffffn;
 /** The fixed-point scale of the fee-per-share accumulators in R7 and R8. */
 const ACC_SCALE = 10n ** 27n;
 /** The context var that picks the pool's spending path, and the one that swaps. */
 const OP_VAR = 0;
 const OP_SWAP = 0;
-
-export type LithosPool = {
-  box: Box<Amount>;
-  tokenId: string;
-  /** Reserves the pool trades with: what it holds less the fees it owes its vault. */
-  nanoErgs: bigint;
-  tokenAmount: bigint;
-  pending: readonly [bigint, bigint];
-  /** The share of the net input the curve trades with, over 10000. The rest stays in the pool. */
-  feeNum: bigint;
-  /** The share of the gross input set aside for the providers, over 10000, by what's sold. */
-  ergFee: bigint;
-  tokenFee: bigint;
-  supply: bigint;
-  acc: readonly [bigint, bigint];
-};
-
-/**
- * Anyone can deploy the pool template with constants of their own, so the swap path, which the
- * constants don't touch, is all that's trusted: the registers are checked to be what it reads.
- */
-export function parseLithosSwapPool(box: Box<Amount>): LithosPool | undefined {
-  if (BigInt(box.value) <= LITHOS_MIN_RENT) return;
-  const reserves = parseLithosPool(box);
-  if (!reserves || !hasPoolTemplate(box.ergoTree)) return;
-
-  const regs = box.additionalRegisters;
-  const liquidity = register<bigint>(regs.R4, "SLong");
-  const fees = register<bigint[]>(regs.R5, "SColl[SLong]");
-  const pending = register<bigint[]>(regs.R6, "SColl[SLong]");
-  const accX = register<bigint>(regs.R7, "SBigInt");
-  const accY = register<bigint>(regs.R8, "SBigInt");
-  if (liquidity === undefined || accX === undefined || accY === undefined) return;
-  if (fees?.length !== 3 || pending?.length !== 2) return;
-
-  const [feeNum, ergFee, tokenFee] = fees;
-  if (feeNum <= 0n || feeNum > FEE_DENOM) return;
-  if (!isInputFee(ergFee) || !isInputFee(tokenFee)) return;
-
-  if (pending[0] < 0n || pending[1] < 0n) return;
-
-  const supply = LOCKED_LP - liquidity;
-  if (supply <= 0n) return;
-
-  return {
-    box,
-    ...reserves,
-    pending: [pending[0], pending[1]],
-    feeNum,
-    ergFee,
-    tokenFee,
-    supply,
-    acc: [accX, accY]
-  };
-}
-
-function hasPoolTemplate(ergoTree: string): boolean {
-  try {
-    return hex.encode(new ErgoTree(ergoTree).template) === LITHOS_POOL_TEMPLATE;
-  } catch {
-    return false;
-  }
-}
-
-/** At the whole denominator, a fee would leave the curve nothing to trade. */
-function isInputFee(fee: bigint): boolean {
-  return fee >= 0n && fee < FEE_DENOM;
-}
 
 function curve(pool: LithosPool, direction: SwapDirection, feeNum = pool.feeNum) {
   return curveFor(pool, direction, feeNum, FEE_DENOM);

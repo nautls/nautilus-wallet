@@ -9,19 +9,15 @@ import {
 import { MockChain } from "@fleet-sdk/mock-chain";
 import { SInt, SShort } from "@fleet-sdk/serializer";
 import { describe, expect, it } from "vitest";
+import { ErgoDexSwapPlugin, ergoDexVenue, quoteSwap, quoteSwapInput, swapFailure } from "./ergoDex";
+import { SERVICE_FEE, serviceFeeOn, type SwapDirection } from "./pool";
 import {
-  ErgoDexSwapPlugin,
-  ergoDexVenue,
+  ERGODEX_N2T_POOL_TREE,
   FEE_DENOM,
   MIN_STORAGE_RENT,
-  parseN2TPool,
-  quoteSwap,
-  quoteSwapInput,
-  swapFailure,
+  parseErgoDexPool,
   type ErgoDexPool
-} from "./ergoDex";
-import { SERVICE_FEE, serviceFeeOn, type SwapDirection } from "./pool";
-import { ERGODEX_N2T_POOL_TREE } from "@/chains/ergo/dexPools";
+} from "@/chains/ergo/dex/ergoDex";
 import { ERG_TOKEN_ID } from "@/constants/ergo";
 import poolBox from "./fixtures/ergoDexSigUsdPool.json";
 
@@ -35,7 +31,7 @@ const OTHER = ErgoAddress.fromPublicKey(
 );
 
 function parsed(box: Box<Amount> = poolBox): ErgoDexPool {
-  const pool = parseN2TPool(box);
+  const pool = parseErgoDexPool(box);
   if (!pool) throw new Error("not a pool");
   return pool;
 }
@@ -88,7 +84,7 @@ function greedy(tx: EIP12UnsignedTransaction, direction: SwapDirection) {
   return copy;
 }
 
-describe("parseN2TPool", () => {
+describe("parseErgoDexPool", () => {
   it("reads a mainnet ERG/SigUSD pool", () => {
     expect(parsed()).toMatchObject({
       tokenId: SIGUSD,
@@ -99,18 +95,18 @@ describe("parseN2TPool", () => {
   });
 
   it("rejects boxes that aren't pools", () => {
-    expect(parseN2TPool({ ...poolBox, ergoTree: OTHER.ergoTree })).toBeUndefined();
-    expect(parseN2TPool({ ...poolBox, additionalRegisters: {} })).toBeUndefined();
-    expect(parseN2TPool({ ...poolBox, assets: poolBox.assets.slice(0, 2) })).toBeUndefined();
+    expect(parseErgoDexPool({ ...poolBox, ergoTree: OTHER.ergoTree })).toBeUndefined();
+    expect(parseErgoDexPool({ ...poolBox, additionalRegisters: {} })).toBeUndefined();
+    expect(parseErgoDexPool({ ...poolBox, assets: poolBox.assets.slice(0, 2) })).toBeUndefined();
     // the same template with a different storage rent constant
     const tree = ERGODEX_N2T_POOL_TREE.replace("0580dac409", "0500");
-    expect(parseN2TPool({ ...poolBox, ergoTree: tree })).toBeUndefined();
+    expect(parseErgoDexPool({ ...poolBox, ergoTree: tree })).toBeUndefined();
   });
 
   it("reads the fee as the contract does, as an SInt", () => {
     const withFee = (R4: string) => ({ ...poolBox, additionalRegisters: { R4 } });
-    expect(parseN2TPool(withFee(SInt(995).toHex()))?.feeNum).toBe(995n);
-    expect(parseN2TPool(withFee(SShort(995).toHex()))).toBeUndefined();
+    expect(parseErgoDexPool(withFee(SInt(995).toHex()))?.feeNum).toBe(995n);
+    expect(parseErgoDexPool(withFee(SShort(995).toHex()))).toBeUndefined();
   });
 
   it("accepts only the pool tree whose constants the quotes assume", () => {

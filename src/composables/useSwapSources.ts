@@ -5,9 +5,11 @@ import type { Key } from "@hergmes/sdk";
 import { useRelayStore } from "@/stores/relayStore";
 import { useWalletStore } from "@/stores/walletStore";
 import { ERGODEX_POOLS_KEY, LITHOS_POOLS_KEY } from "@/chains/ergo/services/assetPricingService";
-import { deepestPools, MIN_POOL_NANOERGS, type PoolReserves } from "@/chains/ergo/dexPools";
-import { ergoDexVenue, parseN2TPool } from "@/chains/ergo/swap/venues/ergoDex";
-import { lithosVenue, parseLithosSwapPool } from "@/chains/ergo/swap/venues/lithos";
+import { parseErgoDexPool } from "@/chains/ergo/dex/ergoDex";
+import { parseLithosPool } from "@/chains/ergo/dex/lithos";
+import { deepestPools, MIN_POOL_NANOERGS, type PoolReserves } from "@/chains/ergo/dex/pools";
+import { ergoDexVenue } from "@/chains/ergo/swap/venues/ergoDex";
+import { lithosVenue } from "@/chains/ergo/swap/venues/lithos";
 import { sigmaUsdVenue } from "@/chains/ergo/swap/venues/sigmaUsd";
 import { canSignV3 } from "@/chains/ergo/transaction/blindSigning";
 import type { SwapVenue } from "@/chains/ergo/swap/venue";
@@ -34,8 +36,8 @@ export function useSwapSources(): {
 } {
   const wallet = useWalletStore();
   const pools = [
-    usePools(ERGODEX_POOLS_KEY, parseN2TPool, ergoDexVenue),
-    usePools(LITHOS_POOLS_KEY, parseLithosSwapPool, lithosVenue)
+    usePools(ERGODEX_POOLS_KEY, parseErgoDexPool, ergoDexVenue),
+    usePools(LITHOS_POOLS_KEY, parseLithosPool, lithosVenue)
   ];
   const sigmaUsd = useSigmaUsdBank();
 

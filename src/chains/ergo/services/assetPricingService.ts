@@ -2,15 +2,9 @@ import type { Amount, Box } from "@fleet-sdk/common";
 import type { BoxView, Key } from "@hergmes/sdk";
 import { bn } from "@/common/bigNumber";
 import { ERG_DECIMALS } from "@/constants/ergo";
-import {
-  deepestPools,
-  ERGODEX_N2T_POOL_ADDRESS,
-  LITHOS_POOL_TEMPLATE,
-  MIN_POOL_NANOERGS,
-  parseErgoDexPool,
-  parseLithosPool,
-  type PoolReserves
-} from "../dexPools";
+import { ERGODEX_N2T_POOL_ADDRESS, parseErgoDexPool } from "../dex/ergoDex";
+import { LITHOS_POOL_TEMPLATE, parseLithosPool } from "../dex/lithos";
+import { deepestPools, MIN_POOL_NANOERGS, type PoolReserves } from "../dex/pools";
 
 export const ERGODEX_POOLS_KEY: Key = { address: ERGODEX_N2T_POOL_ADDRESS };
 /** Each Lithos pool has a tree of its own, so only the template finds them all. */

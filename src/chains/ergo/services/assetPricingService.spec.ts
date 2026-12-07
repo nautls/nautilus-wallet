@@ -1,7 +1,9 @@
 import { ensureUTxOBigInt } from "@fleet-sdk/common";
-import { SColl, SLong } from "@fleet-sdk/serializer";
+import { SColl, SInt, SLong, SShort } from "@fleet-sdk/serializer";
 import type { BoxView, ConfirmedBox } from "@hergmes/sdk";
 import { describe, expect, it } from "vitest";
+import { ERGODEX_N2T_POOL_TREE } from "../dex/ergoDex";
+import litBox from "../swap/venues/fixtures/lithosLitPool.json";
 import {
   ERGODEX_POOLS_KEY,
   findPools,
@@ -18,14 +20,19 @@ const RSN = "8b08cdd5449a9592a9e79711d7d79249d7a03c535d17efaee83e216e80a44c4b";
 const LIT = "c1980d829988229516430a47a5eca376060b6ce859616db0936e78ab25cb6de7";
 
 let nextId = 0;
-function box(value: bigint, assets: [string, bigint][], registers = {}) {
+function box(
+  value: bigint,
+  assets: [string, bigint][],
+  registers: Record<string, string> = {},
+  ergoTree = ""
+) {
   return {
     inclusionHeight: HEIGHT - 10,
     boxId: (nextId++).toString(16).padStart(64, "0"),
     transactionId: "b".repeat(64),
     index: 0,
     value: value.toString(),
-    ergoTree: "",
+    ergoTree,
     creationHeight: 1,
     assets: assets.map(([tokenId, amount]) => ({ tokenId, amount: amount.toString() })),
     additionalRegisters: registers
@@ -40,9 +47,8 @@ function ergoDexPool(nanoErgs: bigint, tokenId: string, amount: bigint) {
       ["c".repeat(64), 1000n],
       [tokenId, amount]
     ],
-    {
-      R4: "04ca0f"
-    }
+    { R4: SInt(997).toHex() },
+    ERGODEX_N2T_POOL_TREE
   );
 }
 
@@ -54,9 +60,8 @@ function lithosPool(nanoErgs: bigint, tokenId: string, amount: bigint, pending: 
       [tokenId, amount],
       ["e".repeat(64), 1000n]
     ],
-    {
-      R6: SColl(SLong, pending).toHex()
-    }
+    { ...litBox.additionalRegisters, R6: SColl(SLong, pending).toHex() },
+    litBox.ergoTree
   );
 }
 
@@ -115,7 +120,12 @@ describe("token prices from DEX pools", () => {
       [
         ergoDexPool(999n * ERG, SIGUSD, 100_000n),
         box(9_000n * ERG, [[RSN, 1_000n]]),
-        { ...ergoDexPool(9_000n * ERG, RSN, 1_000n), additionalRegisters: {} }
+        { ...ergoDexPool(9_000n * ERG, RSN, 1_000n), additionalRegisters: {} },
+        // a fee of a type the contract fails on: the pool can't be traded with
+        {
+          ...ergoDexPool(9_000n * ERG, RSN, 1_000n),
+          additionalRegisters: { R4: SShort(997).toHex() }
+        }
       ],
       [
         lithosPool(9_000n * ERG, LIT, 1_000n, [0n, 1_000n]),

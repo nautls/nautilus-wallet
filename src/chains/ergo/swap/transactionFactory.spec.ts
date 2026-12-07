@@ -1,11 +1,12 @@
 import type { Amount, Box } from "@fleet-sdk/common";
 import { MockChain, type KeyedMockChainParty } from "@fleet-sdk/mock-chain";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ERGODEX_N2T_POOL_TREE } from "@/chains/ergo/dexPools";
+import { ERGODEX_N2T_POOL_TREE } from "@/chains/ergo/dex/ergoDex";
 import { ERG_TOKEN_ID } from "@/constants/ergo";
 import { createBank } from "@/dapps/sigma-usd/quotes";
 import snapshot from "../../../../tests/e2e/fixtures/data/sigmausd.json";
-import { ergoDexVenue, parseN2TPool, quoteSwap, type ErgoDexPool } from "./venues/ergoDex";
+import { parseErgoDexPool, type ErgoDexPool } from "@/chains/ergo/dex/ergoDex";
+import { ergoDexVenue, quoteSwap } from "./venues/ergoDex";
 import poolBox from "./venues/fixtures/ergoDexSigUsdPool.json";
 import { bestRoute } from "./router";
 import { sigmaUsdVenue } from "./venues/sigmaUsd";
@@ -65,7 +66,7 @@ beforeEach(() => {
 });
 
 function parsed(box: Box<Amount> = poolBox): ErgoDexPool {
-  const pool = parseN2TPool(box);
+  const pool = parseErgoDexPool(box);
   if (!pool) throw new Error("not a pool");
   return pool;
 }

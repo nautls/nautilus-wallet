@@ -3,6 +3,7 @@ import { ensureUTxOBigInt } from "@fleet-sdk/common";
 import type { BoxView, ConfirmedBox, Key, SubscriptionState } from "@hergmes/sdk";
 import { createPinia, setActivePinia } from "pinia";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ERGODEX_N2T_POOL_TREE } from "@/chains/ergo/dex/ergoDex";
 import { ERGODEX_POOLS_KEY, LITHOS_POOLS_KEY } from "@/chains/ergo/services/assetPricingService";
 import { IAssetInfo } from "@/types/database";
 import { AssetType } from "@/types/internal";
@@ -210,7 +211,7 @@ describe("prices", () => {
       transactionId: "b".repeat(64),
       index: 0,
       value: "6000000000000",
-      ergoTree: "",
+      ergoTree: ERGODEX_N2T_POOL_TREE,
       creationHeight: 1,
       assets: [
         { tokenId: "a".repeat(64), amount: "1" },

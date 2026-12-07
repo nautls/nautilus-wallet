@@ -5,7 +5,8 @@ import { describe, expect, it } from "vitest";
 import { ERG_TOKEN_ID } from "@/constants/ergo";
 import { createBank, mintableFor } from "@/dapps/sigma-usd/quotes";
 import snapshot from "../../../../tests/e2e/fixtures/data/sigmausd.json";
-import { ergoDexVenue, parseN2TPool, quoteSwap, type ErgoDexPool } from "./venues/ergoDex";
+import { parseErgoDexPool, type ErgoDexPool } from "@/chains/ergo/dex/ergoDex";
+import { ergoDexVenue, quoteSwap } from "./venues/ergoDex";
 import poolBox from "./venues/fixtures/ergoDexSigUsdPool.json";
 import { bestRoute, noRouteReason, priceDifference, quoteRoutes } from "./router";
 import { sigmaUsdVenue } from "./venues/sigmaUsd";
@@ -26,7 +27,7 @@ function pool(nanoErgs: bigint, tokens: bigint, tokenId = SIGUSD, id = "1"): Erg
     value: nanoErgs.toString(),
     assets: [{ ...nft, tokenId: id.repeat(64) }, lp, { tokenId, amount: tokens }]
   };
-  const parsed = parseN2TPool(box);
+  const parsed = parseErgoDexPool(box);
   if (!parsed) throw new Error("not a pool");
   return parsed;
 }
