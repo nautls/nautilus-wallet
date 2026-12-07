@@ -30,7 +30,7 @@ import { bestRoute, noRouteReason, priceDifference } from "@/chains/ergo/swap/ro
 import { createSwapTransaction, PriceChangedError } from "@/chains/ergo/swap/transactionFactory";
 import type { SwapQuote, SwapRequest } from "@/chains/ergo/swap/venue";
 import { SAFE_MAX_CHANGE_TOKEN_LIMIT } from "@/chains/ergo/transaction/builder";
-import { type BigNumber, bn, dbn, undecimalize } from "@/common/bigNumber";
+import { BigNumber, bn, dbn, undecimalize } from "@/common/bigNumber";
 import { isErg } from "@/common/utils";
 import { useFormat } from "@/composables";
 import { useProgrammaticDialog } from "@/composables/useProgrammaticDialog";
@@ -50,6 +50,7 @@ const ERROR_ID = "swap-error";
 /** The smallest share a percentage shows with two decimals. */
 const MIN_SHOWN_PERCENT = 0.0001;
 const QUICK_PICKS = 6;
+const MAX_SHOWN_DECIMALS = 4;
 
 const wallet = useWalletStore();
 const assets = useAssetsStore();
@@ -311,8 +312,8 @@ const totalFee = computed(() =>
 
 const error = computed(() => {
   if (fromAmount.value && fromAvailable.value && fromAmount.value.gt(fromAvailable.value)) {
-    const max = `${format.number.decimal(fromAvailable.value)} ${format.asset.name(fromAsset.value)}`;
-    return { field: "from" as const, message: t("validation.maxAmount", { max }) };
+    const max = `${format.number.decimal(maxShown(fromAvailable.value), undefined, Infinity)} ${format.asset.name(fromAsset.value)}`;
+    return { field: "from" as const, message: t("swap.maxPay", { max }) };
   }
   if (request.value && !loading.value && !route.value) {
     const reason = noRouteReason(request.value, venues.value);
@@ -379,6 +380,12 @@ function swap() {
       lastChanged.value = "from";
     }
   });
+}
+
+/** Rounded down, so the amount shown can be paid; exact when rounding would hide it. */
+function maxShown(amount: BigNumber): BigNumber {
+  const rounded = amount.decimalPlaces(MAX_SHOWN_DECIMALS, BigNumber.ROUND_DOWN);
+  return rounded.gt(0) ? rounded : amount;
 }
 
 function udec(amount: BigNumber, decimals: number): bigint {

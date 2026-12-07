@@ -273,6 +273,7 @@
     "largePriceDifference": "Large price difference ({percent})",
     "totalFees": "Fees",
     "noRoute": "Enter another amount or select another asset",
+    "maxPay": "You can pay up to {max}",
     "amountTooSmall": "Enter a larger amount",
     "amountTooSmallForFee": "Enter a larger amount or lower the network fee",
     "amountTooLarge": "Enter a smaller amount",

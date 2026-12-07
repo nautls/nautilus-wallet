@@ -172,7 +172,7 @@ test.describe("swap", () => {
     const [ergAmount, usdAmount] = await page.getByPlaceholder("0").all();
     // about 31 ERG at the pool's price, more than the wallet holds
     await usdAmount.fill("5");
-    await expect(page.getByRole("alert")).toHaveText(/Amount must be [\d.]+ ERG or less$/);
+    await expect(page.getByRole("alert")).toHaveText(/You can pay up to \d+(\.\d{1,4})? ERG$/);
 
     await usdAmount.fill("1");
     await expect(page.getByRole("alert")).toHaveCount(0);
