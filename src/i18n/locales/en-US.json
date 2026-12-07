@@ -94,7 +94,7 @@
       "noRelay": "No relay server is set. Set one in {link}.",
       "outdated": "The relay runs version {version}, but this version of Nautilus needs {required} or later. Some features may not work. Choose another relay in {link}.",
       "tooManyBoxes": "This wallet has too many boxes for the relay to follow. Consolidate them with the {link}.",
-      "optimizer": "Wallet Optimizer",
+      "optimizer": "Wallet optimizer",
       "settings": "settings",
       "refused": "The relay can't follow this wallet. Balances may be out of date."
     },
@@ -461,7 +461,7 @@
     "wallet": {
       "walletNameDesc": "Set a name for your wallet.",
       "maintenance": "Backup and maintenance",
-      "maintenanceDesc": "Export, back up or re-sync this wallet.",
+      "maintenanceDesc": "Export, back up, optimize or re-sync this wallet.",
       "xPubKeyDesc": "Use this option to export your wallet's extended public key.",
       "walletPasswordDesc": "The password that unlocks this wallet.",
       "mnemonicBackupDesc": "Reveal and back up the recovery phrase of this wallet.",
@@ -624,5 +624,18 @@
       "disabled": "Enter an address, as {service} was disabled",
       "failed": "Try again or enter an address, as {service} didn't resolve this name"
     }
+  },
+  "walletOptimizer": {
+    "title": "Wallet optimizer",
+    "summary": "Speed up your wallet and avoid demurrage by merging UTxOs.",
+    "description": "Use this tool to merge your UTxOs, boosting performance and avoiding {demurrage} fee.",
+    "demurrage": "demurrage",
+    "utxoCount": "UTxO count",
+    "oldestUtxo": "Oldest UTxO",
+    "walletHealth": "Wallet health",
+    "countLimit": "Healthy under {count}",
+    "ageLimit": "Healthy under {count} year | Healthy under {count} years",
+    "overYears": "Over {count} year | Over {count} years",
+    "restFallback": "This wallet has too many boxes for the relay to follow, so only a safe number is loaded for consolidation. Optimize until the relay can follow it again."
   }
 }

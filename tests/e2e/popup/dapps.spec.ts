@@ -12,7 +12,6 @@ test.describe("dApps", () => {
   });
 
   test("lists the built-in dApps", async ({ popup }) => {
-    await expect(popup.page.getByRole("button", { name: "Wallet Optimizer" })).toBeVisible();
     await expect(popup.page.getByRole("button", { name: "Native Tokens" })).toBeVisible();
   });
 
@@ -27,7 +26,7 @@ test.describe("dApps", () => {
 
     await breadcrumb.getByRole("link", { name: "dApps" }).click();
     await expect(page).toHaveURL(/#\/dapps$/);
-    await expect(page.getByRole("button", { name: "Wallet Optimizer" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Native Tokens" })).toBeVisible();
   });
 
   test.describe("native tokens", () => {
@@ -229,39 +228,6 @@ test.describe("dApps", () => {
         expect(outputTokens).not.toContain(TEST_TOKEN.tokenId);
         expect(outputTokens).toContain(TEST_NFT.tokenId);
       });
-    });
-  });
-
-  test.describe("wallet optimizer", () => {
-    test("shows wallet health metrics", async ({ popup }) => {
-      const page = popup.page;
-      await page.getByRole("button", { name: "Wallet Optimizer" }).click();
-      await expect(page).toHaveURL(/#\/dapps\/wallet-optimization$/);
-
-      await expect(page.getByText("UTxO count")).toBeVisible();
-      await expect(page.getByText("Oldest UTxO")).toBeVisible();
-      await expect(page.getByText("Healthy", { exact: true })).toBeVisible();
-    });
-
-    test("consolidates UTxOs into a single box", async ({ popup, chain }) => {
-      const page = popup.page;
-      await page.getByRole("button", { name: "Wallet Optimizer" }).click();
-      await page.getByRole("button", { name: "Optimize", exact: true }).click();
-
-      const drawer = page.getByRole("dialog").filter({ hasText: "Transaction review" });
-      await expect(drawer.getByText("Sending to your address").first()).toBeVisible();
-      await drawer.getByRole("textbox", { name: / password$/ }).fill(WALLET_A.password);
-      await drawer.getByRole("button", { name: "Sign" }).click();
-      await expect(popup.toast("Transaction sent")).toBeVisible();
-
-      const [tx] = chain.submitted;
-      const ownTree = ErgoAddress.decode(await addressOf(WALLET_A, 0)).ergoTree;
-      expect(tx.inputs).toHaveLength(2);
-      // a single change box holding every asset, plus the fee box
-      expect(tx.outputs).toHaveLength(2);
-      const own = tx.outputs.filter((o) => o.ergoTree === ownTree);
-      expect(own).toHaveLength(1);
-      expect(own[0].assets).toHaveLength(2);
     });
   });
 });

@@ -1,19 +1,5 @@
 {
   "dapps": {
-    "walletOptimizer": {
-      "title": "钱包优化器",
-      "summary": "通过合并 UTxO 提升钱包速度并避免滞纳费用。",
-      "description": "使用此工具合并您的 UTxO，提升性能并避免 {demurrage} 费用。",
-      "demurrage": "滞纳费用",
-      "size": "{count} {size}",
-      "utxoCount": "UTxO 数量",
-      "oldestUtxo": "最老的 UTxO",
-      "walletHealth": "钱包健康状态",
-      "countLimit": "健康：少于 {count}",
-      "ageLimit": "健康：少于 {count} 年",
-      "overYears": "超过 {count} 年",
-      "restFallback": "此钱包的 box 过多，中继无法跟踪，因此仅加载安全数量的 box 用于合并。请持续优化，直到中继能够再次跟踪此钱包。"
-    },
     "nativeTokens": {
       "title": "原生代币",
       "summary": "创建新代币或销毁您持有的代币。",

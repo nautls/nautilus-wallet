@@ -1,19 +1,5 @@
 {
   "dapps": {
-    "walletOptimizer": {
-      "title": "Wallet-Optimierer",
-      "summary": "Beschleunige deine Wallet und vermeide Demurrage, indem du UTxOs zusammenführst.",
-      "description": "Nutze dieses Tool, um deine UTxOs zusammenzuführen, die Leistung zu steigern und die {demurrage}-Gebühr zu vermeiden.",
-      "demurrage": "Demurrage",
-      "size": "{count} {size}",
-      "utxoCount": "UTxO-Anzahl",
-      "oldestUtxo": "Ältester UTxO",
-      "walletHealth": "Wallet-Gesundheit",
-      "countLimit": "Gesund unter {count}",
-      "ageLimit": "Gesund unter {count} Jahr | Gesund unter {count} Jahren",
-      "overYears": "Über {count} Jahr | Über {count} Jahre",
-      "restFallback": "Diese Wallet hat zu viele Boxen, als dass das Relay ihr folgen könnte, daher wird nur eine sichere Anzahl zur Konsolidierung geladen. Optimiere sie, bis das Relay ihr wieder folgen kann."
-    },
     "nativeTokens": {
       "title": "Native Tokens",
       "summary": "Erstelle neue Token oder verbrenne die, die du besitzt.",

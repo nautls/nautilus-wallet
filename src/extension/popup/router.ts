@@ -71,11 +71,6 @@ const routes: Array<RouteRecordRaw> = [
         component: () => import("@/views/dapps/DappsList.vue")
       },
       {
-        path: "wallet-optimization",
-        name: "wallet-optimization",
-        component: () => import("@/dapps/wallet-optimization/WalletOptimizationDApp.vue")
-      },
-      {
         path: "native-tokens",
         component: () => import("@/dapps/native-tokens/NativeTokensDApp.vue"),
         children: [
@@ -103,6 +98,11 @@ const routes: Array<RouteRecordRaw> = [
     path: "/settings",
     name: "wallet-settings",
     component: () => import("@/views/settings/SettingsView.vue")
+  },
+  {
+    path: "/settings/optimize",
+    name: "wallet-optimization",
+    component: () => import("@/views/settings/wallet-optimization/WalletOptimizationView.vue")
   }
 ];
 

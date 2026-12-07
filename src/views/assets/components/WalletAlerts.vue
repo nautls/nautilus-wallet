@@ -42,7 +42,7 @@ const backupAlertVariant = computed(() =>
 // read-only wallets would reach the optimizer only to be refused at signing
 const canOptimize = computed(() => wallet.type !== "readonly");
 
-const goToOptimizationDapp = () => router.push({ name: "wallet-optimization" });
+const goToOptimizer = () => router.push({ name: "wallet-optimization" });
 
 watch(
   [() => wallet.id, () => wallet.loading, () => wallet.syncing, () => wallet.synced],
@@ -126,7 +126,7 @@ function openUrl(url: string) {
       <Button size="sm" variant="ghost" @click="() => openUrl(STORAGE_RENT_URL)"
         >{{ t("common.learnMore") }}<ExternalLinkIcon
       /></Button>
-      <Button v-if="canOptimize" size="sm" @click="goToOptimizationDapp">{{
+      <Button v-if="canOptimize" size="sm" @click="goToOptimizer">{{
         t("common.consolidate")
       }}</Button>
     </div>
@@ -140,7 +140,7 @@ function openUrl(url: string) {
     </AlertDescription>
 
     <div v-if="canOptimize" class="col-start-2 mt-3 flex flex-wrap justify-end gap-2">
-      <Button size="sm" @click="goToOptimizationDapp">{{ t("common.optimize") }}</Button>
+      <Button size="sm" @click="goToOptimizer">{{ t("common.optimize") }}</Button>
     </div>
   </Alert>
 </template>

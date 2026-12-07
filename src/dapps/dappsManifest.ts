@@ -1,5 +1,5 @@
 import { Component } from "vue";
-import { CombineIcon, ShapesIcon } from "@lucide/vue";
+import { ShapesIcon } from "@lucide/vue";
 import { PickupKeys } from "vue-i18n";
 import { ComponentProps } from "@/composables/useProgrammaticDialog";
 import { MessageSchema } from "@/i18n";
@@ -24,12 +24,6 @@ function component<T extends Component>(
 }
 
 export const dappsManifest: DAppManifestItem[] = [
-  {
-    titleKeyPath: "walletOptimizer.title",
-    summaryKeyPath: "walletOptimizer.summary",
-    icon: component(CombineIcon, { strokeWidth: 1.5 }),
-    path: "/dapps/wallet-optimization"
-  },
   {
     titleKeyPath: "nativeTokens.title",
     summaryKeyPath: "nativeTokens.summary",

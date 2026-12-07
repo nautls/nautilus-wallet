@@ -1,19 +1,5 @@
 {
   "dapps": {
-    "walletOptimizer": {
-      "title": "Wallet Optimizer",
-      "summary": "Speed up your wallet and avoid demurrage by merging UTxOs.",
-      "description": "Use this tool to merge your UTxOs, boosting performance and avoiding {demurrage} fee.",
-      "demurrage": "demurrage",
-      "size": "{count} {size}",
-      "utxoCount": "UTxO count",
-      "oldestUtxo": "Oldest UTxO",
-      "walletHealth": "Wallet health",
-      "countLimit": "Healthy under {count}",
-      "ageLimit": "Healthy under {count} year | Healthy under {count} years",
-      "overYears": "Over {count} year | Over {count} years",
-      "restFallback": "This wallet has too many boxes for the relay to follow, so only a safe number is loaded for consolidation. Optimize until the relay can follow it again."
-    },
     "nativeTokens": {
       "title": "Native Tokens",
       "summary": "Create new tokens or burn the ones you hold.",

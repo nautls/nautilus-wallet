@@ -1,4 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
+import { ErgoAddress } from "@fleet-sdk/core";
 import { expect, fundWallet, test } from "../fixtures/test";
 import { addressOf, RECIPIENT_ADDRESS, WALLET_A, WALLET_B, xpubOf } from "../fixtures/wallets";
 import { RELAY_URLS } from "../mocks/chain";
@@ -658,6 +659,7 @@ test.describe("settings", () => {
       await expect(page.getByRole("button", { name: "Export" })).toBeVisible();
       await expect(page.getByRole("button", { name: "Change" })).toHaveCount(0);
       await expect(page.getByRole("button", { name: "Back up" })).toHaveCount(0);
+      await expect(page.locator("#optimize-wallet-button")).toHaveCount(0);
       await expect(page.getByRole("button", { name: "Re-sync", exact: true })).toBeVisible();
     });
 
@@ -832,6 +834,54 @@ test.describe("settings", () => {
         await page.goBack();
         await expect(card).toContainText("One password for all your wallets.");
         await expect(card.getByRole("button", { name: "Set up" })).toBeVisible();
+      });
+    });
+
+    test.describe("wallet optimizer", () => {
+      test.beforeEach(async ({ popup }) => {
+        await popup.goto("/settings");
+        await popup.page.getByRole("tab", { name: "Wallet" }).click();
+        await popup.page.locator("#optimize-wallet-button").click();
+      });
+
+      test("shows wallet health metrics", async ({ popup }) => {
+        const page = popup.page;
+        await expect(page).toHaveURL(/#\/settings\/optimize$/);
+
+        await expect(page.getByText("UTxO count")).toBeVisible();
+        await expect(page.getByText("Oldest UTxO")).toBeVisible();
+        await expect(page.getByText("Healthy", { exact: true })).toBeVisible();
+      });
+
+      test("goes back to the wallet settings", async ({ popup }) => {
+        const page = popup.page;
+        await page.locator("[data-breadcrumb-parent]").click();
+
+        await expect(page).toHaveURL(/#\/settings\?tab=wallet-settings$/);
+        await expect(page.getByRole("tab", { name: "Wallet" })).toHaveAttribute(
+          "data-state",
+          "active"
+        );
+      });
+
+      test("consolidates UTxOs into a single box", async ({ popup, chain }) => {
+        const page = popup.page;
+        await page.getByRole("button", { name: "Optimize", exact: true }).click();
+
+        const drawer = page.getByRole("dialog").filter({ hasText: "Transaction review" });
+        await expect(drawer.getByText("Sending to your address").first()).toBeVisible();
+        await drawer.getByRole("textbox", { name: / password$/ }).fill(WALLET_A.password);
+        await drawer.getByRole("button", { name: "Sign" }).click();
+        await expect(popup.toast("Transaction sent")).toBeVisible();
+
+        const [tx] = chain.submitted;
+        const ownTree = ErgoAddress.decode(await addressOf(WALLET_A, 0)).ergoTree;
+        expect(tx.inputs).toHaveLength(2);
+        // a single change box holding every asset, plus the fee box
+        expect(tx.outputs).toHaveLength(2);
+        const own = tx.outputs.filter((o) => o.ergoTree === ownTree);
+        expect(own).toHaveLength(1);
+        expect(own[0].assets).toHaveLength(2);
       });
     });
 

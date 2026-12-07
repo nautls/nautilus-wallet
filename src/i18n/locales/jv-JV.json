@@ -587,5 +587,18 @@
       "disabled": "Mangga lebetaken alamat, amargi {service} sampun dipunnonaktifaken",
       "failed": "Cobi malih utawi lebetaken alamat, amargi {service} mboten manggihaken alamat kangge nama punika"
     }
+  },
+  "walletOptimizer": {
+    "title": "Optimalisasi Dompet",
+    "summary": "Damel dompet panjenengan langkung cepet lan ngindhari demurrage kanthi nggabungaken UTxO.",
+    "description": "Gunakaken piranti punika kangge nggabungaken UTxO panjenengan, ningkataken kinerja lan ngindhari biaya {demurrage}.",
+    "demurrage": "demurrage",
+    "utxoCount": "Cacahipun UTxO",
+    "oldestUtxo": "UTxO paling sepuh",
+    "walletHealth": "Kesehatan dompet",
+    "countLimit": "Sehat ing sangandhapipun {count}",
+    "ageLimit": "Sehat ing sangandhapipun {count} taun",
+    "overYears": "Langkung saking {count} taun",
+    "restFallback": "Dompet punika gadhah box kathah sanget ngantos relay mboten saged ngetut, dados namung cacah ingkang aman ingkang dipunmuat kangge konsolidasi. Optimalaken ngantos relay saged ngetut malih."
   }
 }

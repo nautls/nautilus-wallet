@@ -7,6 +7,7 @@ import { I18nT, useI18n } from "vue-i18n";
 import { useChainStore } from "@/stores/chainStore";
 import { useWalletStore } from "@/stores/walletStore";
 import ActionFooter from "@/components/ActionFooter.vue";
+import SubpageHeader from "@/components/SubpageHeader.vue";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
   TransactionFeeConfig,
@@ -62,7 +63,7 @@ const oldestBox = computed(() => {
   const years = Math.floor(boxAge.value / BLOCKS_IN_A_YEAR);
   if (years < 1) return rd(Date.now() - boxAge.value * BLOCK_TIME_IN_MINUTES * 60_000);
   if (!utxoHealth.value.age && years <= healthyYears) {
-    return t("dapps.walletOptimizer.overYears", healthyYears);
+    return t("walletOptimizer.overYears", healthyYears);
   }
 
   return t("datetime.years", years);
@@ -143,11 +144,18 @@ async function createTransaction() {
 </script>
 
 <template>
+  <SubpageHeader
+    :title="t('walletOptimizer.title')"
+    :parent="{
+      label: t('header.menu.settings'),
+      to: { name: 'wallet-settings', query: { tab: 'wallet-settings' } }
+    }"
+  />
   <div class="flex h-full min-h-0 flex-col">
     <div class="flex min-h-0 grow flex-col gap-4 overflow-y-auto p-4">
       <section
         class="flex items-start gap-3"
-        :aria-label="t('dapps.walletOptimizer.walletHealth')"
+        :aria-label="t('walletOptimizer.walletHealth')"
         aria-live="polite"
       >
         <Skeleton v-if="loading" class="size-10 shrink-0 rounded-full" />
@@ -166,7 +174,7 @@ async function createTransaction() {
           <Skeleton v-if="loading" class="mt-0.5 h-5 w-24" />
           <h2 v-else class="text-lg leading-tight font-semibold">{{ healthStatus }}</h2>
           <I18nT
-            keypath="dapps.walletOptimizer.description"
+            keypath="walletOptimizer.description"
             tag="p"
             class="text-muted-foreground text-xs"
             scope="global"
@@ -175,7 +183,7 @@ async function createTransaction() {
               <Link
                 external
                 href="https://ergoplatform.org/en/blog/2022-02-18-ergo-explainer-storage-rent/"
-                >{{ t("dapps.walletOptimizer.demurrage") }}</Link
+                >{{ t("walletOptimizer.demurrage") }}</Link
               >
             </template>
           </I18nT>
@@ -184,18 +192,18 @@ async function createTransaction() {
 
       <div class="flex flex-col gap-2">
         <DataPoint
-          :title="t('dapps.walletOptimizer.utxoCount')"
+          :title="t('walletOptimizer.utxoCount')"
           :loading="loading"
           :healthy="utxoHealth.count"
           :content="boxes.length.toString()"
-          :limit="t('dapps.walletOptimizer.countLimit', { count: HEALTHY_UTXO_COUNT })"
+          :limit="t('walletOptimizer.countLimit', { count: HEALTHY_UTXO_COUNT })"
         />
         <DataPoint
-          :title="t('dapps.walletOptimizer.oldestUtxo')"
+          :title="t('walletOptimizer.oldestUtxo')"
           :loading="loading"
           :healthy="utxoHealth.age"
           :content="oldestBox"
-          :limit="t('dapps.walletOptimizer.ageLimit', healthyYears)"
+          :limit="t('walletOptimizer.ageLimit', healthyYears)"
         />
       </div>
 
@@ -206,7 +214,7 @@ async function createTransaction() {
       >
         <TriangleAlertIcon />
         <AlertDescription>
-          {{ t("dapps.walletOptimizer.restFallback") }}
+          {{ t("walletOptimizer.restFallback") }}
         </AlertDescription>
       </Alert>
     </div>

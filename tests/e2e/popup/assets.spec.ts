@@ -285,7 +285,7 @@ test.describe("assets alerts", () => {
 
     await expect(popup.page.getByText("You may soon incur demurrage")).toBeVisible();
     await popup.page.getByRole("button", { name: "Consolidate" }).click();
-    await expect(popup.page).toHaveURL(/#\/dapps\/wallet-optimization$/);
+    await expect(popup.page).toHaveURL(/#\/settings\/optimize$/);
   });
 
   test("warns again after switching back to the wallet", async ({ chain, popup }) => {
@@ -370,7 +370,7 @@ test.describe("assets alerts", () => {
 
     await expect(popup.page.getByText("Your wallet is fragmented")).toBeVisible();
     await popup.page.getByRole("button", { name: "Optimize" }).click();
-    await expect(popup.page).toHaveURL(/#\/dapps\/wallet-optimization$/);
+    await expect(popup.page).toHaveURL(/#\/settings\/optimize$/);
   });
 
   test("warns about fragmentation once the relay refuses the wallet's boxes", async ({

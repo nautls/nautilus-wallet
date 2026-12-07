@@ -587,5 +587,18 @@
       "disabled": "Masukkan alamat, kerana {service} telah dinyahdayakan",
       "failed": "Cuba lagi atau masukkan alamat, kerana {service} tidak menemui alamat bagi nama ini"
     }
+  },
+  "walletOptimizer": {
+    "title": "Pengoptimum Dompet",
+    "summary": "Percepatkan dompet anda dan elakkan demurrage dengan menggabungkan UTxO.",
+    "description": "Gunakan alat ini untuk menggabungkan UTxOs anda, meningkatkan prestasi dan mengelakkan bayaran {demurrage}.",
+    "demurrage": "demurrage",
+    "utxoCount": "Kiraan UTxO",
+    "oldestUtxo": "UTxO tertua",
+    "walletHealth": "Kesihatan dompet",
+    "countLimit": "Sihat di bawah {count}",
+    "ageLimit": "Sihat di bawah {count} tahun",
+    "overYears": "Lebih {count} tahun",
+    "restFallback": "Dompet ini mempunyai terlalu banyak box untuk diikuti oleh relay, jadi hanya jumlah yang selamat dimuatkan untuk penggabungan. Optimumkan sehingga relay dapat mengikutinya semula."
   }
 }

@@ -587,5 +587,18 @@
       "disabled": "Insira um endereço, pois {service} foi desativado",
       "failed": "Tente novamente ou insira um endereço, pois {service} não resolveu este nome"
     }
+  },
+  "walletOptimizer": {
+    "title": "Otimização de Carteira",
+    "summary": "Acelere sua carteira e evite a sobrestadia consolidando UTxOs.",
+    "description": "Use esta ferramenta para consolidar os seus UTxOs, aumentando o desempenho e evitando a taxa de {demurrage}.",
+    "demurrage": "sobrestadia",
+    "utxoCount": "Quantidade de UTxOs",
+    "oldestUtxo": "UTxO mais antigo",
+    "walletHealth": "Saúde da carteira",
+    "countLimit": "Saudável abaixo de {count}",
+    "ageLimit": "Saudável abaixo de {count} ano | Saudável abaixo de {count} anos",
+    "overYears": "Mais de {count} ano | Mais de {count} anos",
+    "restFallback": "Esta carteira tem caixas demais para o relay acompanhar, então apenas uma quantidade segura é carregada para consolidação. Otimize até que o relay consiga acompanhá-la novamente."
   }
 }
