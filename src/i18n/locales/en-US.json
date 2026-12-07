@@ -264,11 +264,10 @@
       "protocol": "Protocol fee",
       "protocolDesc": "Goes to the SigmaUSD bank reserves.",
       "service": "Service fee",
-      "serviceDesc": "Goes to Nautilus to fund its development.",
-      "waivedBelow": "Not charged on swaps under {amount}.",
-      "total": "Total fees"
+      "serviceDesc": "Goes to Nautilus to fund its development."
     },
     "priceImpact": "Price impact",
+    "largePriceDifference": "Large price difference ({percent})",
     "feeSummary": "Fees {amount}",
     "noRoute": "Enter another amount or select another asset",
     "amountTooSmall": "Enter a larger amount",

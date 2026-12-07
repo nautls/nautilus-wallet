@@ -73,9 +73,8 @@ test.describe("swap", () => {
     await expect(page.locator("[data-swap-price-impact]")).toHaveText("< 0.01%");
     await expect(page.locator("[data-swap-route]")).toHaveText("ErgoDEX");
     // every fee is itemized in ERG
-    await expect(page.locator("[data-swap-fee=pool]")).toContainText(/0\.5%.*0\.00493911 ERG/);
-    await expect(page.locator("[data-swap-fee=service]")).toContainText(/1%.*0\.009978 ERG/);
-    await expect(page.locator("[data-swap-total-fee]")).toContainText("ERG");
+    await expect(page.locator("[data-swap-fee=pool]")).toContainText(/0\.5%.*0\.004944099 ERG/);
+    await expect(page.locator("[data-swap-fee=service]")).toContainText(/0\.9%.*0\.0089802 ERG/);
 
     await signSwap(page);
     await expect(popup.toast("Transaction sent")).toBeVisible();
@@ -84,11 +83,11 @@ test.describe("swap", () => {
     // the pool box is spent and its successor comes first
     expect(tx.inputs.map((i) => i.boxId)).toContain(pool.boxId);
     expect(tx.outputs[0].ergoTree).toBe(pool.ergoTree);
-    // the 1 ERG pays the network fee, then 1% of the rest goes to the service fee
+    // the 1 ERG pays the network fee, then 0.9% of the rest goes to the service fee
     const net = ERG - NETWORK_FEE;
-    expect(BigInt(tx.outputs[0].value)).toBe(BigInt(pool.value) + net - net / 100n);
+    expect(BigInt(tx.outputs[0].value)).toBe(BigInt(pool.value) + net - (net * 9n) / 1000n);
     const feeTree = ErgoAddress.decode(SERVICE_FEE_ADDRESS).ergoTree;
-    expect(tx.outputs.find((o) => o.ergoTree === feeTree)?.value).toBe(String(net / 100n));
+    expect(tx.outputs.find((o) => o.ergoTree === feeTree)?.value).toBe(String((net * 9n) / 1000n));
 
     const ownTree = ErgoAddress.decode(await addressOf(WALLET_A, 0)).ergoTree;
     const bought = tx.outputs
@@ -129,7 +128,7 @@ test.describe("swap", () => {
     // the 1 ERG pays the network fee and the service fee; the providers' share of the rest is
     // owed to the vault
     const net = ERG - NETWORK_FEE;
-    const poolIn = net - net / 100n;
+    const poolIn = net - (net * 9n) / 1000n;
     expect(BigInt(tx.outputs[0].value)).toBe(BigInt(pool.value) + poolIn);
     const pending = parse<bigint[]>(tx.outputs[0].additionalRegisters.R6 as string);
     expect(pending).toEqual([(poolIn * 15n) / 10_000n, 0n]);
@@ -326,9 +325,8 @@ test.describe("swap", () => {
 
     // a tenth of the pool's tokens moves its price by about as much, shown even when closed
     await page.getByPlaceholder("0").first().fill("100");
-    await expect(page.locator("[data-swap-impact-warning]")).toHaveAttribute(
-      "aria-label",
-      /^Price impact \d+(\.\d+)?%$/
+    await expect(page.locator("[data-swap-impact-warning]")).toHaveText(
+      /^\s*Large price difference \(\d+(\.\d+)?%\)\s*$/
     );
 
     await page.getByPlaceholder("0").first().fill("10");
@@ -401,6 +399,8 @@ test.describe("swap", () => {
     await tokenAmount.fill("0.1");
     await openDetails(page);
     await expect(page.locator("[data-swap-route]")).toHaveAttribute("data-route-kind", "ergodex");
+    // too little for the service fee to fill a box, so it's waived
+    await expect(page.locator("[data-swap-fee=service]")).toContainText(/0%.*\b0 ERG/);
     const received = BigInt(Math.round(Number(await ergAmount.inputValue()) * 1e9));
     expect(received).toBeGreaterThan(0n);
     expect(received).toBeLessThan(1_000_000n);

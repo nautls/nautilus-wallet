@@ -230,10 +230,10 @@ describe("ergoDexVenue", () => {
     expect(venue.name).toBe("ErgoDEX");
   });
 
-  it("takes a 1% service fee on the ERG side, waived when it couldn't fill a box", () => {
-    expect(serviceFeeOn(ERG)).toBe(ERG / 100n);
-    expect(serviceFeeOn(100_000_000n)).toBe(1_000_000n);
-    expect(serviceFeeOn(99_999_999n)).toBe(0n);
+  it("takes a 0.9% service fee on the ERG side, waived when it couldn't fill a box", () => {
+    expect(serviceFeeOn(ERG)).toBe((ERG * 9n) / 1000n);
+    expect(serviceFeeOn(111_111_112n)).toBe(1_000_000n);
+    expect(serviceFeeOn(111_111_111n)).toBe(0n);
 
     const quoted = venue.quote(buy(ERG));
     // a cent pays about 0.06 ERG, too little to take a fee from
@@ -244,9 +244,9 @@ describe("ergoDexVenue", () => {
     const service = serviceFeeOn(net);
     expect(venue.fees(quoted)).toEqual([
       { kind: "pool", share: 0.005, nanoErgs: ((net - service) * 5n) / 1000n },
-      { kind: "service", share: 0.01, nanoErgs: service, waivedBelow: 100_000_000n }
+      { kind: "service", share: 0.009, nanoErgs: service }
     ]);
-    expect(venue.fees(waived).map((f) => f.kind)).toEqual(["pool"]);
+    expect(venue.fees(waived)[1]).toEqual({ kind: "service", share: 0, nanoErgs: 0n });
   });
 
   it("tells what each fee costs a seller in ERG", () => {

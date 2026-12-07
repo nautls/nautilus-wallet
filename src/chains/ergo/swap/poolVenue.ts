@@ -43,7 +43,7 @@ export interface ErgPool extends Pick<SwapVenue, "kind" | "name" | "requiresV3">
  * The wallet's fee on pool swaps, on the ERG side of the trade: out of what the buyer spends or
  * what the seller gets. Waived when it couldn't fill a box of its own.
  */
-export const SERVICE_FEE = { share: 1n, of: 100n, address: IMPLEMENTOR_FEE.address };
+export const SERVICE_FEE = { share: 9n, of: 1000n, address: IMPLEMENTOR_FEE.address };
 
 export function serviceFeeOn(nanoErgs: bigint): bigint {
   const fee = (nanoErgs * SERVICE_FEE.share) / SERVICE_FEE.of;
@@ -152,11 +152,8 @@ export function poolVenue(pool: ErgPool): SwapVenue {
         { kind: "pool", ...pool.fee({ direction, amountIn: poolIn, amountOut: poolOut }) }
       ];
 
-      if (trade.service > 0n) {
-        const share = Number(SERVICE_FEE.share) / Number(SERVICE_FEE.of);
-        const waivedBelow = (SAFE_MIN_BOX_VALUE * SERVICE_FEE.of) / SERVICE_FEE.share;
-        fees.push({ kind: "service", share, nanoErgs: trade.service, waivedBelow });
-      }
+      const share = trade.service > 0n ? Number(SERVICE_FEE.share) / Number(SERVICE_FEE.of) : 0;
+      fees.push({ kind: "service", share, nanoErgs: trade.service });
       return fees;
     },
 

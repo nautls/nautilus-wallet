@@ -58,6 +58,7 @@ export function sigmaUsdVenue(bank: SigmaUSDBank): SwapVenue {
     fees(quote) {
       const { buying, coin } = coinOf(quote);
       const coins = buying ? quote.amountOut : quote.amountIn;
+      const service = bank.getFeeAmountFor(coins, coin, "implementor", 0n);
       return [
         {
           kind: "protocol",
@@ -66,8 +67,11 @@ export function sigmaUsdVenue(bank: SigmaUSDBank): SwapVenue {
         },
         {
           kind: "service",
-          share: Number(IMPLEMENTOR_FEE.percentage) / 10 ** Number(IMPLEMENTOR_FEE.precision),
-          nanoErgs: bank.getFeeAmountFor(coins, coin, "implementor", 0n)
+          share:
+            service > 0n
+              ? Number(IMPLEMENTOR_FEE.percentage) / 10 ** Number(IMPLEMENTOR_FEE.precision)
+              : 0,
+          nanoErgs: service
         }
       ];
     }

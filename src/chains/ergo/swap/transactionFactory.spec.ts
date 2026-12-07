@@ -76,7 +76,7 @@ describe("createSwapTransaction", () => {
     const pool = parsed();
     // the network and service fees come out of the 10 ERG
     const net = 10n * ERG - TX_FEE;
-    const quote = quoteSwap(pool, "ergToToken", net - net / 100n) as bigint;
+    const quote = quoteSwap(pool, "ergToToken", net - (net * 9n) / 1000n) as bigint;
 
     const tx = await createSwapTransaction(
       { fromTokenId: ERG_TOKEN_ID, toTokenId: SIGUSD, amountIn: 10n * ERG, txFee: TX_FEE },

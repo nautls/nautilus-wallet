@@ -7,7 +7,7 @@ import { createBank, mintableFor } from "@/dapps/sigma-usd/quotes";
 import snapshot from "../../../../tests/e2e/fixtures/data/sigmausd.json";
 import { ergoDexVenue, parseN2TPool, quoteSwap, type ErgoDexPool } from "./ergoDex";
 import poolBox from "./fixtures/ergoDexSigUsdPool.json";
-import { bestRoute, noRouteReason, quoteRoutes } from "./router";
+import { bestRoute, noRouteReason, priceDifference, quoteRoutes } from "./router";
 import { sigmaUsdVenue } from "./sigmaUsd";
 import type { NoRouteReason, SwapQuote, SwapRequest, SwapVenue } from "./venue";
 
@@ -68,9 +68,9 @@ describe("routing across ErgoDEX and SigmaUSD", () => {
     const route = bestRoute(buy(SIGUSD, 10n * ERG), venues([cheap], bank));
 
     expect(route).toMatchObject(through(cheap));
-    // the network fee, then its 1% service fee, come out of the ERG first
+    // the network fee, then its service fee, come out of the ERG first
     const net = 10n * ERG - TX_FEE;
-    expect(route?.amountOut).toBe(quoteSwap(cheap, "ergToToken", net - net / 100n));
+    expect(route?.amountOut).toBe(quoteSwap(cheap, "ergToToken", net - (net * 9n) / 1000n));
     expect(route?.amountOut).toBeGreaterThan(mintableFor(bank, "stable", 10n * ERG, TX_FEE));
   });
 
@@ -204,7 +204,8 @@ describe("router", () => {
   function fake(
     answer: Partial<SwapQuote> | NoRouteReason | undefined,
     id = "fake",
-    impact?: number
+    impact?: number,
+    feeShares: number[] = []
   ): SwapVenue {
     const venue: SwapVenue = {
       id,
@@ -216,7 +217,7 @@ describe("router", () => {
           : answer,
       plugin: () => () => undefined,
       name: "Fake",
-      fees: () => [],
+      fees: () => feeShares.map((share) => ({ kind: "pool", share, nanoErgs: 0n })),
       ...(impact !== undefined && { priceImpact: () => impact })
     };
     return venue;
@@ -269,5 +270,18 @@ describe("router", () => {
     expect(noRouteReason(sellFor(1n), [fake("tooSmall"), fake("tooLarge")])).toBeUndefined();
     expect(noRouteReason(sellFor(1n), [fake(undefined)])).toBeUndefined();
     expect(noRouteReason(sellFor(1n), [fake("tooSmall"), fake({ amountOut: 1n })])).toBe(undefined);
+  });
+
+  it("adds each fee to the price impact as a share of what's left", () => {
+    const quoteOf = (venue: SwapVenue) => bestRoute(sellFor(10n), [venue])!;
+
+    expect(priceDifference(quoteOf(fake({ amountOut: 1n })))).toBe(0);
+    expect(priceDifference(quoteOf(fake({ amountOut: 1n }, "a", 0.1)))).toBeCloseTo(0.1);
+    expect(priceDifference(quoteOf(fake({ amountOut: 1n }, "a", undefined, [0.02])))).toBeCloseTo(
+      0.02
+    );
+    expect(priceDifference(quoteOf(fake({ amountOut: 1n }, "a", 0.1, [0.01, 0.003])))).toBeCloseTo(
+      1 - 0.9 * 0.99 * 0.997
+    );
   });
 });

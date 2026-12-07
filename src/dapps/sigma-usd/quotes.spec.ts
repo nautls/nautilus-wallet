@@ -2,7 +2,14 @@ import { SLong } from "@fleet-sdk/serializer";
 import { describe, expect, it } from "vitest";
 import snapshot from "../../../tests/e2e/fixtures/data/sigmausd.json";
 import { SIGSRV_INFO, SIGUSD_INFO } from "./metadata";
-import { bankAllows, coinTypeOf, createBank, ergAmountFor, mintableFor } from "./quotes";
+import {
+  bankAllows,
+  coinTypeOf,
+  createBank,
+  ergAmountFor,
+  implementorFeeOn,
+  mintableFor
+} from "./quotes";
 
 const ERG = 1_000_000_000n;
 const TX_FEE = 2_200_000n;
@@ -17,6 +24,14 @@ function bankAt(rate?: bigint) {
     : snapshot.oracle;
   return createBank(snapshot.bank, oracle);
 }
+
+describe("implementorFeeOn", () => {
+  it("takes 0.22%, waived when it couldn't fill a box", () => {
+    expect(implementorFeeOn(1_000_000_000n)).toBe(2_200_000n);
+    expect(implementorFeeOn(454_545_455n)).toBe(1_000_000n);
+    expect(implementorFeeOn(454_545_454n)).toBe(0n);
+  });
+});
 
 describe("coinTypeOf", () => {
   it("maps the protocol's tokens", () => {

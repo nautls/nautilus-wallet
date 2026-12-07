@@ -35,4 +35,19 @@ describe("sigmaUsdVenue", () => {
       bank.getMintingCostFor(quote.amountOut, "stable", "total", 0n)
     );
   });
+
+  it("waives the service fee when it couldn't fill a box", () => {
+    const quote = venue.quote({
+      fromTokenId: ERG_TOKEN_ID,
+      toTokenId: SIGUSD,
+      amountIn: ERG / 10n,
+      txFee: 0n
+    });
+    if (typeof quote !== "object") throw new Error("no quote");
+
+    expect(venue.fees(quote)[1]).toEqual({ kind: "service", share: 0, nanoErgs: 0n });
+    expect(bank.getMintingCostFor(quote.amountOut, "stable", "total", 0n)).toBe(
+      bank.getMintingCostFor(quote.amountOut, "stable", "base", 0n)
+    );
+  });
 });

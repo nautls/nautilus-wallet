@@ -56,6 +56,17 @@ function byLeastIn(a: SwapQuote, b: SwapQuote) {
   return a.amountIn === b.amountIn ? 0 : a.amountIn < b.amountIn ? -1 : 1;
 }
 
+/**
+ * How much less than the venue's current price the trade gets, its fees included but the network
+ * fee: each fee and the price impact take their share of what the one before left.
+ */
+export function priceDifference(quote: SwapQuote): number {
+  const kept = quote.venue
+    .fees(quote)
+    .reduce((left, fee) => left * (1 - fee.share), 1 - impactOf(quote));
+  return 1 - kept;
+}
+
 function impactOf(quote: SwapQuote): number {
   return quote.venue.priceImpact?.(quote) ?? 0;
 }

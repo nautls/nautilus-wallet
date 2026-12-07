@@ -5,6 +5,7 @@ import {
   OracleBox,
   SigmaUSDBank
 } from "@fleet-sdk/ageusd-plugin";
+import { SAFE_MIN_BOX_VALUE } from "@fleet-sdk/core";
 import { SIGSRV_INFO, SIGUSD_INFO } from "./metadata";
 
 export const IMPLEMENTOR_FEE = {
@@ -13,8 +14,18 @@ export const IMPLEMENTOR_FEE = {
   address: "9g2FAxryPZ98qH6W5E3qyVYj2kyqgUE7HjfA1CdBT25FJWewpav"
 };
 
+/** The service fee on `nanoErgs`, waived when it couldn't fill a box of its own. */
+export function implementorFeeOn(nanoErgs: bigint): bigint {
+  const { percentage, precision } = IMPLEMENTOR_FEE;
+  const fee = (nanoErgs * percentage) / 10n ** precision;
+  return fee < SAFE_MIN_BOX_VALUE ? 0n : fee;
+}
+
 export function createBank(bankBox: AgeUSDBankBox, oracleBox: OracleBox): SigmaUSDBank {
-  return new SigmaUSDBank(bankBox, oracleBox).setImplementorFee(IMPLEMENTOR_FEE);
+  return new SigmaUSDBank(bankBox, oracleBox).setImplementorFee({
+    address: IMPLEMENTOR_FEE.address,
+    callback: implementorFeeOn
+  });
 }
 
 export function coinTypeOf(tokenId: string | undefined): CoinType | undefined {

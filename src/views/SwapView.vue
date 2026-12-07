@@ -20,7 +20,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { bestRoute, noRouteReason } from "@/chains/ergo/swap/router";
+import { bestRoute, noRouteReason, priceDifference } from "@/chains/ergo/swap/router";
 import { createSwapTransaction, PriceChangedError } from "@/chains/ergo/swap/transactionFactory";
 import type { SwapQuote, SwapRequest } from "@/chains/ergo/swap/venue";
 import { SAFE_MAX_CHANGE_TOKEN_LIMIT } from "@/chains/ergo/transaction/builder";
@@ -38,7 +38,7 @@ const _0 = bn(0);
 const HIDDEN_BALANCE = bn(-1);
 const MIN_BOX_VAL = dbn(MIN_BOX_VALUE, ERG_DECIMALS);
 const RECOMMENDED_FEE = dbn(SAFE_MIN_FEE_VALUE * 2, ERG_DECIMALS);
-const HIGH_PRICE_IMPACT = 0.05;
+const LARGE_PRICE_DIFFERENCE = 0.05;
 const ERROR_ID = "swap-error";
 /** The smallest share a percentage shows with two decimals. */
 const MIN_SHOWN_PERCENT = 0.0001;
@@ -247,7 +247,12 @@ const rate = computed(() => {
 
 const priceImpact = computed(() => route.value && route.value.venue.priceImpact?.(route.value));
 
-const isHighImpact = computed(() => (priceImpact.value ?? 0) > HIGH_PRICE_IMPACT);
+const isHighImpact = computed(() => (priceImpact.value ?? 0) > LARGE_PRICE_DIFFERENCE);
+
+/** What a costly trade is warned by: unlike the price impact, the venue's fees are in. */
+const difference = computed(() => route.value && priceDifference(route.value));
+
+const isLargeDifference = computed(() => (difference.value ?? 0) > LARGE_PRICE_DIFFERENCE);
 
 const priceImpactLabel = computed(() => {
   const impact = priceImpact.value ?? 0;
@@ -313,7 +318,7 @@ function flip() {
 const submitLabel = computed(() => {
   if (!toTokenId.value) return t("swap.selectToken");
   if (!request.value) return t("swap.enterAmount");
-  if (isHighImpact.value && !error.value) return t("swap.swapAnyway");
+  if (isLargeDifference.value && !error.value) return t("swap.swapAnyway");
   return t("common.swap");
 });
 
@@ -391,8 +396,23 @@ function udec(amount: BigNumber, decimals: number): bigint {
             data-swap-summary
             class="text-muted-foreground items-center gap-1.5 p-0 pr-2 text-xs tabular-nums hover:no-underline [&>svg]:translate-y-0"
           >
-            <div class="flex w-full items-center justify-between gap-2 pl-2">
-              <div>
+            <div
+              class="flex w-full min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-0.5 pl-2"
+            >
+              <!-- a costly trade must not hide behind the closed breakdown -->
+              <div
+                v-if="isLargeDifference && !isFeeBreakdownOpen"
+                data-swap-impact-warning
+                class="text-destructive flex items-center gap-1 font-semibold"
+              >
+                <TriangleAlertIcon class="size-3.5 shrink-0" aria-hidden="true" />
+                {{
+                  t("swap.largePriceDifference", {
+                    percent: format.number.percent(difference ?? 0)
+                  })
+                }}
+              </div>
+              <div v-else>
                 {{
                   rate &&
                   format.number.namedCurrency(1, format.asset.name(fromAsset)) +
@@ -404,30 +424,19 @@ function udec(amount: BigNumber, decimals: number): bigint {
                     )
                 }}
               </div>
-              <div v-if="!isFeeBreakdownOpen" class="flex items-center gap-2">
-                <!-- a costly trade must not hide behind the closed breakdown -->
-                <span
-                  v-if="isHighImpact"
-                  data-swap-impact-warning
-                  :aria-label="`${t('swap.priceImpact')} ${priceImpactLabel}`"
-                  class="text-destructive flex items-center gap-1 font-semibold whitespace-nowrap"
-                >
-                  <TriangleAlertIcon class="size-3.5" aria-hidden="true" />
-                  {{ priceImpactLabel }}
-                </span>
-                <I18nT
-                  keypath="swap.feeSummary"
-                  tag="span"
-                  class="font-semibold whitespace-nowrap"
-                  scope="global"
-                >
-                  <template #amount>
-                    <span class="font-normal">{{
-                      format.number.namedCurrency(totalFee, "ERG", 4)
-                    }}</span>
-                  </template>
-                </I18nT>
-              </div>
+              <I18nT
+                v-if="!isFeeBreakdownOpen && !isLargeDifference"
+                keypath="swap.feeSummary"
+                tag="span"
+                class="ml-auto font-semibold whitespace-nowrap"
+                scope="global"
+              >
+                <template #amount>
+                  <span class="font-normal">{{
+                    format.number.namedCurrency(totalFee, "ERG", 4)
+                  }}</span>
+                </template>
+              </I18nT>
             </div>
           </AccordionTrigger>
           <AccordionContent class="space-y-0.5 px-2 pt-2 pb-0 text-xs tabular-nums">
@@ -462,16 +471,6 @@ function udec(amount: BigNumber, decimals: number): bigint {
                     </TooltipTrigger>
                     <TooltipContent :collision-padding="16" class="max-w-60 text-pretty">
                       {{ t(`swap.fees.${fee.kind}Desc`) }}
-                      <template v-if="fee.waivedBelow">
-                        {{
-                          t("swap.fees.waivedBelow", {
-                            amount: format.number.namedCurrency(
-                              dbn(fee.waivedBelow, ERG_DECIMALS),
-                              "ERG"
-                            )
-                          })
-                        }}
-                      </template>
                     </TooltipContent>
                   </Tooltip>
                 </div>
@@ -519,10 +518,6 @@ function udec(amount: BigNumber, decimals: number): bigint {
               </div>
               <div>{{ format.number.namedCurrency(txFee.value, "ERG") }}</div>
             </div>
-            <div data-swap-total-fee class="flex h-5 items-center justify-between font-semibold">
-              <div>{{ t("swap.fees.total") }}</div>
-              <div>{{ format.number.namedCurrency(totalFee, "ERG") }}</div>
-            </div>
           </AccordionContent>
         </AccordionItem>
       </Accordion>
@@ -552,7 +547,7 @@ function udec(amount: BigNumber, decimals: number): bigint {
       <TxActionButton
         id="swap-submit"
         :disabled="!route || !!error"
-        :variant="isHighImpact && !error ? 'destructive' : undefined"
+        :variant="isLargeDifference && !error ? 'destructive' : undefined"
         @click="swap"
       >
         {{ submitLabel }}
