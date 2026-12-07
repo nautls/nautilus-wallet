@@ -13,9 +13,7 @@ overrides:
   vitepress>vite: ^6.4.3
   glob@>=9.0.0 <=14.0.1: ^14.0.2
   minimatch@>=7.0.0 <11.0.1: ^11.0.1
-  cross-spawn@>=7.0.0 <7.1.0: ^7.1.0
   diff@>=6.0.0 <8.0.3: ^8.0.3
-  minimatch@>=11.0.6 <=11.0.9: ^11.0.10
 
 patchedDependencies:
   '@types/cleave.js@1.4.12': fe7e1acc309e7fc6ae269dc6e383d767327d6390371e5378bfb54f7beb242eac
