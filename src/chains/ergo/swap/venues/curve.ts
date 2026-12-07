@@ -1,5 +1,5 @@
 import type { PoolReserves } from "@/chains/ergo/dexPools";
-import type { SwapDirection } from "./poolVenue";
+import type { SwapDirection } from "./pool";
 
 /**
  * One side of a constant-product pool's trade: its reserves of what it takes and of what it

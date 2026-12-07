@@ -19,7 +19,7 @@ import {
   swapFailure,
   type ErgoDexPool
 } from "./ergoDex";
-import { SERVICE_FEE, serviceFeeOn, type SwapDirection } from "./poolVenue";
+import { SERVICE_FEE, serviceFeeOn, type SwapDirection } from "./pool";
 import { ERGODEX_N2T_POOL_TREE } from "@/chains/ergo/dexPools";
 import { ERG_TOKEN_ID } from "@/constants/ergo";
 import poolBox from "./fixtures/ergoDexSigUsdPool.json";

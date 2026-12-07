@@ -5,10 +5,10 @@ import { describe, expect, it } from "vitest";
 import { ERG_TOKEN_ID } from "@/constants/ergo";
 import { createBank, mintableFor } from "@/dapps/sigma-usd/quotes";
 import snapshot from "../../../../tests/e2e/fixtures/data/sigmausd.json";
-import { ergoDexVenue, parseN2TPool, quoteSwap, type ErgoDexPool } from "./ergoDex";
-import poolBox from "./fixtures/ergoDexSigUsdPool.json";
+import { ergoDexVenue, parseN2TPool, quoteSwap, type ErgoDexPool } from "./venues/ergoDex";
+import poolBox from "./venues/fixtures/ergoDexSigUsdPool.json";
 import { bestRoute, noRouteReason, priceDifference, quoteRoutes } from "./router";
-import { sigmaUsdVenue } from "./sigmaUsd";
+import { sigmaUsdVenue } from "./venues/sigmaUsd";
 import type { NoRouteReason, SwapQuote, SwapRequest, SwapVenue } from "./venue";
 
 const SIGUSD = "03faf2cb329f2e90d6d23b58d91bbb6c046aa143261cc21f52fbe2824bfcbf04";

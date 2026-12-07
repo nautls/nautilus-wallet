@@ -6,13 +6,10 @@ import {
   SigmaUSDBank
 } from "@fleet-sdk/ageusd-plugin";
 import { SAFE_MIN_BOX_VALUE } from "@fleet-sdk/core";
+import { SERVICE_FEE_ADDRESS } from "@/constants/ergo";
 import { SIGSRV_INFO, SIGUSD_INFO } from "./metadata";
 
-export const IMPLEMENTOR_FEE = {
-  percentage: 22n,
-  precision: 4n,
-  address: "9g2FAxryPZ98qH6W5E3qyVYj2kyqgUE7HjfA1CdBT25FJWewpav"
-};
+export const IMPLEMENTOR_FEE = { percentage: 22n, precision: 4n, address: SERVICE_FEE_ADDRESS };
 
 /** The service fee on `nanoErgs`, waived when it couldn't fill a box of its own. */
 export function implementorFeeOn(nanoErgs: bigint): bigint {

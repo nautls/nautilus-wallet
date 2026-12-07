@@ -5,8 +5,8 @@ import { decode, SBigInt, SByte, SColl, SLong } from "@fleet-sdk/serializer";
 import { LITHOS_POOL_TEMPLATE, parseLithosPool } from "@/chains/ergo/dexPools";
 import { isV3ErgoTree } from "@/chains/ergo/transaction/blindSigning";
 import { curveFor, curveImpact, curveIn, curveOut } from "./curve";
-import { leastGross, poolVenue, type SwapDirection } from "./poolVenue";
-import type { SwapVenue } from "./venue";
+import { leastGross, poolVenue, type SwapDirection } from "./pool";
+import type { SwapVenue } from "../venue";
 
 const FEE_DENOM = 10_000n;
 /** The pool contract requires its successor to hold more than this. */

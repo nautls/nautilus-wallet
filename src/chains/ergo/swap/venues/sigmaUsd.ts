@@ -13,7 +13,7 @@ import {
   IMPLEMENTOR_FEE,
   mintableFor
 } from "@/dapps/sigma-usd/quotes";
-import { ergPair, type NoRouteReason, type SwapQuote, type SwapVenue } from "./venue";
+import { ergPair, type NoRouteReason, type SwapQuote, type SwapVenue } from "../venue";
 
 const PROTOCOL_FEE = 0.02;
 const { stableCoinId, reserveCoinId } = SIGMA_USD_PARAMETERS.tokens;

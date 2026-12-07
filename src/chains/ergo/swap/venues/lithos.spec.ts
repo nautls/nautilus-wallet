@@ -11,8 +11,8 @@ import {
   quoteLithosSwapInput,
   type LithosPool
 } from "./lithos";
-import type { SwapDirection } from "./poolVenue";
-import type { SwapRequest } from "./venue";
+import type { SwapDirection } from "./pool";
+import type { SwapRequest } from "../venue";
 import { ERG_TOKEN_ID } from "@/constants/ergo";
 import cypxBox from "./fixtures/lithosCypxPool.json";
 import litBox from "./fixtures/lithosLitPool.json";

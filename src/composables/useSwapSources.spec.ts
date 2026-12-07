@@ -2,8 +2,8 @@ import type { Amount, Box } from "@fleet-sdk/common";
 import { describe, expect, it, vi } from "vitest";
 import { nextTick, reactive } from "vue";
 import { uniqueByName, useSwapSources } from "./useSwapSources";
-import ergoDexBox from "@/chains/ergo/swap/fixtures/ergoDexSigUsdPool.json";
-import litBox from "@/chains/ergo/swap/fixtures/lithosLitPool.json";
+import ergoDexBox from "@/chains/ergo/swap/venues/fixtures/ergoDexSigUsdPool.json";
+import litBox from "@/chains/ergo/swap/venues/fixtures/lithosLitPool.json";
 
 const ERGODEX_SIGUSD_NFT = ergoDexBox.assets[0].tokenId;
 const LITHOS_LIT_NFT = litBox.assets[0].tokenId;

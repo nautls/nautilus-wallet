@@ -2,7 +2,7 @@ import { SLong } from "@fleet-sdk/serializer";
 import { describe, expect, it } from "vitest";
 import { ERG_TOKEN_ID } from "@/constants/ergo";
 import { createBank } from "@/dapps/sigma-usd/quotes";
-import snapshot from "../../../../tests/e2e/fixtures/data/sigmausd.json";
+import snapshot from "../../../../../tests/e2e/fixtures/data/sigmausd.json";
 import { sigmaUsdVenue } from "./sigmaUsd";
 
 const SIGUSD = "03faf2cb329f2e90d6d23b58d91bbb6c046aa143261cc21f52fbe2824bfcbf04";

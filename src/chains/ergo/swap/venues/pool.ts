@@ -1,8 +1,13 @@
 import type { Base58String, ErgoTreeHex } from "@fleet-sdk/common";
 import { OutputBuilder, SAFE_MIN_BOX_VALUE, type FleetPlugin } from "@fleet-sdk/core";
-import { ERG_TOKEN_ID } from "@/constants/ergo";
-import { IMPLEMENTOR_FEE } from "@/dapps/sigma-usd/quotes";
-import { ergPair, type NoRouteReason, type SwapFee, type SwapQuote, type SwapVenue } from "./venue";
+import { ERG_TOKEN_ID, SERVICE_FEE_ADDRESS } from "@/constants/ergo";
+import {
+  ergPair,
+  type NoRouteReason,
+  type SwapFee,
+  type SwapQuote,
+  type SwapVenue
+} from "../venue";
 
 export type SwapDirection = "ergToToken" | "tokenToErg";
 
@@ -43,7 +48,7 @@ export interface ErgPool extends Pick<SwapVenue, "kind" | "name" | "requiresV3">
  * The wallet's fee on pool swaps, on the ERG side of the trade: out of what the buyer spends or
  * what the seller gets. Waived when it couldn't fill a box of its own.
  */
-export const SERVICE_FEE = { share: 9n, of: 1000n, address: IMPLEMENTOR_FEE.address };
+export const SERVICE_FEE = { share: 9n, of: 1000n, address: SERVICE_FEE_ADDRESS };
 
 export function serviceFeeOn(nanoErgs: bigint): bigint {
   const fee = (nanoErgs * SERVICE_FEE.share) / SERVICE_FEE.of;

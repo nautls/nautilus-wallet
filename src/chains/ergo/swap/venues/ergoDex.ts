@@ -3,8 +3,8 @@ import { OutputBuilder, SAFE_MIN_BOX_VALUE, type FleetPlugin } from "@fleet-sdk/
 import { parse } from "@fleet-sdk/serializer";
 import { ERGODEX_N2T_POOL_TREE, parseErgoDexPool } from "@/chains/ergo/dexPools";
 import { curveFor, curveImpact, curveIn, curveOut } from "./curve";
-import { poolVenue, type PoolSwap, type SwapDirection } from "./poolVenue";
-import type { SwapVenue } from "./venue";
+import { poolVenue, type PoolSwap, type SwapDirection } from "./pool";
+import type { SwapVenue } from "../venue";
 
 export const FEE_DENOM = 1000n;
 /** The pool contract requires its successor to hold more than this. */
