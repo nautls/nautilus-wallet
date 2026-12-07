@@ -1,7 +1,7 @@
 import { SLong } from "@fleet-sdk/serializer";
 import { describe, expect, it } from "vitest";
 import { ERG_TOKEN_ID } from "@/constants/ergo";
-import { createBank } from "@/dapps/sigma-usd/quotes";
+import { createBank } from "@/chains/ergo/sigmaUsd/quotes";
 import snapshot from "../../../../../tests/e2e/fixtures/data/sigmausd.json";
 import { sigmaUsdVenue } from "./sigmaUsd";
 
@@ -16,6 +16,11 @@ const bank = createBank(snapshot.bank, {
 const venue = sigmaUsdVenue(bank);
 
 describe("sigmaUsdVenue", () => {
+  it("tells the bank's reserve ratio", () => {
+    expect(venue.reserveRatio).toBe(Number(bank.reserveRatio) / 100);
+    expect(venue.reserveRatio).toBeGreaterThan(4);
+  });
+
   it("tells the bank's protocol and service fees in ERG", () => {
     const quote = venue.quote({
       fromTokenId: ERG_TOKEN_ID,

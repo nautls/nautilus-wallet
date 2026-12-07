@@ -12,7 +12,7 @@ import {
   ergAmountFor,
   IMPLEMENTOR_FEE,
   mintableFor
-} from "@/dapps/sigma-usd/quotes";
+} from "@/chains/ergo/sigmaUsd/quotes";
 import { ergPair, type NoRouteReason, type SwapQuote, type SwapVenue } from "../venue";
 
 const PROTOCOL_FEE = 0.02;
@@ -28,6 +28,7 @@ export function sigmaUsdVenue(bank: SigmaUSDBank): SwapVenue {
       [ERG_TOKEN_ID, stableCoinId],
       [ERG_TOKEN_ID, reserveCoinId]
     ],
+    reserveRatio: Number(bank.reserveRatio) / 100,
 
     quote(request) {
       const pair = ergPair(request);

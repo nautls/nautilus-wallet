@@ -26,7 +26,7 @@ vi.mock("@/stores/relayStore", () => ({
     }
   })
 }));
-vi.mock("@/dapps/sigma-usd/useSigmaUsdBoxes", async () => {
+vi.mock("@/composables/useSigmaUsdBoxes", async () => {
   const { ref } = await import("vue");
   return {
     useSigmaUsdBoxes: () => ({ bankBox: ref(), oracleBox: ref(), loading: ref(false) })

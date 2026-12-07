@@ -76,11 +76,6 @@ const routes: Array<RouteRecordRaw> = [
         component: () => import("@/dapps/wallet-optimization/WalletOptimizationDApp.vue")
       },
       {
-        path: "sigmausd-protocol",
-        name: "sigmausd-protocol",
-        component: () => import("@/dapps/sigma-usd/SigmaUSDView.vue")
-      },
-      {
         path: "native-tokens",
         component: () => import("@/dapps/native-tokens/NativeTokensDApp.vue"),
         children: [

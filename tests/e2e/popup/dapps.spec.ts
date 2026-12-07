@@ -1,17 +1,8 @@
-import { SIGMA_USD_PARAMETERS } from "@fleet-sdk/ageusd-plugin";
 import { utf8 } from "@fleet-sdk/crypto";
 import { ErgoAddress } from "@fleet-sdk/core";
 import { SByte, SColl } from "@fleet-sdk/serializer";
-import {
-  addBabelBox,
-  addSigmaUsdBoxes,
-  expect,
-  fundWallet,
-  test,
-  updateOracle
-} from "../fixtures/test";
+import { addBabelBox, expect, fundWallet, test } from "../fixtures/test";
 import { addressOf, TEST_NFT, TEST_TOKEN, WALLET_A } from "../fixtures/wallets";
-import type { MockBox } from "../mocks/chain";
 
 test.describe("dApps", () => {
   test.beforeEach(async ({ chain, popup }) => {
@@ -21,7 +12,6 @@ test.describe("dApps", () => {
   });
 
   test("lists the built-in dApps", async ({ popup }) => {
-    await expect(popup.page.getByRole("button", { name: "SigmaUSD Protocol" })).toBeVisible();
     await expect(popup.page.getByRole("button", { name: "Wallet Optimizer" })).toBeVisible();
     await expect(popup.page.getByRole("button", { name: "Native Tokens" })).toBeVisible();
   });
@@ -272,172 +262,6 @@ test.describe("dApps", () => {
       const own = tx.outputs.filter((o) => o.ergoTree === ownTree);
       expect(own).toHaveLength(1);
       expect(own[0].assets).toHaveLength(2);
-    });
-  });
-
-  test.describe("SigmaUSD", () => {
-    let oracle: MockBox;
-    test.beforeEach(({ chain }) => {
-      ({ oracle } = addSigmaUsdBoxes(chain));
-    });
-
-    test("shows bank reserves and the oracle rate", async ({ popup }) => {
-      const page = popup.page;
-      await page.getByRole("button", { name: "SigmaUSD Protocol" }).click();
-      await expect(page).toHaveURL(/#\/dapps\/sigmausd-protocol$/);
-
-      await expect(page.getByText("Bank reserves")).toBeVisible();
-      await expect(page.getByText("Current rate")).toBeVisible();
-      await expect(page.getByText(/^\d+%$/)).toBeVisible();
-    });
-
-    test("mints SigRSV", async ({ popup, chain }) => {
-      const page = popup.page;
-      await page.getByRole("button", { name: "SigmaUSD Protocol" }).click();
-      await expect(page.getByText(/^\d+%$/)).toBeVisible();
-
-      await page.getByRole("button", { name: "Select" }).click();
-      await page.getByRole("option", { name: /SigRSV/ }).click();
-      // the asset popover traps focus until its exit animation finishes
-      await expect(page.getByRole("option")).toHaveCount(0);
-
-      const [ergAmount, rsvAmount] = await page.getByPlaceholder("0").all();
-      await ergAmount.fill("1");
-      await expect(rsvAmount).not.toHaveValue("");
-
-      const swap = page.getByRole("button", { name: "Swap" });
-      await expect(swap).toBeEnabled();
-      await swap.click();
-
-      const drawer = page.getByRole("dialog").filter({ hasText: "Transaction review" });
-      await expect(drawer.getByText("Sending to contract").first()).toBeVisible();
-
-      const contract = ErgoAddress.fromErgoTree(SIGMA_USD_PARAMETERS.contract);
-      const address = drawer.locator("[data-output-address]").first();
-      const details = drawer.getByRole("button", { name: "Address details" }).first();
-      const scriptHash = drawer.locator("[data-script-hash]");
-      await expect(address).toHaveText(/^\w{16}…\w{16}$/);
-      await expect(scriptHash).toHaveCount(0);
-      await details.click();
-      await expect(address).toHaveText(contract.encode());
-      await expect(scriptHash).toContainText(contract.toP2SH());
-      await details.click();
-      await expect(address).toHaveText(/^\w{16}…\w{16}$/);
-      await drawer.getByRole("textbox", { name: / password$/ }).fill(WALLET_A.password);
-      await drawer.getByRole("button", { name: "Sign" }).click();
-      await expect(popup.toast("Transaction sent")).toBeVisible();
-
-      const [tx] = chain.submitted;
-      const ownTree = ErgoAddress.decode(await addressOf(WALLET_A, 0)).ergoTree;
-      // the bank box is spent and recreated
-      expect(tx.outputs[0].ergoTree).toBe(SIGMA_USD_PARAMETERS.contract);
-      // and the minted reserve coins are sent to the wallet
-      const received = tx.outputs.find(
-        (o) =>
-          o.ergoTree === ownTree &&
-          o.assets.some((a) => a.tokenId === SIGMA_USD_PARAMETERS.tokens.reserveCoinId)
-      );
-      expect(received).toBeDefined();
-    });
-
-    test("chains a mint on the bank box of a pending one", async ({ popup, chain }) => {
-      const page = popup.page;
-      await page.getByRole("button", { name: "SigmaUSD Protocol" }).click();
-      await expect(page.getByText(/^\d+%$/)).toBeVisible();
-
-      // the target asset is cleared once a tx is sent
-      for (let i = 1; i <= 2; i++) {
-        await page.getByRole("button", { name: "Select" }).click();
-        await page.getByRole("option", { name: /SigRSV/ }).click();
-        await expect(page.getByRole("option")).toHaveCount(0);
-
-        const [ergAmount, rsvAmount] = await page.getByPlaceholder("0").all();
-        await ergAmount.fill("1");
-        await expect(rsvAmount).not.toHaveValue("");
-        await page.getByRole("button", { name: "Swap" }).click();
-
-        const drawer = page.getByRole("dialog").filter({ hasText: "Transaction review" });
-        await drawer.getByRole("textbox", { name: / password$/ }).fill(WALLET_A.password);
-        await drawer.getByRole("button", { name: "Sign" }).click();
-        await expect.poll(() => chain.submitted.length).toBe(i);
-        await expect(drawer).toBeHidden();
-        // cleared, so the same amount can be entered again
-        for (const amount of await page.getByPlaceholder("0").all()) {
-          await expect(amount).toHaveValue("0");
-        }
-      }
-
-      const [first, second] = chain.submitted;
-      expect(second.inputs[0].boxId).toBe(first.outputs[0].boxId);
-    });
-
-    test("reads the rate of a pending oracle update", async ({ popup, chain }) => {
-      const page = popup.page;
-      await page.getByRole("button", { name: "SigmaUSD Protocol" }).click();
-      await expect(page.getByText("$0.3", { exact: true })).toBeVisible();
-
-      // half the nanoERGs per cent, so ERG is worth twice as much
-      const updated = updateOracle(chain, oracle, 1_647_909_417n);
-      await expect(page.getByText("$0.6", { exact: true })).toBeVisible();
-
-      await page.getByRole("button", { name: "Select" }).click();
-      await page.getByRole("option", { name: /SigRSV/ }).click();
-      await expect(page.getByRole("option")).toHaveCount(0);
-
-      const [ergAmount, rsvAmount] = await page.getByPlaceholder("0").all();
-      await ergAmount.fill("1");
-      await expect(rsvAmount).not.toHaveValue("");
-      await page.getByRole("button", { name: "Swap" }).click();
-
-      const drawer = page.getByRole("dialog").filter({ hasText: "Transaction review" });
-      await drawer.getByRole("textbox", { name: / password$/ }).fill(WALLET_A.password);
-      await drawer.getByRole("button", { name: "Sign" }).click();
-      await expect(popup.toast("Transaction sent")).toBeVisible();
-
-      expect(chain.submitted[0].dataInputs).toEqual([{ boxId: updated.boxId }]);
-    });
-
-    test("shows one error for the last edited amount", async ({ popup }) => {
-      const page = popup.page;
-      await page.getByRole("button", { name: "SigmaUSD Protocol" }).click();
-      await expect(page.getByText(/^\d+%$/)).toBeVisible();
-
-      await page.getByRole("button", { name: "Select" }).click();
-      await page.getByRole("option", { name: /SigRSV/ }).click();
-      await expect(page.getByRole("option")).toHaveCount(0);
-
-      const error = page.locator("#sigmausd-error");
-      const [ergAmount, rsvAmount] = await page.getByPlaceholder("0").all();
-
-      await ergAmount.fill("999999999");
-      await expect(error).toHaveText(/Amount must be .* ERG or less$/);
-      await expect(ergAmount).toHaveAttribute("aria-invalid", "true");
-      await expect(ergAmount).toHaveAttribute("aria-describedby", "sigmausd-error");
-      await expect(rsvAmount).not.toHaveAttribute("aria-invalid");
-
-      await rsvAmount.fill("99999999999999");
-      await expect(error).toHaveText(/Bank reserves allow up to .* SigRSV$/);
-      await expect(rsvAmount).toHaveAttribute("aria-invalid", "true");
-      await expect(ergAmount).not.toHaveAttribute("aria-invalid");
-      await expect(page.locator("[data-form-error]")).toHaveCount(1);
-      await expect(page.locator("button", { hasText: "Swap" })).toBeDisabled();
-    });
-
-    test("blocks SigUSD minting when reserves are too low", async ({ popup, chain }) => {
-      const page = popup.page;
-      await page.getByRole("button", { name: "SigmaUSD Protocol" }).click();
-      await expect(page.getByText(/^\d+%$/)).toBeVisible();
-
-      // the reserve ratio of the snapshotted bank is below the 400% needed to mint SigUSD
-      await page.getByRole("button", { name: "Select" }).click();
-      await expect(page.getByRole("option", { name: /SigUSD/ })).toHaveAttribute("data-disabled");
-      await expect(page.getByRole("option", { name: /SigRSV/ })).not.toHaveAttribute(
-        "data-disabled"
-      );
-
-      // the open popover hides the rest of the page from the accessibility tree
-      await expect(page.locator("button", { hasText: "Swap" })).toBeDisabled();
-      expect(chain.submitted).toHaveLength(0);
     });
   });
 });

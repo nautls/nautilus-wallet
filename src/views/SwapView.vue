@@ -31,7 +31,7 @@ import { useProgrammaticDialog } from "@/composables/useProgrammaticDialog";
 import { KNOWN_TOKEN_IDS, uniqueByName, useSwapSources } from "@/composables/useSwapSources";
 import { ERG_DECIMALS, ERG_TOKEN_ID, MIN_BOX_VALUE, SAFE_MIN_FEE_VALUE } from "@/constants/ergo";
 import { FeeSettings } from "@/types/internal";
-import { ERG_INFO, SIGSRV_INFO, SIGUSD_INFO } from "@/dapps/sigma-usd/metadata";
+import { ERG_INFO, SIGSRV_INFO, SIGUSD_INFO } from "@/chains/ergo/sigmaUsd/metadata";
 
 const _0 = bn(0);
 /** Asset inputs and pickers only show positive balances. */
@@ -451,6 +451,28 @@ function udec(amount: BigNumber, decimals: number): bigint {
               </div>
             </div>
             <TooltipProvider :delay-duration="100">
+              <div
+                v-if="route?.venue.reserveRatio !== undefined"
+                class="flex h-5 items-center justify-between"
+              >
+                <div class="flex items-center gap-1 font-medium">
+                  {{ t("swap.reserveRatio") }}
+                  <Tooltip>
+                    <TooltipTrigger
+                      data-swap-reserve-ratio-info
+                      class="text-muted-foreground hover:text-foreground cursor-default"
+                    >
+                      <InfoIcon class="size-3.5" />
+                    </TooltipTrigger>
+                    <TooltipContent :collision-padding="16" class="max-w-60 text-pretty">
+                      {{ t("swap.reserveRatioDesc") }}
+                    </TooltipContent>
+                  </Tooltip>
+                </div>
+                <div data-swap-reserve-ratio>
+                  {{ format.number.percent(route.venue.reserveRatio) }}
+                </div>
+              </div>
               <div
                 v-for="fee in fees"
                 :key="fee.kind"

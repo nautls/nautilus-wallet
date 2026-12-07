@@ -1,23 +1,5 @@
 {
   "dapps": {
-    "sigmaUsd": {
-      "title": "SigmaUSD 协议",
-      "summary": "买卖 SigUSD 和 SigRSV。",
-      "insufficientBalance": "金额不能超过 {amount} {asset}",
-      "blockedAction": "银行储备最多允许 {amount} {asset}",
-      "feeSummary": "费用 {amount}",
-      "protocolFee": "协议费用",
-      "protocolFeeDesc": "协议费用直接贡献于银行储备。",
-      "serviceFee": "服务费",
-      "serviceFeeDesc": "Nautilus 钱包收取固定费用以可持续资助其开发。",
-      "networkFee": "网络费用",
-      "networkFeeDesc": "这是将交易添加到区块链的成本。",
-      "totalFee": "总费用",
-      "bankReserves": "银行储备",
-      "oracleRate": "当前汇率",
-      "buy": "购买",
-      "sell": "出售"
-    },
     "walletOptimizer": {
       "title": "钱包优化器",
       "summary": "通过合并 UTxO 提升钱包速度并避免滞纳费用。",

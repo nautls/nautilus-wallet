@@ -267,6 +267,8 @@
       "serviceDesc": "Goes to Nautilus to fund its development."
     },
     "priceImpact": "Price impact",
+    "reserveRatio": "Reserve ratio",
+    "reserveRatioDesc": "The bank's ERG reserves against the SigUSD in circulation. Minting SigUSD and redeeming SigRSV need 400% or more, and minting SigRSV 800% or less.",
     "largePriceDifference": "Large price difference ({percent})",
     "feeSummary": "Fees {amount}",
     "noRoute": "Enter another amount or select another asset",

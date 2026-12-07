@@ -1,23 +1,5 @@
 {
   "dapps": {
-    "sigmaUsd": {
-      "title": "Protokol SigmaUSD",
-      "summary": "Tumbas lan sade SigUSD lan SigRSV.",
-      "insufficientBalance": "Jumlah kedah kirang saking utawi sami kaliyan {amount} {asset}",
-      "blockedAction": "Cadangan bank namung ngidini ngantos {amount} {asset}",
-      "feeSummary": "Biaya {amount}",
-      "protocolFee": "Biaya protokol",
-      "protocolFeeDesc": "Biaya protokol langsung nyumbang dhateng cadangan bank.",
-      "serviceFee": "Biaya layanan",
-      "serviceFeeDesc": "Nautilus Wallet ngisi biaya datar kangge nyukupi pangembangan kanthi lestari.",
-      "networkFee": "Biaya jaringan",
-      "networkFeeDesc": "Punika biaya kangge nambahaken transaksi dhateng blockchain.",
-      "totalFee": "Total biaya",
-      "bankReserves": "Cadangan bank",
-      "oracleRate": "Kurs sakniki",
-      "buy": "tumbas",
-      "sell": "adol"
-    },
     "walletOptimizer": {
       "title": "Optimalisasi Dompet",
       "summary": "Damel dompet panjenengan langkung cepet lan ngindhari demurrage kanthi nggabungaken UTxO.",

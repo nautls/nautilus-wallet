@@ -1,23 +1,5 @@
 {
   "dapps": {
-    "sigmaUsd": {
-      "title": "Protokol SigmaUSD",
-      "summary": "Beli dan jual SigUSD dan SigRSV.",
-      "insufficientBalance": "Jumlah harus kurang dari atau sama dengan {amount} {asset}",
-      "blockedAction": "Cadangan bank hanya mengizinkan hingga {amount} {asset}",
-      "feeSummary": "Biaya {amount}",
-      "protocolFee": "Biaya protokol",
-      "protocolFeeDesc": "Biaya protokol secara langsung berkontribusi pada cadangan bank.",
-      "serviceFee": "Biaya layanan",
-      "serviceFeeDesc": "Dompet Nautilus mengenakan biaya tetap untuk mendanai pengembangannya secara berkelanjutan.",
-      "networkFee": "Biaya jaringan",
-      "networkFeeDesc": "Ini adalah biaya penambahan transaksi ke blockchain.",
-      "totalFee": "Biaya total",
-      "bankReserves": "Cadangan bank",
-      "oracleRate": "Nilai tukar saat ini",
-      "buy": "beli",
-      "sell": "jual"
-    },
     "walletOptimizer": {
       "title": "Pengoptimal Dompet",
       "summary": "Percepat dompet Anda dan hindari demurrage dengan menggabungkan UTxO.",

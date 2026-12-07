@@ -1,23 +1,5 @@
 {
   "dapps": {
-    "sigmaUsd": {
-      "title": "Protocolo SigmaUSD",
-      "summary": "Compre e venda SigUSD e SigRSV.",
-      "insufficientBalance": "O valor deve ser menor ou igual a {amount} {asset}",
-      "blockedAction": "As reservas do banco permitem até {amount} {asset}",
-      "feeSummary": "Taxas {amount}",
-      "protocolFee": "Taxa do protocolo",
-      "protocolFeeDesc": "A taxa do protocolo contribui diretamente para as reservas do banco.",
-      "serviceFee": "Taxa de serviço",
-      "serviceFeeDesc": "A Carteira Nautilus cobra uma taxa fixa para financiar seu desenvolvimento de forma sustentável.",
-      "networkFee": "Taxa de rede",
-      "networkFeeDesc": "Este é o custo para adicionar a transação à blockchain.",
-      "totalFee": "Taxa total",
-      "bankReserves": "Reservas",
-      "oracleRate": "Cotação atual",
-      "buy": "comprar",
-      "sell": "vender"
-    },
     "walletOptimizer": {
       "title": "Otimização de Carteira",
       "summary": "Acelere sua carteira e evite a sobrestadia consolidando UTxOs.",

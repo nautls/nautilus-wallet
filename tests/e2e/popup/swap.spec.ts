@@ -8,10 +8,12 @@ import {
   addSigmaUsdBoxes,
   expect,
   fundWallet,
-  test
+  test,
+  updateOracle
 } from "../fixtures/test";
 import { assetIconMap } from "../../../src/mappers/assetIconMap";
 import { addressOf, TEST_TOKEN, WALLET_A } from "../fixtures/wallets";
+import type { MockBox } from "../mocks/chain";
 
 const ERG = 1_000_000_000n;
 /** The swap screen's default network fee. */
@@ -43,9 +45,10 @@ async function signSwap(page: Page) {
 }
 
 test.describe("swap", () => {
+  let oracle: MockBox;
   test.beforeEach(async ({ chain, popup }) => {
     await fundWallet(chain, WALLET_A);
-    addSigmaUsdBoxes(chain);
+    ({ oracle } = addSigmaUsdBoxes(chain));
     // other tokens are only offered once the names known tokens reserve are loaded
     for (const [tokenId, icon] of assetIconMap) {
       chain.addToken({ tokenId, name: icon.replace(/\.\w+$/, ""), decimals: 0 });
@@ -72,6 +75,7 @@ test.describe("swap", () => {
     // 1 ERG barely moves a pool of 156,000 ERG
     await expect(page.locator("[data-swap-price-impact]")).toHaveText("< 0.01%");
     await expect(page.locator("[data-swap-route]")).toHaveText("ErgoDEX");
+    await expect(page.locator("[data-swap-reserve-ratio]")).toHaveCount(0);
     // every fee is itemized in ERG
     await expect(page.locator("[data-swap-fee=pool]")).toContainText(/0\.5%.*0\.004944099 ERG/);
     await expect(page.locator("[data-swap-fee=service]")).toContainText(/0\.9%.*0\.0089802 ERG/);
@@ -247,12 +251,50 @@ test.describe("swap", () => {
     await page.getByPlaceholder("0").first().fill("1");
     await openDetails(page);
     await expect(page.locator("[data-swap-route]")).toHaveAttribute("data-route-kind", "sigmausd");
+    await expect(page.locator("[data-swap-reserve-ratio]")).toHaveText(/^\d+%$/);
 
     await signSwap(page);
     await expect(popup.toast("Transaction sent")).toBeVisible();
 
     const [tx] = chain.submitted;
     expect(tx.outputs[0].ergoTree).toBe(SIGMA_USD_PARAMETERS.contract);
+  });
+
+  test("chains a mint on the bank box of a pending one", async ({ popup, chain }) => {
+    await popup.navigate("swap");
+    const page = popup.page;
+    await pickToAsset(page, /SigRSV/);
+
+    for (let i = 1; i <= 2; i++) {
+      const [ergAmount, rsvAmount] = await page.getByPlaceholder("0").all();
+      await ergAmount.fill("1");
+      await expect(rsvAmount).not.toHaveValue("");
+      await signSwap(page);
+      await expect.poll(() => chain.submitted.length).toBe(i);
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+    }
+
+    const [first, second] = chain.submitted;
+    expect(second.inputs[0].boxId).toBe(first.outputs[0].boxId);
+  });
+
+  test("reads the rate of a pending oracle update", async ({ popup, chain }) => {
+    await popup.navigate("swap");
+    const page = popup.page;
+    await pickToAsset(page, /SigRSV/);
+
+    const [ergAmount, rsvAmount] = await page.getByPlaceholder("0").all();
+    await ergAmount.fill("1");
+    await expect(rsvAmount).not.toHaveValue("");
+    const before = await rsvAmount.inputValue();
+
+    // half the nanoERGs per cent, so ERG is worth twice as much
+    const updated = updateOracle(chain, oracle, 1_647_909_417n);
+    await expect(rsvAmount).not.toHaveValue(before);
+
+    await signSwap(page);
+    await expect(popup.toast("Transaction sent")).toBeVisible();
+    expect(chain.submitted[0].dataInputs).toEqual([{ boxId: updated.boxId }]);
   });
 
   test("sells SigUSD to the pool when it pays more than the bank", async ({ popup, chain }) => {

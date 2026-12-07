@@ -1,23 +1,5 @@
 {
   "dapps": {
-    "sigmaUsd": {
-      "title": "Протокол SigmaUSD",
-      "summary": "Покупайте и продавайте SigUSD и SigRSV.",
-      "insufficientBalance": "Сумма должна быть не больше {amount} {asset}",
-      "blockedAction": "Резервы банка позволяют не более {amount} {asset}",
-      "feeSummary": "Комиссии {amount}",
-      "protocolFee": "Комиссия протокола",
-      "protocolFeeDesc": "Комиссия протокола напрямую пополняет резервы банка.",
-      "serviceFee": "Комиссия сервиса",
-      "serviceFeeDesc": "Кошелек Nautilus взимает фиксированную комиссию для устойчивого финансирования своей разработки.",
-      "networkFee": "Комиссия сети",
-      "networkFeeDesc": "Это стоимость включения транзакции в блокчейн.",
-      "totalFee": "Итоговая комиссия",
-      "bankReserves": "Резервы банка",
-      "oracleRate": "Текущий курс",
-      "buy": "купить",
-      "sell": "продать"
-    },
     "walletOptimizer": {
       "title": "Оптимизатор кошелька",
       "summary": "Ускорьте кошелек и избегайте демуража, объединяя UTxO.",

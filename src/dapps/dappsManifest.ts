@@ -3,7 +3,6 @@ import { CombineIcon, ShapesIcon } from "@lucide/vue";
 import { PickupKeys } from "vue-i18n";
 import { ComponentProps } from "@/composables/useProgrammaticDialog";
 import { MessageSchema } from "@/i18n";
-import SigmaUSDLogo from "./sigma-usd/sigmausd-logo.svg";
 
 type IconComponent<T extends Component> = {
   component: T;
@@ -25,12 +24,6 @@ function component<T extends Component>(
 }
 
 export const dappsManifest: DAppManifestItem[] = [
-  {
-    titleKeyPath: "sigmaUsd.title",
-    summaryKeyPath: "sigmaUsd.summary",
-    icon: component(SigmaUSDLogo),
-    path: "/dapps/sigmausd-protocol"
-  },
   {
     titleKeyPath: "walletOptimizer.title",
     summaryKeyPath: "walletOptimizer.summary",

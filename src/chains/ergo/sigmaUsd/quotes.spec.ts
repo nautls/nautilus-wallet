@@ -1,6 +1,6 @@
 import { SLong } from "@fleet-sdk/serializer";
 import { describe, expect, it } from "vitest";
-import snapshot from "../../../tests/e2e/fixtures/data/sigmausd.json";
+import snapshot from "../../../../tests/e2e/fixtures/data/sigmausd.json";
 import { SIGSRV_INFO, SIGUSD_INFO } from "./metadata";
 import {
   bankAllows,

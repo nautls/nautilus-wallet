@@ -14,8 +14,8 @@ import { sigmaUsdVenue } from "@/chains/ergo/swap/venues/sigmaUsd";
 import { canSignV3 } from "@/chains/ergo/transaction/blindSigning";
 import type { SwapVenue } from "@/chains/ergo/swap/venue";
 import { ERG_TOKEN_ID } from "@/constants/ergo";
-import { createBank } from "@/dapps/sigma-usd/quotes";
-import { useSigmaUsdBoxes } from "@/dapps/sigma-usd/useSigmaUsdBoxes";
+import { createBank } from "@/chains/ergo/sigmaUsd/quotes";
+import { useSigmaUsdBoxes } from "@/composables/useSigmaUsdBoxes";
 import { assetIconMap } from "@/mappers/assetIconMap";
 
 /** Tokens the wallet ships an icon for: they keep their names against any other token. */

@@ -3,7 +3,7 @@ import type { Amount, Box } from "@fleet-sdk/common";
 import { SLong } from "@fleet-sdk/serializer";
 import { describe, expect, it } from "vitest";
 import { ERG_TOKEN_ID } from "@/constants/ergo";
-import { createBank, mintableFor } from "@/dapps/sigma-usd/quotes";
+import { createBank, mintableFor } from "@/chains/ergo/sigmaUsd/quotes";
 import snapshot from "../../../../tests/e2e/fixtures/data/sigmausd.json";
 import { parseErgoDexPool, type ErgoDexPool } from "@/chains/ergo/dex/ergoDex";
 import { ergoDexVenue, quoteSwap } from "./venues/ergoDex";
