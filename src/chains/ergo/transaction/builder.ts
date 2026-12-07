@@ -33,6 +33,8 @@ export type TxAssetAmount = {
 export type TxRecipient = {
   address: string;
   assets: TxAssetAmount[];
+  /** Burns the assets instead of sending them, so `address` is ignored. */
+  burn?: boolean;
 };
 
 export async function createRBFCancellationTransaction(
@@ -104,19 +106,23 @@ export async function createP2PTransaction({
   const isBabelFee = fee.tokenId !== ERG_TOKEN_ID;
 
   let swapFundedNanoErgs = bn(0);
-  const outputs = recipients.map((recipient) => {
-    const output = buildRecipientOutput(recipient.address, recipient.assets, currentHeight);
-    if (isBabelFee && getSendingNanoErgs(recipient.assets).isZero()) {
-      swapFundedNanoErgs = swapFundedNanoErgs.plus(output.value.toString());
-    }
+  const burning = recipients.filter((r) => r.burn).flatMap((r) => toTokenAmounts(r.assets));
+  const outputs = recipients
+    .filter((r) => !r.burn)
+    .map((recipient) => {
+      const output = buildRecipientOutput(recipient.address, recipient.assets, currentHeight);
+      if (isBabelFee && getSendingNanoErgs(recipient.assets).isZero()) {
+        swapFundedNanoErgs = swapFundedNanoErgs.plus(output.value.toString());
+      }
 
-    return output;
-  });
+      return output;
+    });
 
   const unsigned = new TransactionBuilder(currentHeight)
     .from(boxes.all)
     .to(outputs)
     .sendChangeTo(safeGetChangeAddress());
+  if (!isEmpty(burning)) unsigned.burnTokens(burning);
 
   await setFee(unsigned, fee, { swapFundedNanoErgs });
   setSelectionAndChangeStrategy(unsigned, walletType);
@@ -165,14 +171,16 @@ function buildRecipientOutput(
     ? estimateMinBoxValue(safeValuePerByte())
     : nanoErgs.toString();
 
-  return new OutputBuilder(boxValue, address, height).addTokens(
-    assets
-      .filter((a) => a.asset.tokenId !== ERG_TOKEN_ID && a.amount && !a.amount.isZero())
-      .map((token) => ({
-        tokenId: token.asset.tokenId,
-        amount: undecimalize(token.amount || bn(0), token.asset.metadata?.decimals).toString()
-      }))
-  );
+  return new OutputBuilder(boxValue, address, height).addTokens(toTokenAmounts(assets));
+}
+
+function toTokenAmounts(assets: TxAssetAmount[]) {
+  return assets
+    .filter((a) => a.asset.tokenId !== ERG_TOKEN_ID && a.amount && !a.amount.isZero())
+    .map((token) => ({
+      tokenId: token.asset.tokenId,
+      amount: undecimalize(token.amount || bn(0), token.asset.metadata?.decimals).toString()
+    }));
 }
 
 /**

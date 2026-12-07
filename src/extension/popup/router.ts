@@ -1,5 +1,4 @@
 import { createRouter, createWebHashHistory, RouteRecordRaw } from "vue-router";
-import { loadDAppsLocale } from "@/i18n";
 import AssetsView from "@/views/assets/AssetsView.vue";
 
 const routes: Array<RouteRecordRaw> = [
@@ -59,35 +58,6 @@ const routes: Array<RouteRecordRaw> = [
     path: "/swap",
     name: "swap-page",
     component: () => import("@/views/SwapView.vue")
-  },
-  {
-    path: "/dapps",
-    component: () => import("@/views/dapps/DAppsView.vue"),
-    beforeEnter: () => loadDAppsLocale(),
-    children: [
-      {
-        path: "",
-        name: "dapps",
-        component: () => import("@/views/dapps/DappsList.vue")
-      },
-      {
-        path: "native-tokens",
-        component: () => import("@/dapps/native-tokens/NativeTokensDApp.vue"),
-        children: [
-          { path: "", redirect: { name: "native-tokens-mint" } },
-          {
-            path: "mint",
-            name: "native-tokens-mint",
-            component: () => import("@/dapps/native-tokens/components/MintTokenForm.vue")
-          },
-          {
-            path: "burn",
-            name: "native-tokens-burn",
-            component: () => import("@/dapps/native-tokens/components/BurnTokenForm.vue")
-          }
-        ]
-      }
-    ]
   },
   {
     path: "/about",

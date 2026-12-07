@@ -101,8 +101,7 @@
       "assets": "Aset",
       "history": "Riwayat",
       "receive": "Tampa",
-      "send": "Kirimke",
-      "dApps": "dApps"
+      "send": "Kirimke"
     },
     "menu": {
       "noWalletsFound": "Mboten wonten dompet kapanggihaken.",
@@ -220,7 +219,14 @@
       "minFeeError": "Biaya kedah paling mboten {min} {name}",
       "adjustFee": "Atur biaya",
       "emptyAddressError": "Mangga lebetaken alamat panampi",
-      "noSelectedAssetsError": "Mangga pilih paling mboten setunggal aset"
+      "noSelectedAssetsError": "Mangga pilih paling mboten setunggal aset",
+      "burnRow": "Token ingkang badhe dipun-bakar",
+      "scamTokens": "Tambah sedaya token scam",
+      "scamTokensDesc": "Panjenengan mboten gadhah token scam ing daftar ireng. | Tambah token scam ing daftar ireng ingkang panjenengan gadhahi. | Tambah {count} token scam ing daftar ireng ingkang panjenengan gadhahi.",
+      "nsfwTokens": "Tambah sedaya token NSFW",
+      "nsfwTokensDesc": "Panjenengan mboten gadhah token NSFW ing daftar ireng. | Tambah token NSFW ing daftar ireng ingkang panjenengan gadhahi. | Tambah {count} token NSFW ing daftar ireng ingkang panjenengan gadhahi.",
+      "noSelectedTokensToBurnError": "Mangga pilih paling mboten setunggal token kangge dipunbakar",
+      "burn": "Bakar"
     },
     "sign": {
       "babelFeeSwap": "Ngentosi Biaya Babel",

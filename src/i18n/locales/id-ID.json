@@ -101,8 +101,7 @@
       "assets": "Aset",
       "history": "Riwayat",
       "receive": "Terima",
-      "send": "Kirim",
-      "dApps": "dApps"
+      "send": "Kirim"
     },
     "menu": {
       "noWalletsFound": "Tidak ada dompet ditemukan.",
@@ -220,7 +219,14 @@
       "minFeeError": "Biaya harus minimal {min} {name}",
       "adjustFee": "Sesuaikan biaya",
       "emptyAddressError": "Masukkan alamat penerima",
-      "noSelectedAssetsError": "Pilih setidaknya satu aset"
+      "noSelectedAssetsError": "Pilih setidaknya satu aset",
+      "burnRow": "Token yang akan dibakar",
+      "scamTokens": "Tambahkan semua token penipuan",
+      "scamTokensDesc": "Anda tidak memiliki token penipuan yang masuk daftar hitam. | Tambahkan token penipuan dalam daftar hitam yang Anda miliki. | Tambahkan {count} token penipuan dalam daftar hitam yang Anda miliki.",
+      "nsfwTokens": "Tambahkan semua token NSFW",
+      "nsfwTokensDesc": "Anda tidak memiliki token NSFW yang masuk daftar hitam. | Tambahkan token NSFW dalam daftar hitam yang Anda miliki. | Tambahkan {count} token NSFW dalam daftar hitam yang Anda miliki.",
+      "noSelectedTokensToBurnError": "Pilih setidaknya satu token untuk dibakar",
+      "burn": "Bakar"
     },
     "sign": {
       "babelFeeSwap": "Biaya Tukar Babel",

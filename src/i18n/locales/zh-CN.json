@@ -101,8 +101,7 @@
       "assets": "资产",
       "history": "历史",
       "receive": "接收",
-      "send": "发送",
-      "dApps": "dApps"
+      "send": "发送"
     },
     "menu": {
       "noWalletsFound": "未找到钱包。",
@@ -220,7 +219,14 @@
       "minFeeError": "费用至少为 {min} {name}",
       "adjustFee": "调整手续费",
       "emptyAddressError": "请输入接收者地址",
-      "noSelectedAssetsError": "请至少选择一个资产"
+      "noSelectedAssetsError": "请至少选择一个资产",
+      "burnRow": "要销毁的代币",
+      "scamTokens": "添加所有诈骗代币",
+      "scamTokensDesc": "您没有持有任何列入黑名单的诈骗代币。 | 添加您持有的 1 个列入黑名单的诈骗代币。 | 添加您持有的 {count} 个列入黑名单的诈骗代币。",
+      "nsfwTokens": "添加所有 NSFW 代币",
+      "nsfwTokensDesc": "您没有持有任何列入黑名单的 NSFW 代币。 | 添加您持有的 1 个列入黑名单的 NSFW 代币。 | 添加您持有的 {count} 个列入黑名单的 NSFW 代币。",
+      "noSelectedTokensToBurnError": "请至少选择一个要销毁的代币",
+      "burn": "销毁"
     },
     "sign": {
       "babelFeeSwap": "Babel 费用交换",

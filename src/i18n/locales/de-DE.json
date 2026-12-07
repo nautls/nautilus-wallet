@@ -101,8 +101,7 @@
       "assets": "Assets",
       "history": "Verlauf",
       "receive": "Empfangen",
-      "send": "Senden",
-      "dApps": "dApps"
+      "send": "Senden"
     },
     "menu": {
       "noWalletsFound": "Keine Wallets gefunden.",
@@ -220,7 +219,14 @@
       "minFeeError": "Die Gebühr muss mindestens {min} {name} betragen",
       "adjustFee": "Gebühr anpassen",
       "emptyAddressError": "Gib eine Empfängeradresse ein",
-      "noSelectedAssetsError": "Wähle mindestens ein Asset aus"
+      "noSelectedAssetsError": "Wähle mindestens ein Asset aus",
+      "burnRow": "Zu verbrennende Token",
+      "scamTokens": "Alle Scam-Token hinzufügen",
+      "scamTokensDesc": "Du besitzt keine als Scam gelisteten Token. | Den als Scam gelisteten Token hinzufügen, den du besitzt. | Die {count} als Scam gelisteten Token hinzufügen, die du besitzt.",
+      "nsfwTokens": "Alle NSFW-Token hinzufügen",
+      "nsfwTokensDesc": "Du besitzt keine als NSFW gelisteten Token. | Den als NSFW gelisteten Token hinzufügen, den du besitzt. | Die {count} als NSFW gelisteten Token hinzufügen, die du besitzt.",
+      "noSelectedTokensToBurnError": "Wähle mindestens einen Token zum Verbrennen aus",
+      "burn": "Verbrennen"
     },
     "sign": {
       "babelFeeSwap": "Babel-Fee-Tausch",

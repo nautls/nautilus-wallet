@@ -103,8 +103,7 @@
       "history": "History",
       "receive": "Receive",
       "send": "Send",
-      "swap": "Swap",
-      "dApps": "dApps"
+      "swap": "Swap"
     },
     "menu": {
       "noWalletsFound": "No wallets found.",
@@ -222,7 +221,15 @@
       "minFeeError": "Fee must be {min} {name} or more",
       "adjustFee": "Adjust fee",
       "emptyAddressError": "Enter a recipient address",
-      "noSelectedAssetsError": "Select at least one asset"
+      "noSelectedAssetsError": "Select at least one asset",
+      "burnRow": "Tokens to burn",
+      "scamTokens": "Add all scam tokens",
+      "scamTokensDesc": "You don't hold any blacklisted scam tokens. | Add the blacklisted scam token you hold. | Add the {count} blacklisted scam tokens you hold.",
+      "nsfwTokens": "Add all NSFW tokens",
+      "nsfwTokensDesc": "You don't hold any blacklisted NSFW tokens. | Add the blacklisted NSFW token you hold. | Add the {count} blacklisted NSFW tokens you hold.",
+      "noSelectedTokensToBurnError": "Select at least one token to burn",
+      "burn": "Burn",
+      "removeBurnRow": "Remove tokens to burn"
     },
     "sign": {
       "babelFeeSwap": "Babel Fee swap",

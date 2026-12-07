@@ -101,8 +101,7 @@
       "assets": "Actifs",
       "history": "Historique",
       "receive": "Recevoir",
-      "send": "Envoyer",
-      "dApps": "dApps"
+      "send": "Envoyer"
     },
     "menu": {
       "noWalletsFound": "Aucun portefeuille trouvé.",
@@ -220,7 +219,14 @@
       "minFeeError": "Les frais doivent être d'au moins {min} {name}",
       "adjustFee": "Ajuster les frais",
       "emptyAddressError": "Saisissez l'adresse du destinataire",
-      "noSelectedAssetsError": "Sélectionnez au moins un actif"
+      "noSelectedAssetsError": "Sélectionnez au moins un actif",
+      "burnRow": "Jetons à brûler",
+      "scamTokens": "Ajouter tous les jetons frauduleux",
+      "scamTokensDesc": "Vous ne détenez aucun jeton frauduleux sur liste noire. | Ajouter le jeton frauduleux sur liste noire que vous détenez. | Ajouter les {count} jetons frauduleux sur liste noire que vous détenez.",
+      "nsfwTokens": "Ajouter tous les jetons NSFW",
+      "nsfwTokensDesc": "Vous ne détenez aucun jeton NSFW sur liste noire. | Ajouter le jeton NSFW sur liste noire que vous détenez. | Ajouter les {count} jetons NSFW sur liste noire que vous détenez.",
+      "noSelectedTokensToBurnError": "Sélectionnez au moins un jeton à brûler",
+      "burn": "Brûler"
     },
     "sign": {
       "babelFeeSwap": "Échange de frais Babel",

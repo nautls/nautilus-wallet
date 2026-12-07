@@ -101,8 +101,7 @@
       "assets": "Ativos",
       "history": "Histórico",
       "receive": "Receber",
-      "send": "Enviar",
-      "dApps": "dApps"
+      "send": "Enviar"
     },
     "menu": {
       "noWalletsFound": "Nenhuma carteira encontrada.",
@@ -220,7 +219,14 @@
       "minFeeError": "A taxa deve ser de pelo menos {min} {name}",
       "adjustFee": "Ajustar taxa",
       "emptyAddressError": "Insira o endereço do destinatário",
-      "noSelectedAssetsError": "Selecione pelo menos um ativo"
+      "noSelectedAssetsError": "Selecione pelo menos um ativo",
+      "burnRow": "Tokens a queimar",
+      "scamTokens": "Adicionar todos os tokens golpistas",
+      "scamTokensDesc": "Você não possui nenhum token golpista da lista negra. | Adicionar o token golpista da lista negra que você possui. | Adicionar os {count} tokens golpistas da lista negra que você possui.",
+      "nsfwTokens": "Adicionar todos os tokens NSFW",
+      "nsfwTokensDesc": "Você não possui nenhum token NSFW da lista negra. | Adicionar o token NSFW da lista negra que você possui. | Adicionar os {count} tokens NSFW da lista negra que você possui.",
+      "noSelectedTokensToBurnError": "Selecione pelo menos um token para queimar",
+      "burn": "Queimar"
     },
     "sign": {
       "babelFeeSwap": "Troca de Taxa Babel",

@@ -228,9 +228,6 @@ for (const scheme of ["dark", "light"] as const) {
       await amounts.last().fill("150");
       await page.locator("#recipient-0").blur();
       await shot(page, `${scheme}-send`);
-
-      await popup.navigate("dapps");
-      await shot(page, `${scheme}-dapps`);
     });
 
     test("connector screens", async () => {

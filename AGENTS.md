@@ -79,11 +79,9 @@ pnpm test:format
 
 ## i18n
 
-- There are two sets of dictionaries: `src/i18n/locales/` for the wallet and
-  `src/dapps/locales/` for the built-in dApps.
-- In both, add new keys to `en-US.json` only; other locales fall back to it. Translate into the
-  other locales only when explicitly asked, and flag those translations for review by a native
-  speaker.
+- Dictionaries live in `src/i18n/locales/`. Add new keys to `en-US.json` only; other locales
+  fall back to it. Translate into the other locales only when explicitly asked, and flag those
+  translations for review by a native speaker.
 - Plurals use `singular | plural` and are called with the number: `t("key", 4)`, with `{count}` in
   the message. Russian takes three forms (`one | few | many`, see `plural-rules/ru.ts`); languages
   without plural nouns (zh, id, ms, jv) take one.
