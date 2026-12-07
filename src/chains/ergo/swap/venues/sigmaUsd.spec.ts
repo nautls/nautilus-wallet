@@ -17,8 +17,12 @@ const venue = sigmaUsdVenue(bank);
 
 describe("sigmaUsdVenue", () => {
   it("tells the bank's reserve ratio", () => {
-    expect(venue.reserveRatio).toBe(Number(bank.reserveRatio) / 100);
-    expect(venue.reserveRatio).toBeGreaterThan(4);
+    expect(venue.reserveRatio).toEqual({
+      current: Number(bank.reserveRatio) / 100,
+      min: 4,
+      max: 8
+    });
+    expect(venue.reserveRatio?.current).toBeGreaterThan(4);
   });
 
   it("tells the bank's protocol and service fees in ERG", () => {

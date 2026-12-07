@@ -256,7 +256,7 @@
     "selectToken": "Select a token",
     "enterAmount": "Enter an amount",
     "swapAnyway": "Swap anyway",
-    "route": "Route",
+    "via": "via {venue}",
     "popular": "Popular",
     "fees": {
       "pool": "Pool fee",
@@ -267,10 +267,11 @@
       "serviceDesc": "Goes to Nautilus to fund its development."
     },
     "priceImpact": "Price impact",
+    "priceImpactDesc": "How much your trade moves the pool's price, fees aside. Larger trades move it more.",
     "reserveRatio": "Reserve ratio",
-    "reserveRatioDesc": "The bank's ERG reserves against the SigUSD in circulation. Minting SigUSD and redeeming SigRSV need 400% or more, and minting SigRSV 800% or less.",
+    "reserveRatioDesc": "The bank's ERG reserves against the SigUSD in circulation. Minting SigUSD and redeeming SigRSV need {min} or more, and minting SigRSV {max} or less.",
     "largePriceDifference": "Large price difference ({percent})",
-    "feeSummary": "Fees {amount}",
+    "totalFees": "Fees",
     "noRoute": "Enter another amount or select another asset",
     "amountTooSmall": "Enter a larger amount",
     "amountTooSmallForFee": "Enter a larger amount or lower the network fee",

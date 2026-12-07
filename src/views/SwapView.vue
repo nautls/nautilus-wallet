@@ -1,7 +1,13 @@
 <script setup lang="ts">
 import { computed, ref, useTemplateRef, watch } from "vue";
-import { CircleAlertIcon, InfoIcon, SlidersHorizontalIcon, TriangleAlertIcon } from "@lucide/vue";
-import { I18nT, useI18n } from "vue-i18n";
+import {
+  ChevronDownIcon,
+  CircleAlertIcon,
+  InfoIcon,
+  SlidersHorizontalIcon,
+  TriangleAlertIcon
+} from "@lucide/vue";
+import { useI18n } from "vue-i18n";
 import { useAssetsStore } from "@/stores/assetsStore";
 import { useWalletStore } from "@/stores/walletStore";
 import ActionFooter from "@/components/ActionFooter.vue";
@@ -39,6 +45,7 @@ const HIDDEN_BALANCE = bn(-1);
 const MIN_BOX_VAL = dbn(MIN_BOX_VALUE, ERG_DECIMALS);
 const RECOMMENDED_FEE = dbn(SAFE_MIN_FEE_VALUE * 2, ERG_DECIMALS);
 const LARGE_PRICE_DIFFERENCE = 0.05;
+const NOTABLE_PRICE_IMPACT = 0.01;
 const ERROR_ID = "swap-error";
 /** The smallest share a percentage shows with two decimals. */
 const MIN_SHOWN_PERCENT = 0.0001;
@@ -247,7 +254,35 @@ const rate = computed(() => {
 
 const priceImpact = computed(() => route.value && route.value.venue.priceImpact?.(route.value));
 
+const reserveRatio = computed(() => route.value?.venue.reserveRatio);
+
+const hasRouteDetails = computed(
+  () => priceImpact.value !== undefined || reserveRatio.value !== undefined
+);
+
 const isHighImpact = computed(() => (priceImpact.value ?? 0) > LARGE_PRICE_DIFFERENCE);
+
+const priceImpactTone = computed(() =>
+  isHighImpact.value
+    ? "text-destructive"
+    : (priceImpact.value ?? 0) > NOTABLE_PRICE_IMPACT
+      ? "text-warning-text"
+      : undefined
+);
+
+/** The bank's limits sit at a third and two thirds of the meter, whatever their values. */
+const reserveRatioMeter = computed(() => {
+  const ratio = reserveRatio.value;
+  if (!ratio) return;
+  const scale = ratio.min + ratio.max;
+  const share = (value: number) => `${Math.min(value / scale, 1) * 100}%`;
+  return {
+    fill: share(ratio.current),
+    min: share(ratio.min),
+    max: share(ratio.max),
+    inRange: ratio.current >= ratio.min && ratio.current <= ratio.max
+  };
+});
 
 /** What a costly trade is warned by: unlike the price impact, the venue's fees are in. */
 const difference = computed(() => route.value && priceDifference(route.value));
@@ -384,165 +419,209 @@ function udec(amount: BigNumber, decimals: number): bigint {
       </div>
 
       <!-- kept without a route, so a network fee that blocks every route can be lowered -->
-      <Accordion
-        v-if="request && !loading"
-        v-model="isFeeBreakdownOpen"
-        type="single"
-        collapsible
-        class="-mt-2"
-      >
-        <AccordionItem value="opened" class="border-none">
-          <AccordionTrigger
-            data-swap-summary
-            class="text-muted-foreground items-center gap-1.5 p-0 pr-2 text-xs tabular-nums hover:no-underline [&>svg]:translate-y-0"
-          >
-            <div
-              class="flex w-full min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-0.5 pl-2"
+      <div v-if="request && !loading" data-swap-summary class="-mt-1 flex flex-col gap-2 text-xs">
+        <div
+          v-if="isLargeDifference"
+          data-swap-impact-warning
+          class="text-destructive bg-destructive/10 flex items-center gap-1.5 rounded-md px-2.5 py-2 font-medium"
+        >
+          <TriangleAlertIcon class="size-3.5 shrink-0" aria-hidden="true" />
+          {{
+            t("swap.largePriceDifference", {
+              percent: format.number.percent(difference ?? 0)
+            })
+          }}
+        </div>
+
+        <p v-if="rate" class="flex min-w-0 items-center gap-1.5 px-2 tabular-nums">
+          <span data-swap-rate class="truncate">
+            {{
+              format.number.namedCurrency(1, format.asset.name(fromAsset)) +
+              " = " +
+              format.number.namedCurrency(rate, format.asset.name(toAsset), Math.min(toDecimals, 4))
+            }}
+          </span>
+          <template v-if="route">
+            <span class="bg-muted-foreground size-0.5 shrink-0 rounded-full" aria-hidden="true" />
+            <Popover v-if="hasRouteDetails">
+              <PopoverTrigger
+                data-swap-route
+                :data-route-kind="route.venue.kind"
+                class="text-muted-foreground hover:text-foreground aria-expanded:text-foreground decoration-muted-foreground/50 cursor-pointer whitespace-nowrap underline decoration-dotted underline-offset-3"
+              >
+                {{ t("swap.via", { venue: route.venue.name }) }}
+              </PopoverTrigger>
+              <PopoverContent
+                data-swap-route-details
+                side="bottom"
+                align="start"
+                :collision-padding="16"
+                class="w-64 p-0 text-xs"
+              >
+                <dl class="flex flex-col gap-4 p-3">
+                  <div v-if="priceImpact !== undefined" class="flex flex-col gap-1">
+                    <dt class="text-muted-foreground">{{ t("swap.priceImpact") }}</dt>
+                    <dd
+                      data-swap-price-impact
+                      class="text-lg leading-6 font-semibold tabular-nums"
+                      :class="priceImpactTone"
+                    >
+                      {{ priceImpactLabel }}
+                    </dd>
+                    <dd class="text-muted-foreground text-pretty">
+                      {{ t("swap.priceImpactDesc") }}
+                    </dd>
+                  </div>
+                  <div v-if="reserveRatio && reserveRatioMeter" class="flex flex-col gap-1">
+                    <dt class="text-muted-foreground">{{ t("swap.reserveRatio") }}</dt>
+                    <dd
+                      data-swap-reserve-ratio
+                      class="text-lg leading-6 font-semibold tabular-nums"
+                      :class="{ 'text-warning-text': !reserveRatioMeter.inRange }"
+                    >
+                      {{ format.number.percent(reserveRatio.current) }}
+                    </dd>
+                    <dd aria-hidden="true" class="relative mt-1.5 mb-5">
+                      <div class="bg-muted h-1.5 overflow-hidden rounded-full">
+                        <div
+                          class="h-full rounded-full"
+                          :class="reserveRatioMeter.inRange ? 'bg-success' : 'bg-warning'"
+                          :style="{ width: reserveRatioMeter.fill }"
+                        />
+                      </div>
+                      <div
+                        v-for="limit in [reserveRatioMeter.min, reserveRatioMeter.max]"
+                        :key="limit"
+                        class="bg-foreground/40 absolute -top-0.5 h-2.5 w-px"
+                        :style="{ left: limit }"
+                      />
+                      <div
+                        v-for="[limit, value] in [
+                          [reserveRatioMeter.min, reserveRatio.min],
+                          [reserveRatioMeter.max, reserveRatio.max]
+                        ] as const"
+                        :key="limit"
+                        class="text-muted-foreground absolute top-3 -translate-x-1/2 text-[10px] tabular-nums"
+                        :style="{ left: limit }"
+                      >
+                        {{ format.number.percent(value) }}
+                      </div>
+                    </dd>
+                    <dd class="text-muted-foreground text-pretty">
+                      {{
+                        t("swap.reserveRatioDesc", {
+                          min: format.number.percent(reserveRatio.min),
+                          max: format.number.percent(reserveRatio.max)
+                        })
+                      }}
+                    </dd>
+                  </div>
+                </dl>
+              </PopoverContent>
+            </Popover>
+            <span
+              v-else
+              data-swap-route
+              :data-route-kind="route.venue.kind"
+              class="text-muted-foreground whitespace-nowrap"
             >
-              <!-- a costly trade must not hide behind the closed breakdown -->
-              <div
-                v-if="isLargeDifference && !isFeeBreakdownOpen"
-                data-swap-impact-warning
-                class="text-destructive flex items-center gap-1 font-semibold"
+              {{ t("swap.via", { venue: route.venue.name }) }}
+            </span>
+          </template>
+        </p>
+
+        <TooltipProvider :delay-duration="100">
+          <Accordion v-model="isFeeBreakdownOpen" type="single" collapsible>
+            <AccordionItem value="opened" class="border-none">
+              <AccordionTrigger
+                data-swap-fees
+                class="group hover:bg-accent/60 -my-1 items-center gap-1 rounded-md px-2 py-1 text-xs font-normal tabular-nums hover:no-underline"
               >
-                <TriangleAlertIcon class="size-3.5 shrink-0" aria-hidden="true" />
-                {{
-                  t("swap.largePriceDifference", {
-                    percent: format.number.percent(difference ?? 0)
-                  })
-                }}
-              </div>
-              <div v-else>
-                {{
-                  rate &&
-                  format.number.namedCurrency(1, format.asset.name(fromAsset)) +
-                    " = " +
-                    format.number.namedCurrency(
-                      rate,
-                      format.asset.name(toAsset),
-                      Math.min(toDecimals, 4)
-                    )
-                }}
-              </div>
-              <I18nT
-                v-if="!isFeeBreakdownOpen && !isLargeDifference"
-                keypath="swap.feeSummary"
-                tag="span"
-                class="ml-auto font-semibold whitespace-nowrap"
-                scope="global"
+                <span class="text-muted-foreground group-hover:text-foreground">
+                  {{ t("swap.totalFees") }}
+                </span>
+                <ChevronDownIcon
+                  class="text-muted-foreground size-3.5 transition-transform duration-200 group-data-[state=open]:rotate-180"
+                  aria-hidden="true"
+                />
+                <span data-swap-total-fee class="ml-auto">
+                  {{ format.number.namedCurrency(totalFee, "ERG", 4) }}
+                </span>
+                <!-- the chevron sits by the label, so the total lines up with the values above -->
+                <template #icon><span hidden /></template>
+              </AccordionTrigger>
+              <AccordionContent
+                class="border-border text-muted-foreground mt-1.5 ml-3 flex flex-col gap-1 border-l py-0.5 pr-2 pl-3 text-xs tabular-nums"
               >
-                <template #amount>
-                  <span class="font-normal">{{
-                    format.number.namedCurrency(totalFee, "ERG", 4)
-                  }}</span>
-                </template>
-              </I18nT>
-            </div>
-          </AccordionTrigger>
-          <AccordionContent class="space-y-0.5 px-2 pt-2 pb-0 text-xs tabular-nums">
-            <div v-if="route" class="flex h-5 items-center justify-between">
-              <div class="font-medium">{{ t("swap.route") }}</div>
-              <div data-swap-route :data-route-kind="route.venue.kind">{{ route.venue.name }}</div>
-            </div>
-            <div v-if="priceImpact !== undefined" class="flex h-5 items-center justify-between">
-              <div class="font-medium">{{ t("swap.priceImpact") }}</div>
-              <div data-swap-price-impact :class="{ 'text-destructive': isHighImpact }">
-                {{ priceImpactLabel }}
-              </div>
-            </div>
-            <TooltipProvider :delay-duration="100">
-              <div
-                v-if="route?.venue.reserveRatio !== undefined"
-                class="flex h-5 items-center justify-between"
-              >
-                <div class="flex items-center gap-1 font-medium">
-                  {{ t("swap.reserveRatio") }}
-                  <Tooltip>
-                    <TooltipTrigger
-                      data-swap-reserve-ratio-info
-                      class="text-muted-foreground hover:text-foreground cursor-default"
-                    >
-                      <InfoIcon class="size-3.5" />
-                    </TooltipTrigger>
-                    <TooltipContent :collision-padding="16" class="max-w-60 text-pretty">
-                      {{ t("swap.reserveRatioDesc") }}
-                    </TooltipContent>
-                  </Tooltip>
-                </div>
-                <div data-swap-reserve-ratio>
-                  {{ format.number.percent(route.venue.reserveRatio) }}
-                </div>
-              </div>
-              <div
-                v-for="fee in fees"
-                :key="fee.kind"
-                :data-swap-fee="fee.kind"
-                class="flex h-5 items-center justify-between"
-              >
-                <div class="flex items-center gap-1 font-medium">
-                  {{ t(`swap.fees.${fee.kind}`) }}
-                  <span class="text-muted-foreground font-normal">{{
-                    format.number.percent(fee.share)
-                  }}</span>
-                  <Tooltip>
-                    <TooltipTrigger
-                      :data-swap-fee-info="fee.kind"
-                      class="text-muted-foreground hover:text-foreground cursor-default"
-                    >
-                      <InfoIcon class="size-3.5" />
-                    </TooltipTrigger>
-                    <TooltipContent :collision-padding="16" class="max-w-60 text-pretty">
-                      {{ t(`swap.fees.${fee.kind}Desc`) }}
-                    </TooltipContent>
-                  </Tooltip>
-                </div>
-                <div>{{ format.number.namedCurrency(fee.amount, "ERG") }}</div>
-              </div>
-            </TooltipProvider>
-            <div data-swap-network-fee class="flex h-5 items-center justify-between">
-              <div class="flex items-center gap-1 font-medium">
-                {{ t("transaction.sign.networkFee") }}
-                <TooltipProvider :delay-duration="100">
-                  <Popover>
+                <div
+                  v-for="fee in fees"
+                  :key="fee.kind"
+                  :data-swap-fee="fee.kind"
+                  class="flex h-5 items-center justify-between gap-4"
+                >
+                  <div class="flex items-center gap-1">
+                    {{ t(`swap.fees.${fee.kind}`) }}
+                    <span class="text-muted-foreground/70">{{
+                      format.number.percent(fee.share)
+                    }}</span>
                     <Tooltip>
-                      <TooltipTrigger as-child>
-                        <PopoverTrigger
-                          ref="adjust-fee-trigger"
-                          data-swap-adjust-fee
-                          :aria-label="t('transaction.send.adjustFee')"
-                          class="text-muted-foreground hover:text-foreground aria-expanded:text-foreground cursor-pointer"
-                        >
-                          <SlidersHorizontalIcon class="size-3.5" />
-                        </PopoverTrigger>
+                      <TooltipTrigger
+                        :data-swap-fee-info="fee.kind"
+                        class="hover:text-foreground cursor-default"
+                      >
+                        <InfoIcon class="size-3.5" />
                       </TooltipTrigger>
-                      <TooltipContent :collision-padding="16">
-                        {{ t("transaction.send.adjustFee") }}
+                      <TooltipContent :collision-padding="16" class="max-w-60 text-pretty">
+                        {{ t(`swap.fees.${fee.kind}Desc`) }}
                       </TooltipContent>
                     </Tooltip>
-                    <!-- nested in the tooltip, the trigger anchors the tooltip instead of the popover -->
-                    <PopoverContent
-                      side="top"
-                      align="start"
-                      :reference="adjustFeeTrigger?.$el"
-                      :collision-padding="16"
-                      class="p-0"
-                    >
-                      <TransactionFeeConfig
-                        v-model="txFee"
-                        erg-only
-                        expanded
-                        :max-multiplier="1000"
-                        class="p-4"
-                      />
-                    </PopoverContent>
-                  </Popover>
-                </TooltipProvider>
-              </div>
-              <div>{{ format.number.namedCurrency(txFee.value, "ERG") }}</div>
-            </div>
-          </AccordionContent>
-        </AccordionItem>
-      </Accordion>
+                  </div>
+                  <div>{{ format.number.namedCurrency(fee.amount, "ERG") }}</div>
+                </div>
+                <div data-swap-network-fee class="flex h-5 items-center justify-between gap-4">
+                  <div class="flex items-center gap-1">
+                    {{ t("transaction.sign.networkFee") }}
+                    <Popover>
+                      <Tooltip>
+                        <TooltipTrigger as-child>
+                          <PopoverTrigger
+                            ref="adjust-fee-trigger"
+                            data-swap-adjust-fee
+                            :aria-label="t('transaction.send.adjustFee')"
+                            class="hover:text-foreground aria-expanded:text-foreground cursor-pointer"
+                          >
+                            <SlidersHorizontalIcon class="size-3.5" />
+                          </PopoverTrigger>
+                        </TooltipTrigger>
+                        <TooltipContent :collision-padding="16">
+                          {{ t("transaction.send.adjustFee") }}
+                        </TooltipContent>
+                      </Tooltip>
+                      <!-- nested in the tooltip, the trigger anchors the tooltip instead of the popover -->
+                      <PopoverContent
+                        side="top"
+                        align="start"
+                        :reference="adjustFeeTrigger?.$el"
+                        :collision-padding="16"
+                        class="p-0"
+                      >
+                        <TransactionFeeConfig
+                          v-model="txFee"
+                          erg-only
+                          expanded
+                          :max-multiplier="1000"
+                          class="p-4"
+                        />
+                      </PopoverContent>
+                    </Popover>
+                  </div>
+                  <div>{{ format.number.namedCurrency(txFee.value, "ERG") }}</div>
+                </div>
+              </AccordionContent>
+            </AccordionItem>
+          </Accordion>
+        </TooltipProvider>
+      </div>
 
       <div v-if="quickPicks.length" class="flex flex-col gap-2">
         <div id="swap-quick-picks" class="text-muted-foreground px-2 text-xs">

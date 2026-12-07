@@ -28,7 +28,11 @@ export function sigmaUsdVenue(bank: SigmaUSDBank): SwapVenue {
       [ERG_TOKEN_ID, stableCoinId],
       [ERG_TOKEN_ID, reserveCoinId]
     ],
-    reserveRatio: Number(bank.reserveRatio) / 100,
+    reserveRatio: {
+      current: ratio(bank.reserveRatio),
+      min: ratio(SIGMA_USD_PARAMETERS.minReserveRatio),
+      max: ratio(SIGMA_USD_PARAMETERS.maxReserveRatio)
+    },
 
     quote(request) {
       const pair = ergPair(request);
@@ -78,6 +82,11 @@ export function sigmaUsdVenue(bank: SigmaUSDBank): SwapVenue {
     }
   };
   return venue;
+}
+
+/** The bank's ratios are in percent. */
+function ratio(percent: bigint): number {
+  return Number(percent) / 100;
 }
 
 /** The coin a quote of this venue's mints or redeems, and which. */

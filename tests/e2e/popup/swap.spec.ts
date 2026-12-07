@@ -28,10 +28,21 @@ async function pickToAsset(page: Page, name: RegExp) {
   await expect(page.getByRole("option")).toHaveCount(0);
 }
 
-/** Opens the breakdown under the summary line, which starts closed. */
+/** Opens the fee breakdown, which starts closed. */
 async function openDetails(page: Page) {
-  const summary = page.locator("[data-swap-summary]");
-  if ((await summary.getAttribute("aria-expanded")) !== "true") await summary.click();
+  const fees = page.locator("[data-swap-fees]");
+  if ((await fees.getAttribute("aria-expanded")) !== "true") await fees.click();
+}
+
+/** Opens what the route tells about itself, behind its name. */
+async function openRouteDetails(page: Page) {
+  await page.locator("[data-swap-route]").click();
+  await expect(page.locator("[data-swap-route-details]")).toBeVisible();
+}
+
+async function closeRouteDetails(page: Page) {
+  await page.keyboard.press("Escape");
+  await expect(page.locator("[data-swap-route-details]")).toHaveCount(0);
 }
 
 async function signSwap(page: Page) {
@@ -68,14 +79,19 @@ test.describe("swap", () => {
     const [ergAmount, usdAmount] = await page.getByPlaceholder("0").all();
     await ergAmount.fill("1");
     await expect(usdAmount).not.toHaveValue("");
-    // closed, the breakdown sums up to the rate and the total fee
-    await expect(page.locator("[data-swap-summary]")).toContainText(/1 ERG = .*Fees .* ERG/);
-    await openDetails(page);
+    // the rate, route and total fee show without opening the fee breakdown
+    await expect(page.locator("[data-swap-rate]")).toHaveText(/^\s*1 ERG = [\d.]+ SigUSD\s*$/);
     await expect(page.locator("[data-swap-route]")).toHaveAttribute("data-route-kind", "ergodex");
+    await expect(page.locator("[data-swap-total-fee]")).toHaveText(/^\s*[\d.]+ ERG\s*$/);
+    await expect(page.locator("[data-swap-fee]")).toHaveCount(0);
+    await expect(page.locator("[data-swap-route]")).toHaveText("via ErgoDEX");
+    await expect(page.locator("[data-swap-price-impact]")).toHaveCount(0);
+    await openRouteDetails(page);
     // 1 ERG barely moves a pool of 156,000 ERG
     await expect(page.locator("[data-swap-price-impact]")).toHaveText("< 0.01%");
-    await expect(page.locator("[data-swap-route]")).toHaveText("ErgoDEX");
     await expect(page.locator("[data-swap-reserve-ratio]")).toHaveCount(0);
+    await closeRouteDetails(page);
+    await openDetails(page);
     // every fee is itemized in ERG
     await expect(page.locator("[data-swap-fee=pool]")).toContainText(/0\.5%.*0\.004944099 ERG/);
     await expect(page.locator("[data-swap-fee=service]")).toContainText(/0\.9%.*0\.0089802 ERG/);
@@ -116,7 +132,7 @@ test.describe("swap", () => {
     await expect(litAmount).not.toHaveValue("");
     await openDetails(page);
     await expect(page.locator("[data-swap-route]")).toHaveAttribute("data-route-kind", "lithos");
-    await expect(page.locator("[data-swap-route]")).toHaveText("LithosDex");
+    await expect(page.locator("[data-swap-route]")).toHaveText("via LithosDex");
     // 0.15% to the providers, then 0.15% of the rest left in the pool, shown as one
     await expect(page.locator("[data-swap-fee=pool]")).toContainText("0.3%");
 
@@ -219,7 +235,7 @@ test.describe("swap", () => {
 
     await slider.press("Home");
     await expect(page.getByRole("alert")).toHaveCount(0);
-    await expect(page.locator("[data-swap-route]")).toHaveText("ErgoDEX");
+    await expect(page.locator("[data-swap-route]")).toHaveText("via ErgoDEX");
   });
 
   test("picks a popular token at a click", async ({ popup, chain }) => {
@@ -251,7 +267,10 @@ test.describe("swap", () => {
     await page.getByPlaceholder("0").first().fill("1");
     await openDetails(page);
     await expect(page.locator("[data-swap-route]")).toHaveAttribute("data-route-kind", "sigmausd");
+    await openRouteDetails(page);
     await expect(page.locator("[data-swap-reserve-ratio]")).toHaveText(/^\d+%$/);
+    await expect(page.locator("[data-swap-price-impact]")).toHaveCount(0);
+    await closeRouteDetails(page);
 
     await signSwap(page);
     await expect(popup.toast("Transaction sent")).toBeVisible();
