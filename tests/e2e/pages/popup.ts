@@ -43,6 +43,9 @@ export class Popup {
   /** Opens the wallet switcher by its name row, since the address below it is a copy button. */
   async openWalletSwitcher() {
     await this.walletSwitcher.click({ position: { x: 80, y: 12 } });
+    // reka-ui loads popover content lazily, and until it mounts, the page behind it stays in
+    // the accessibility tree: a role query can match the assets screen's buttons instead
+    await expect(this.page.locator("[data-slot=popover-content]")).toBeVisible();
   }
 
   /** Send and receive are buttons on the assets screen; the rest are tab bar items. */
