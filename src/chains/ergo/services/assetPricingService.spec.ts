@@ -1,16 +1,21 @@
 import { ensureUTxOBigInt } from "@fleet-sdk/common";
 import { SColl, SInt, SLong, SShort } from "@fleet-sdk/serializer";
 import type { BoxView, ConfirmedBox } from "@hergmes/sdk";
-import { describe, expect, it } from "vitest";
-import { ERGODEX_N2T_POOL_TREE } from "../dex/ergoDex";
+import { describe, expect, it, vi } from "vitest";
+import { ERGODEX_N2T_POOL_TREE, parseErgoDexPool } from "../dex/ergoDex";
 import litBox from "../swap/venues/fixtures/lithosLitPool.json";
 import {
   ERGODEX_POOLS_KEY,
-  findPools,
   LITHOS_POOLS_KEY,
+  poolFinder,
   poolRates,
   wholeTokenRate
 } from "./assetPricingService";
+
+vi.mock("../dex/ergoDex", async (actual) => {
+  const module = await actual<typeof import("../dex/ergoDex")>();
+  return { ...module, parseErgoDexPool: vi.fn(module.parseErgoDexPool) };
+});
 
 const HEIGHT = 100_000;
 
@@ -90,7 +95,7 @@ function rates(ergoDex: TestBox[] = [], lithos: TestBox[] = []) {
     [LITHOS_POOLS_KEY, view(lithos)]
   ]);
 
-  const units = poolRates(findPools(views));
+  const units = poolRates(poolFinder()(views));
   return new Map([...units].map(([id, rate]) => [id, wholeTokenRate(rate, DECIMALS.get(id)!)]));
 }
 
@@ -137,11 +142,33 @@ describe("token prices from DEX pools", () => {
   });
 
   it("prices a token in nanoERG per unit, without its decimals", () => {
-    const pools = findPools(
+    const pools = poolFinder()(
       new Map([[ERGODEX_POOLS_KEY, view([ergoDexPool(6_000n * ERG, SIGUSD, 100_000n)])]])
     );
 
     expect(poolRates(pools)).toEqual(new Map([[SIGUSD, 60_000_000]]));
+  });
+
+  it("parses each box once across blocks, and forgets boxes that were spent", () => {
+    const findPools = poolFinder();
+    const kept = ergoDexPool(6_000n * ERG, SIGUSD, 100_000n);
+    const spent = ergoDexPool(5_000n * ERG, RSN, 1_000_000n);
+    const successor = ergoDexPool(5_000n * ERG, RSN, 2_000_000n);
+
+    findPools(new Map([[ERGODEX_POOLS_KEY, view([kept, spent])]]));
+    vi.mocked(parseErgoDexPool).mockClear();
+    const pools = findPools(new Map([[ERGODEX_POOLS_KEY, view([kept, successor])]]));
+
+    expect(vi.mocked(parseErgoDexPool).mock.calls.map(([box]) => box.boxId)).toEqual([
+      successor.boxId
+    ]);
+    expect(pools.get(RSN)?.tokenAmount).toBe(2_000_000n);
+    expect(pools.get(SIGUSD)?.tokenAmount).toBe(100_000n);
+
+    // a box the last call didn't hold is parsed again
+    vi.mocked(parseErgoDexPool).mockClear();
+    findPools(new Map([[ERGODEX_POOLS_KEY, view([kept, spent])]]));
+    expect(vi.mocked(parseErgoDexPool).mock.calls.map(([box]) => box.boxId)).toEqual([spent.boxId]);
   });
 
   it("converts a unit rate to ERG per whole token", () => {

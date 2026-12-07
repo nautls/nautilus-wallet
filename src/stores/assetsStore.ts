@@ -4,7 +4,7 @@ import { ensureDefaults, isEmpty, uniq } from "@fleet-sdk/common";
 import type { BoxView, Key } from "@hergmes/sdk";
 import {
   DEX_POOL_KEYS,
-  findPools,
+  poolFinder,
   poolRates,
   wholeTokenRate
 } from "@/chains/ergo/services/assetPricingService";
@@ -157,6 +157,7 @@ export const useAssetsStore = defineStore("assets", () => {
 
       const views = new Map<Key, BoxView>();
       const refused = new Set<Key>();
+      const findPools = poolFinder();
       const price = () => {
         const settled = DEX_POOL_KEYS.every((k) => views.has(k) || refused.has(k));
         if (views.size === 0 || (!settled && !poolsWaited)) return;

@@ -19,22 +19,30 @@ const PARSERS = new Map<Key, (box: Box<Amount>) => PoolReserves | undefined>([
 export const DEX_POOL_KEYS = [...PARSERS.keys()];
 
 /**
- * Each token's deepest ERG pool across DEXes, from each key's confirmed boxes: a pending swap may
- * still be dropped.
+ * Finds each token's deepest ERG pool across DEXes, from each key's confirmed boxes: a pending
+ * swap may still be dropped. Each block changes few pools, so a box is parsed once, and kept for
+ * as long as the next call still holds it.
  */
-export function findPools(views: Map<Key, BoxView>): Map<string, PoolReserves> {
-  const pools: PoolReserves[] = [];
-  for (const [key, view] of views) {
-    const parse = PARSERS.get(key);
-    if (!parse) continue;
+export function poolFinder(): (views: Map<Key, BoxView>) => Map<string, PoolReserves> {
+  let parsed = new Map<string, PoolReserves | undefined>();
 
-    for (const box of view.confirmed) {
-      const pool = parse(box);
-      if (pool) pools.push(pool);
+  return (views) => {
+    const seen = new Map<string, PoolReserves | undefined>();
+    const pools: PoolReserves[] = [];
+    for (const [key, view] of views) {
+      const parse = PARSERS.get(key);
+      if (!parse) continue;
+
+      for (const box of view.confirmed) {
+        const pool = parsed.has(box.boxId) ? parsed.get(box.boxId) : parse(box);
+        seen.set(box.boxId, pool);
+        if (pool) pools.push(pool);
+      }
     }
-  }
 
-  return deepestPools(pools, MIN_POOL_NANOERGS);
+    parsed = seen;
+    return deepestPools(pools, MIN_POOL_NANOERGS);
+  };
 }
 
 /** nanoERG per token unit. */
