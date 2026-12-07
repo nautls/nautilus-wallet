@@ -47,14 +47,11 @@ export class Popup {
     await expect(this.page.locator("[data-slot=popover-content]")).toBeVisible();
   }
 
-  /** Send and receive are buttons on the assets screen; the rest are tab bar items. */
   navLink(item: NavItem): Locator {
-    if (item === "send" || item === "receive") return this.page.locator(`#assets-${item}`);
     return this.page.locator(`a[data-nav="${NAV_PATHS[item].slice(1)}"]`);
   }
 
   async navigate(item: NavItem) {
-    if (item === "send" || item === "receive") await this.navLink("assets").click();
     await this.navLink(item).click();
     await expect(this.page).toHaveURL(new RegExp(`${escape(NAV_PATHS[item])}$`));
   }

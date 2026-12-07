@@ -1,14 +1,6 @@
 <script setup lang="ts">
 import { computed, onScopeDispose, ref, watch } from "vue";
-import {
-  ArrowDownLeftIcon,
-  ArrowUpRightIcon,
-  ClockIcon,
-  EyeIcon,
-  EyeOffIcon,
-  SearchCheckIcon,
-  SearchIcon
-} from "@lucide/vue";
+import { ClockIcon, EyeIcon, EyeOffIcon, SearchCheckIcon, SearchIcon } from "@lucide/vue";
 import { useMediaQuery } from "@vueuse/core";
 import { useI18n } from "vue-i18n";
 import { useAppStore } from "@/stores/appStore";
@@ -401,31 +393,6 @@ function openAssetInfoDialog(tokenId: string) {
             </Popover>
           </div>
         </Transition>
-      </div>
-
-      <div class="-mt-2 grid grid-cols-2 gap-2">
-        <Button as-child variant="outline" size="lg" class="rounded-full">
-          <router-link id="assets-receive" to="/receive">
-            <ArrowDownLeftIcon aria-hidden="true" />
-            {{ t("header.nav.receive") }}
-          </router-link>
-        </Button>
-        <Button
-          as-child
-          variant="outline"
-          size="lg"
-          class="rounded-full aria-disabled:pointer-events-none aria-disabled:opacity-50"
-        >
-          <router-link
-            id="assets-send"
-            to="/send"
-            :aria-disabled="wallet.type === 'readonly' || undefined"
-            :tabindex="wallet.type === 'readonly' ? -1 : undefined"
-          >
-            <ArrowUpRightIcon aria-hidden="true" />
-            {{ t("header.nav.send") }}
-          </router-link>
-        </Button>
       </div>
 
       <WalletAlerts />

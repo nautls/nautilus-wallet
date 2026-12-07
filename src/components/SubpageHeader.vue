@@ -1,16 +1,11 @@
 <script setup lang="ts">
-import { computed } from "vue";
 import { ChevronRightIcon } from "@lucide/vue";
 import { useI18n } from "vue-i18n";
 import type { RouteLocationRaw } from "vue-router";
 
 const { t } = useI18n();
 
-const props = defineProps<{ title: string; parent?: { label: string; to: RouteLocationRaw } }>();
-
-const parent = computed(
-  () => props.parent ?? { label: t("header.nav.assets"), to: { name: "assets" } }
-);
+defineProps<{ title: string; parent: { label: string; to: RouteLocationRaw } }>();
 </script>
 
 <template>
