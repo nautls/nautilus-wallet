@@ -1,5 +1,6 @@
 import type { Base58String, ErgoTreeHex } from "@fleet-sdk/common";
 import { OutputBuilder, SAFE_MIN_BOX_VALUE, type FleetPlugin } from "@fleet-sdk/core";
+import { decode } from "@fleet-sdk/serializer";
 import { ERG_TOKEN_ID, SERVICE_FEE_ADDRESS } from "@/constants/ergo";
 import {
   ergPair,
@@ -10,6 +11,19 @@ import {
 } from "../venue";
 
 export type SwapDirection = "ergToToken" | "tokenToErg";
+
+/**
+ * A register's value, read as the contract reads it: a value of another type fails the contract
+ * even where it decodes to the same JS type, as SShort and SInt both decode to a number.
+ */
+export function register<T>(value: string | undefined, type: string): T | undefined {
+  try {
+    const constant = decode<T>(value);
+    return constant?.type.toString() === type ? constant.data : undefined;
+  } catch {
+    return;
+  }
+}
 
 export type PoolSwap = {
   direction: SwapDirection;

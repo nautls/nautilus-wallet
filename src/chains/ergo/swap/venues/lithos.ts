@@ -1,11 +1,11 @@
 import type { Amount, Box } from "@fleet-sdk/common";
 import { ErgoTree, ErgoUnsignedInput, OutputBuilder, SAFE_MIN_BOX_VALUE } from "@fleet-sdk/core";
 import { hex } from "@fleet-sdk/crypto";
-import { decode, SBigInt, SByte, SColl, SLong } from "@fleet-sdk/serializer";
+import { SBigInt, SByte, SColl, SLong } from "@fleet-sdk/serializer";
 import { LITHOS_POOL_TEMPLATE, parseLithosPool } from "@/chains/ergo/dexPools";
 import { isV3ErgoTree } from "@/chains/ergo/transaction/blindSigning";
 import { curveFor, curveImpact, curveIn, curveOut } from "./curve";
-import { leastGross, poolVenue, type SwapDirection } from "./pool";
+import { leastGross, poolVenue, register, type SwapDirection } from "./pool";
 import type { SwapVenue } from "../venue";
 
 const FEE_DENOM = 10_000n;
@@ -44,8 +44,6 @@ export function parseLithosSwapPool(box: Box<Amount>): LithosPool | undefined {
   const reserves = parseLithosPool(box);
   if (!reserves || !hasPoolTemplate(box.ergoTree)) return;
 
-  // read as the contract reads them: an SLong where it expects an SBigInt fails it, though both
-  // decode to a bigint
   const regs = box.additionalRegisters;
   const liquidity = register<bigint>(regs.R4, "SLong");
   const fees = register<bigint[]>(regs.R5, "SColl[SLong]");
@@ -81,15 +79,6 @@ function hasPoolTemplate(ergoTree: string): boolean {
     return hex.encode(new ErgoTree(ergoTree).template) === LITHOS_POOL_TEMPLATE;
   } catch {
     return false;
-  }
-}
-
-function register<T>(value: string | undefined, type: string): T | undefined {
-  try {
-    const constant = decode<T>(value);
-    return constant?.type.toString() === type ? constant.data : undefined;
-  } catch {
-    return;
   }
 }
 

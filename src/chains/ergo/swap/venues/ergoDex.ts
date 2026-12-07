@@ -1,9 +1,8 @@
 import type { Amount, Box } from "@fleet-sdk/common";
 import { OutputBuilder, SAFE_MIN_BOX_VALUE, type FleetPlugin } from "@fleet-sdk/core";
-import { parse } from "@fleet-sdk/serializer";
 import { ERGODEX_N2T_POOL_TREE, parseErgoDexPool } from "@/chains/ergo/dexPools";
 import { curveFor, curveImpact, curveIn, curveOut } from "./curve";
-import { poolVenue, type PoolSwap, type SwapDirection } from "./pool";
+import { poolVenue, register, type PoolSwap, type SwapDirection } from "./pool";
 import type { SwapVenue } from "../venue";
 
 export const FEE_DENOM = 1000n;
@@ -24,8 +23,8 @@ export function parseN2TPool(box: Box<Amount>): ErgoDexPool | undefined {
   const reserves = parseErgoDexPool(box);
   if (!reserves || reserves.nanoErgs <= MIN_STORAGE_RENT) return;
 
-  const feeNum = parse<unknown>(box.additionalRegisters.R4 ?? "", "safe");
-  if (typeof feeNum !== "number" || feeNum <= 0 || feeNum > Number(FEE_DENOM)) return;
+  const feeNum = register<number>(box.additionalRegisters.R4, "SInt");
+  if (feeNum === undefined || feeNum <= 0 || feeNum > Number(FEE_DENOM)) return;
 
   return { box, ...reserves, feeNum: BigInt(feeNum) };
 }
@@ -70,7 +69,7 @@ export function quoteSwapInput(
   return amountIn;
 }
 
-/** Spends the pool directly, as `ErgPool.plugin` does: its successor must be the first output. */
+/** Spends the pool directly */
 export function ErgoDexSwapPlugin(pool: ErgoDexPool, swap: PoolSwap): FleetPlugin {
   const { direction, amountIn, amountOut, recipient } = swap;
   const toErg = direction === "tokenToErg";

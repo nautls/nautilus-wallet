@@ -7,6 +7,7 @@ import {
   TransactionBuilder
 } from "@fleet-sdk/core";
 import { MockChain } from "@fleet-sdk/mock-chain";
+import { SInt, SShort } from "@fleet-sdk/serializer";
 import { describe, expect, it } from "vitest";
 import {
   ErgoDexSwapPlugin,
@@ -104,6 +105,12 @@ describe("parseN2TPool", () => {
     // the same template with a different storage rent constant
     const tree = ERGODEX_N2T_POOL_TREE.replace("0580dac409", "0500");
     expect(parseN2TPool({ ...poolBox, ergoTree: tree })).toBeUndefined();
+  });
+
+  it("reads the fee as the contract does, as an SInt", () => {
+    const withFee = (R4: string) => ({ ...poolBox, additionalRegisters: { R4 } });
+    expect(parseN2TPool(withFee(SInt(995).toHex()))?.feeNum).toBe(995n);
+    expect(parseN2TPool(withFee(SShort(995).toHex()))).toBeUndefined();
   });
 
   it("accepts only the pool tree whose constants the quotes assume", () => {
