@@ -389,51 +389,25 @@ function udec(amount: BigNumber, decimals: number): bigint {
 <template>
   <div class="flex h-full min-h-0 flex-col">
     <div class="flex min-h-0 grow flex-col gap-4 overflow-y-auto p-4">
-      <div class="flex flex-col gap-1.5">
-        <AssetSwapPair
-          v-model:from-amount="fromAmount"
-          v-model:from-asset="fromAsset"
-          v-model:to-amount="toAmount"
-          v-model:to-asset="toAsset"
-          id-prefix="swap"
-          :from-assets="fromAssets"
-          :to-assets="toAssets"
-          :from-reserved-amount="isErg(fromTokenId) ? reservedErgAmount : undefined"
-          :can-flip="canFlip"
-          :loading="loading"
-          :invalid-field="error?.field"
-          :error-id="ERROR_ID"
-          @flip="flip"
-        />
-
-        <p
-          v-if="error"
-          :id="ERROR_ID"
-          role="alert"
-          data-form-error
-          class="text-destructive flex items-start gap-1.5 text-xs leading-4"
-        >
-          <CircleAlertIcon class="size-3.5 shrink-0 translate-y-px" aria-hidden="true" />
-          {{ error.message }}
-        </p>
-      </div>
+      <AssetSwapPair
+        v-model:from-amount="fromAmount"
+        v-model:from-asset="fromAsset"
+        v-model:to-amount="toAmount"
+        v-model:to-asset="toAsset"
+        id-prefix="swap"
+        :from-assets="fromAssets"
+        :to-assets="toAssets"
+        :from-reserved-amount="isErg(fromTokenId) ? reservedErgAmount : undefined"
+        :can-flip="canFlip"
+        :loading="loading"
+        :invalid-field="error?.field"
+        :error-id="ERROR_ID"
+        @flip="flip"
+      />
 
       <!-- kept without a route, so a network fee that blocks every route can be lowered -->
       <div v-if="request && !loading" data-swap-summary class="-mt-1 flex flex-col gap-2 text-xs">
-        <div
-          v-if="isLargeDifference"
-          data-swap-impact-warning
-          class="text-destructive bg-destructive/10 flex items-center gap-1.5 rounded-md px-2.5 py-2 font-medium"
-        >
-          <TriangleAlertIcon class="size-3.5 shrink-0" aria-hidden="true" />
-          {{
-            t("swap.largePriceDifference", {
-              percent: format.number.percent(difference ?? 0)
-            })
-          }}
-        </div>
-
-        <p v-if="rate" class="flex min-w-0 items-center gap-1.5 px-2 tabular-nums">
+        <p v-if="rate" class="flex min-w-0 items-center justify-between gap-4 px-2 tabular-nums">
           <span data-swap-rate class="truncate">
             {{
               format.number.namedCurrency(1, format.asset.name(fromAsset)) +
@@ -442,7 +416,6 @@ function udec(amount: BigNumber, decimals: number): bigint {
             }}
           </span>
           <template v-if="route">
-            <span class="bg-muted-foreground size-0.5 shrink-0 rounded-full" aria-hidden="true" />
             <Popover v-if="hasRouteDetails">
               <PopoverTrigger
                 data-swap-route
@@ -454,7 +427,7 @@ function udec(amount: BigNumber, decimals: number): bigint {
               <PopoverContent
                 data-swap-route-details
                 side="bottom"
-                align="start"
+                align="end"
                 :collision-padding="16"
                 class="w-64 p-0 text-xs"
               >
@@ -645,6 +618,24 @@ function udec(amount: BigNumber, decimals: number): bigint {
     </div>
 
     <ActionFooter>
+      <p
+        v-if="error"
+        :id="ERROR_ID"
+        role="alert"
+        data-form-error
+        class="text-destructive flex items-start gap-1.5 text-xs leading-4"
+      >
+        <CircleAlertIcon class="size-3.5 shrink-0 translate-y-px" aria-hidden="true" />
+        {{ error.message }}
+      </p>
+      <p
+        v-else-if="isLargeDifference"
+        data-swap-impact-warning
+        class="text-warning-text flex items-start gap-1.5 text-xs leading-4"
+      >
+        <TriangleAlertIcon class="size-3.5 shrink-0 translate-y-px" aria-hidden="true" />
+        {{ t("swap.largePriceDifference", { percent: format.number.percent(difference ?? 0) }) }}
+      </p>
       <TxActionButton
         id="swap-submit"
         :disabled="!route || !!error"
