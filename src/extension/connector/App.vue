@@ -14,7 +14,7 @@ const currentWalletItem = computed(() => app.wallets.find((w) => w.id === wallet
 
 <template>
   <div
-    class="bg-background flex h-dvh min-w-90 flex-col overflow-hidden text-sm md:mx-auto md:w-4/12 md:shadow-lg"
+    class="bg-background fixed inset-0 flex min-w-90 flex-col overflow-hidden text-sm md:mx-auto md:w-4/12 md:shadow-lg"
   >
     <div
       class="bg-header flex shrink-0 flex-row items-center gap-4 px-4 py-3"
