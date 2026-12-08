@@ -574,6 +574,11 @@ test("a token fee funds the recipient boxes of a wallet without spare ERG", asyn
   await expect(adjustFee).toHaveText(/11\.9$/);
 
   await page.getByRole("button", { name: "Send", exact: true }).click();
+  // the Babel box tops up the recipient boxes too, and is still taken as paying the fee
+  const fee = reviewDrawer(page).locator("[data-network-fee]");
+  await expect(fee).toContainText("TestToken");
+  await expect(fee).toContainText("11.9");
+  await expect(reviewDrawer(page).getByText("Babel Fee contract")).toHaveCount(0);
   await signInDrawer(popup, WALLET_A.password);
   await expect(popup.toast("Transaction sent")).toBeVisible();
 

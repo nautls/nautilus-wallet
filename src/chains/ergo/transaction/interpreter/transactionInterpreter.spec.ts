@@ -2,6 +2,8 @@ import { buildBabelContract } from "@fleet-sdk/babel-fees-plugin";
 import { EIP12UnsignedInput, EIP12UnsignedTransaction } from "@fleet-sdk/common";
 import { describe, expect, it } from "vitest";
 import { ErgoAddress } from "@fleet-sdk/core";
+import { hex } from "@fleet-sdk/crypto";
+import { SGroupElement, SLong, SSigmaProp } from "@fleet-sdk/serializer";
 import {
   ERG_DECIMALS,
   ERG_TOKEN_ID,
@@ -35,6 +37,19 @@ function input(ergoTree: string, value: bigint, assets: Assets = {}): EIP12Unsig
     transactionId: boxId,
     index: 0,
     extension: {}
+  };
+}
+
+const BABEL_TREE = buildBabelContract(TOKEN_A);
+const BABEL_OWNER = SSigmaProp(
+  SGroupElement(hex.decode("0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798"))
+).toHex();
+
+/** A Babel box selling ERG for TOKEN_A at `price` nanoERG per token. */
+function babelInput(value: bigint, price: bigint): EIP12UnsignedInput {
+  return {
+    ...input(BABEL_TREE, value),
+    additionalRegisters: { R4: BABEL_OWNER, R5: SLong(price).toHex() }
   };
 }
 
@@ -294,17 +309,16 @@ describe("TransactionInterpreter", () => {
   });
 
   it("should list the tokens paid to Babel boxes as the fee", () => {
-    const babelTree = buildBabelContract(TOKEN_A);
     const tx = interpret(
       [
-        input(babelTree, 5_000_000_000n),
-        input(babelTree, 5_000_000_000n),
+        babelInput(5_000_000_000n, 250_000n),
+        babelInput(5_000_000_000n, 250_000n),
         input(OWN_TREE, 1_000_000_000n, { [TOKEN_A]: 10n })
       ],
       [
         output(OTHER_TREE, 1_000_000_000n),
-        output(babelTree, 4_000_000_000n, { [TOKEN_A]: 6n }),
-        output(babelTree, 4_999_000_000n, { [TOKEN_A]: 4n })
+        output(BABEL_TREE, 4_998_500_000n, { [TOKEN_A]: 6n }),
+        output(BABEL_TREE, 4_999_000_000n, { [TOKEN_A]: 4n })
       ]
     );
 
@@ -313,10 +327,9 @@ describe("TransactionInterpreter", () => {
   });
 
   it("should show ERG put into a Babel box like any other contract", () => {
-    const babelTree = buildBabelContract(TOKEN_A);
     const tx = interpret(
-      [input(babelTree, 5_000_000_000n), input(OWN_TREE, 3_000_000_000n, { [TOKEN_A]: 10n })],
-      [output(babelTree, 7_000_000_000n, { [TOKEN_A]: 10n }), output(OWN_TREE, 998_900_000n)]
+      [babelInput(5_000_000_000n, 1_000_000n), input(OWN_TREE, 3_000_000_000n, { [TOKEN_A]: 10n })],
+      [output(BABEL_TREE, 7_000_000_000n, { [TOKEN_A]: 10n }), output(OWN_TREE, 998_900_000n)]
     );
 
     const babel = tx.sending.find((o) => o.knownContract === "babelFee");
@@ -354,12 +367,11 @@ describe("TransactionInterpreter", () => {
 
   it("should not take a fee paid with Babel boxes as a contract for the service fee", () => {
     const serviceTree = ErgoAddress.decode(SERVICE_FEE_ADDRESS).ergoTree;
-    const babelTree = buildBabelContract(TOKEN_A);
     const tx = interpret(
-      [input(babelTree, 5_000_000_000n), input(OWN_TREE, 1_000_000_000n, { [TOKEN_A]: 10n })],
+      [babelInput(5_000_000_000n, 110_000n), input(OWN_TREE, 1_000_000_000n, { [TOKEN_A]: 10n })],
       [
         output(serviceTree, 9_000_000n),
-        output(babelTree, 4_998_900_000n, { [TOKEN_A]: 10n }),
+        output(BABEL_TREE, 4_998_900_000n, { [TOKEN_A]: 10n }),
         output(OWN_TREE, 991_000_000n)
       ]
     );
@@ -451,10 +463,9 @@ describe("TransactionInterpreter", () => {
   });
 
   it("should not show change as sent when sending to an own address with a Babel fee", () => {
-    const babelTree = buildBabelContract(TOKEN_A);
     const tx = interpret(
-      [input(babelTree, 5_000_000_000n), input(OWN_TREE, 3_000_000_000n, { [TOKEN_A]: 10n })],
-      [output(OWN_TREE, 1_000_000_000n), output(babelTree, 4_998_900_000n, { [TOKEN_A]: 2n })],
+      [babelInput(5_000_000_000n, 550_000n), input(OWN_TREE, 3_000_000_000n, { [TOKEN_A]: 10n })],
+      [output(OWN_TREE, 1_000_000_000n), output(BABEL_TREE, 4_998_900_000n, { [TOKEN_A]: 2n })],
       { changeAfterFee: [output(OWN_TREE, 2_000_000_000n, { [TOKEN_A]: 8n })] }
     );
 
@@ -463,18 +474,64 @@ describe("TransactionInterpreter", () => {
     expect(amounts(tx.feeAssets)).toEqual({ [TOKEN_A]: "2" });
   });
 
-  it("should list the ERG Babel boxes don't cover in the fee", () => {
-    const babelTree = buildBabelContract(TOKEN_A);
+  it("should list the ERG Babel boxes release on top of the fee as part of the fee swap", () => {
     const tx = interpret(
-      [input(babelTree, 5_000_000_000n), input(OWN_TREE, 3_000_000_000n, { [TOKEN_A]: 10n })],
+      [babelInput(5_000_000_000n, 1_000_000n), input(OWN_TREE, 3_000_000_000n, { [TOKEN_A]: 3n })],
       [
-        output(OTHER_TREE, 1_000_000_000n),
-        output(babelTree, 4_999_000_000n, { [TOKEN_A]: 1n }),
-        output(OWN_TREE, 1_001_000_000n, { [TOKEN_A]: 9n })
+        output(OTHER_TREE, 3_000_000_000n, { [TOKEN_A]: 1n }),
+        output(BABEL_TREE, 4_998_000_000n, { [TOKEN_A]: 2n })
       ],
-      { fee: 1_000_000_000n }
+      { changeAfterFee: [output(OWN_TREE, 900_000n)] }
     );
 
-    expect(amounts(tx.feeAssets)).toEqual({ [ERG_TOKEN_ID]: "0.999", [TOKEN_A]: "1" });
+    expect(tx.sending.map((o) => o.receiver)).toEqual([addressFromErgoTree(OTHER_TREE)]);
+    expect(amounts(tx.feeAssets)).toEqual({ [TOKEN_A]: "2" });
+  });
+
+  it("should show a Babel box that doesn't cover the fee as a swap", () => {
+    const tx = interpret(
+      [babelInput(5_000_000_000n, 1n), input(OWN_TREE, 3_000_000_000n, { [TOKEN_A]: 5_000n })],
+      [
+        output(OTHER_TREE, 1_000_000_000n),
+        output(BABEL_TREE, 4_999_995_100n, { [TOKEN_A]: 4_900n }),
+        output(OWN_TREE, 1_998_900_000n, { [TOKEN_A]: 100n })
+      ]
+    );
+
+    const babel = tx.sending.find((o) => o.knownContract === "babelFee");
+    expect(babel?.contractFlow).toBe("swap");
+    expect(amounts(tx.feeAssets)).toEqual({ [ERG_TOKEN_ID]: "0.0011" });
+  });
+
+  it("should show a Babel box paid more tokens than its price asks as a swap", () => {
+    const tx = interpret(
+      [
+        babelInput(5_000_000_000n, 1_000_000n),
+        input(OWN_TREE, 3_000_000_000n, { [TOKEN_A]: 5_000n })
+      ],
+      [
+        output(OTHER_TREE, 3_000_000_000n),
+        output(BABEL_TREE, 4_998_900_000n, { [TOKEN_A]: 4_900n }),
+        output(OWN_TREE, 1_000_000n, { [TOKEN_A]: 100n })
+      ]
+    );
+
+    expect(tx.sending.find((o) => o.knownContract === "babelFee")?.contractFlow).toBe("swap");
+    expect(amounts(tx.feeAssets)).toEqual({ [ERG_TOKEN_ID]: "0.0011" });
+  });
+
+  it("should show a Babel box taking a token other than its own as a swap", () => {
+    const tx = interpret(
+      [
+        babelInput(5_000_000_000n, 550_000n),
+        input(OWN_TREE, 3_000_000_000n, { [TOKEN_A]: 2n, [TOKEN_B]: 7n })
+      ],
+      [
+        output(OTHER_TREE, 3_000_000_000n),
+        output(BABEL_TREE, 4_998_900_000n, { [TOKEN_A]: 2n, [TOKEN_B]: 7n })
+      ]
+    );
+
+    expect(tx.sending.find((o) => o.knownContract === "babelFee")?.contractFlow).toBe("swap");
   });
 });

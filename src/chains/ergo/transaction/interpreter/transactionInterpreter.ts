@@ -1,4 +1,9 @@
-import { isValidBabelContract } from "@fleet-sdk/babel-fees-plugin";
+import {
+  extractTokenIdFromBabelContract,
+  getTokenPrice,
+  isValidBabelBox,
+  isValidBabelContract
+} from "@fleet-sdk/babel-fees-plugin";
 import {
   type BoxSummary,
   EIP12UnsignedInput,
@@ -12,7 +17,6 @@ import {
 import { ErgoAddress } from "@fleet-sdk/core";
 import { groupBy } from "es-toolkit";
 import { type BigNumber, bn, decimalize, sumBy } from "@/common/bigNumber";
-import { isErg } from "@/common/utils";
 import {
   ERG_TOKEN_ID,
   MAINNET_MINER_FEE_TREE,
@@ -75,9 +79,7 @@ export class TransactionInterpreter {
     );
 
     this._contractChanges = this._findContractChanges(isOwnErgoTree);
-    this._babelFeeTrees = new Set(
-      [...this._contractChanges].filter(([tree, c]) => isBabelFeePayment(tree, c)).map(([t]) => t)
-    );
+    this._babelFeeTrees = this._findBabelFeeTrees();
 
     const showsNothing =
       isEmpty(this._receivingBoxes) &&
@@ -195,16 +197,6 @@ export class TransactionInterpreter {
     );
     if (isEmpty(paid)) return this._feeBox ? this._interpret(this._feeBox).assets : [];
 
-    // ERG the Babel boxes don't cover is paid by the wallet itself
-    const ofBabel = (box: { ergoTree: string }) => this._babelFeeTrees.has(box.ergoTree);
-    const released =
-      utxoSum(this._tx.inputs.filter(ofBabel)).nanoErgs -
-      utxoSum(this._tx.outputs.filter(ofBabel)).nanoErgs;
-    const uncovered = BigInt(this._feeBox?.value ?? 0) - released;
-    if (uncovered > 0n) {
-      paid.unshift(mapToken({ tokenId: ERG_TOKEN_ID, amount: uncovered }, this._metadata));
-    }
-
     return mergeAssets(paid);
   }
 
@@ -232,12 +224,40 @@ export class TransactionInterpreter {
     return changes;
   }
 
-  private _contractChange(ergoTree: string): ContractChange {
+  /**
+   * Babel boxes are taken as paying the fee only when, together, they release at least the
+   * fee (more tops up change to the minimum box value), and each takes only its own token, no
+   * more of it than its price asks. Anyone can deploy a Babel box, so anything else is shown
+   * as a swap with its address.
+   */
+  private _findBabelFeeTrees(): Set<string> {
+    const trees = new Set<string>();
+    let released = 0n;
+    for (const tree of this._contractChanges.keys()) {
+      if (!isValidBabelContract(tree)) continue;
+
+      const spent = this._tx.inputs.filter((input) => input.ergoTree === tree);
+      const diff = this._treeDiff(tree);
+      if (!isBabelFeePayment(tree, diff, spent)) continue;
+
+      trees.add(tree);
+      released -= diff.nanoErgs;
+    }
+
+    return released >= BigInt(this._feeBox?.value ?? 0) ? trees : new Set();
+  }
+
+  /** What a tree's outputs hold over its inputs. */
+  private _treeDiff(ergoTree: string): BoxSummary {
     const ofTree = (b: { ergoTree: string }) => b.ergoTree === ergoTree;
-    const diff = utxoDiff(
+    return utxoDiff(
       utxoSum(this._tx.outputs.filter(ofTree)),
       utxoSum(this._tx.inputs.filter(ofTree))
     );
+  }
+
+  private _contractChange(ergoTree: string): ContractChange {
+    const diff = this._treeDiff(ergoTree);
     const { increased, decreased } = splitDiff(diff, this._metadata, this._minted);
 
     const flow =
@@ -337,13 +357,23 @@ export class TransactionInterpreter {
  * A Babel box that only takes tokens and releases ERG is paying the fee. Anything else, such
  * as ERG put into it, is shown like any other contract, so no value moves out of sight.
  */
-function isBabelFeePayment(ergoTree: string, change: ContractChange): boolean {
-  if (!isValidBabelContract(ergoTree) || change.flow !== "swap") return false;
+function isBabelFeePayment(
+  ergoTree: string,
+  diff: BoxSummary,
+  spent: EIP12UnsignedInput[]
+): boolean {
+  if (diff.nanoErgs >= 0n || diff.tokens.length !== 1) return false;
 
-  return (
-    change.gained.every((asset) => !isErg(asset.tokenId)) &&
-    change.released.every((asset) => isErg(asset.tokenId))
-  );
+  const [paid] = diff.tokens;
+  if (paid.tokenId !== extractTokenIdFromBabelContract(ergoTree) || paid.amount <= 0n) {
+    return false;
+  }
+
+  const boxes = spent.filter((box) => isValidBabelBox(box));
+  if (boxes.length !== spent.length || isEmpty(boxes)) return false;
+
+  const lowestPrice = boxes.map(getTokenPrice).reduce((a, b) => (b < a ? b : a));
+  return paid.amount * lowestPrice <= -diff.nanoErgs;
 }
 
 /**
