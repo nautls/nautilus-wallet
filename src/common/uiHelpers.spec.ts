@@ -6,10 +6,12 @@ const mocks = vi.hoisted(() => ({
     runtime: { getURL: (path: string) => `ext://${path}`, getPlatformInfo: vi.fn() },
     tabs: { create: vi.fn() },
     windows: undefined as { create: ReturnType<typeof vi.fn> } | undefined
-  }
+  },
+  getSettings: vi.fn()
 }));
 
 vi.mock("./browser", () => ({ browser: mocks.browser }));
+vi.mock("@/extension/background/settings", () => ({ getSettings: mocks.getSettings }));
 
 const url = expect.stringMatching(/\/connector\/index\.html$/);
 
@@ -21,6 +23,7 @@ describe("createWindow", () => {
     mocks.browser.windows = { create: createPopup };
     mocks.browser.tabs.create.mockReset().mockResolvedValue({ id: 2 });
     mocks.browser.runtime.getPlatformInfo.mockReset().mockResolvedValue({ os: "mac" });
+    mocks.getSettings.mockReset().mockResolvedValue({ colorMode: "auto" });
   });
 
   it("should open a popup window on desktop", async () => {
@@ -44,5 +47,16 @@ describe("createWindow", () => {
 
     await expect(createWindow()).resolves.toEqual({ kind: "tab", id: 2 });
     expect(mocks.browser.tabs.create).toHaveBeenCalledExactlyOnceWith({ url, active: true });
+  });
+
+  it("should tag the url with an explicit color mode", async () => {
+    mocks.getSettings.mockResolvedValue({ colorMode: "dark" });
+
+    await createWindow();
+    expect(createPopup).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        url: expect.stringMatching(/\/connector\/index\.html\?colorMode=dark$/)
+      })
+    );
   });
 });

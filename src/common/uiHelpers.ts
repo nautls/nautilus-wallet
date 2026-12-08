@@ -1,5 +1,5 @@
 import { isDefined } from "@fleet-sdk/common";
-import { EXT_ENTRY_ROOT } from "../constants/extension";
+import { pageUrl } from "../extension/background/colorMode";
 import { browser } from "./browser";
 
 const POPUP_SIZE = { width: 365, height: 660 };
@@ -22,7 +22,7 @@ export type ConnectorWindow = { kind: "window" | "tab"; id?: number };
 export async function createWindow(tabId?: number): Promise<ConnectorWindow> {
   if (!browser) throw Error("Browser API is not available");
 
-  const url = browser.runtime.getURL(`${EXT_ENTRY_ROOT}/connector/index.html`);
+  const url = browser.runtime.getURL(await pageUrl("connector"));
   const { os } = await browser.runtime.getPlatformInfo();
   // Android browsers may expose `windows.create` without supporting popup windows
   const useTab = os === "android" || !browser.windows?.create;

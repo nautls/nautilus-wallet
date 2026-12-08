@@ -2,15 +2,14 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import type { TestWallet } from "../fixtures/wallets";
 import { toast } from "./common";
 
-export type NavItem = "assets" | "history" | "receive" | "send" | "swap" | "dapps";
+export type NavItem = "assets" | "history" | "receive" | "send" | "swap";
 
 const NAV_PATHS: Record<NavItem, string> = {
   assets: "#/",
   history: "#/history",
   receive: "#/receive",
   send: "#/send",
-  swap: "#/swap",
-  dapps: "#/dapps"
+  swap: "#/swap"
 };
 
 /**
@@ -48,22 +47,45 @@ export class Popup {
     await expect(this.page.locator("[data-slot=popover-content]")).toBeVisible();
   }
 
-  /** Send and receive are buttons on the assets screen; the rest are tab bar items. */
+  /** Home and activity are header links; send, swap and receive are buttons on the home screen. */
   navLink(item: NavItem): Locator {
-    if (item === "send" || item === "receive") return this.page.locator(`#assets-${item}`);
+    if (item === "send" || item === "swap" || item === "receive") {
+      return this.page.locator(`#home-${item}`);
+    }
     return this.page.locator(`a[data-nav="${NAV_PATHS[item].slice(1)}"]`);
   }
 
   async navigate(item: NavItem) {
-    if (item === "send" || item === "receive") await this.navLink("assets").click();
+    if (item === "send" || item === "swap" || item === "receive") {
+      await this.navLink("assets").click();
+    }
     await this.navLink(item).click();
     await expect(this.page).toHaveURL(new RegExp(`${escape(NAV_PATHS[item])}$`));
   }
 
-  /** Opens the wallet switcher popover and selects a menu entry. */
-  async menu(entry: "New wallet" | "Settings" | "About") {
-    await this.openWalletSwitcher();
-    await this.page.getByRole("option", { name: entry }).click();
+  /** Opens the app menu, the "…" button in the header. */
+  async openAppMenu() {
+    await this.page.locator("[data-app-menu]").click();
+    await expect(this.page.getByRole("menu")).toBeVisible();
+  }
+
+  /** Hides or shows balances from the app menu. */
+  async toggleBalances() {
+    await this.openAppMenu();
+    await this.page.locator("#toggle-balances").click();
+    await expect(this.page.getByRole("menu")).toBeHidden();
+  }
+
+  /** Selects an entry of the app menu, or "Add wallet" from the wallet switcher. */
+  async menu(entry: "Add wallet" | "Settings" | "About Nautilus") {
+    if (entry === "Add wallet") {
+      await this.openWalletSwitcher();
+      await this.page.getByRole("option", { name: entry }).click();
+      return;
+    }
+
+    await this.openAppMenu();
+    await this.page.getByRole("menuitem", { name: entry }).click();
   }
 
   async switchWallet(name: string) {

@@ -4,9 +4,18 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { isEmpty } from "@fleet-sdk/common";
 import { mergeRegles, useRegle } from "@regle/core";
 import { required, withMessage } from "@regle/rules";
-import { CheckCheckIcon, UserPlusIcon, XIcon } from "@lucide/vue";
+import {
+  CheckCheckIcon,
+  EyeOffIcon,
+  FlameIcon,
+  ShieldAlertIcon,
+  UserPlusIcon,
+  XIcon
+} from "@lucide/vue";
 import { useI18n } from "vue-i18n";
 import { useRoute } from "vue-router";
+import { useAppStore } from "@/stores/appStore";
+import { useAssetsStore } from "@/stores/assetsStore";
 import { AssetBalance, useWalletStore } from "@/stores/walletStore";
 import { AssetInput, AssetSelect } from "@/components/asset";
 import ActionFooter from "@/components/ActionFooter.vue";
@@ -30,7 +39,7 @@ import {
   SAFE_MAX_CHANGE_TOKEN_LIMIT,
   TxRecipient
 } from "@/chains/ergo/transaction/builder";
-import { type BigNumber, bn, decimalize } from "@/common/bigNumber";
+import { BigNumber, bn, decimalize } from "@/common/bigNumber";
 import { isErg } from "@/common/utils";
 import { useTxReady } from "@/composables/useWalletBoxes";
 import { useProgrammaticDialog } from "@/composables/useProgrammaticDialog";
@@ -41,11 +50,17 @@ import { FeeSettings } from "@/types/internal";
 type Recipient = TxRecipient & { id: number; resolution?: NameResolution };
 type AddressInputInstance = { resolve(): Promise<void> };
 type AssetSelectInstance = { close(): void; clearSearch(): void };
+type BlacklistName = "scam" | "nsfw";
+
+const BLACKLISTS: BlacklistName[] = ["scam", "nsfw"];
+const BLACKLIST_ICONS = { scam: ShieldAlertIcon, nsfw: EyeOffIcon };
 
 const INITIAL_FEE_VAL = decimalize(bn(SAFE_MIN_FEE_VALUE), ERG_DECIMALS);
 const MIN_BOX_VAL = decimalize(bn(MIN_BOX_VALUE), ERG_DECIMALS);
 
 const wallet = useWalletStore();
+const assets = useAssetsStore();
+const app = useAppStore();
 const route = useRoute();
 
 const { t } = useI18n();
@@ -65,11 +80,15 @@ const { r$ } = useRegle(
   { recipients },
   {
     recipients: {
-      $each: {
+      $each: (item) => ({
         assets: {
-          required: withMessage(required, () => t("transaction.send.noSelectedAssetsError"))
+          required: withMessage(required, () =>
+            item.value.burn
+              ? t("transaction.send.noSelectedTokensToBurnError")
+              : t("transaction.send.noSelectedAssetsError")
+          )
         }
-      }
+      })
     }
   },
   { autoDirty: false }
@@ -97,6 +116,10 @@ const selectedTotals = computed(() => {
 
   return totals;
 });
+
+const addressRecipients = computed(() => recipients.value.filter((r) => !r.burn));
+const burnRow = computed(() => recipients.value.find((r) => r.burn));
+const isBurnOnly = computed(() => isEmpty(addressRecipients.value));
 
 const unselected = computed(() =>
   wallet.balance.filter((asset) => !selectedTotals.value.has(asset.tokenId))
@@ -146,7 +169,7 @@ const changeValue = computed(() =>
 const feeFundedBoxesValue = computed(() => {
   if (isFeeInErg.value) return bn(0);
 
-  return recipients.value
+  return addressRecipients.value
     .filter((r) => !r.assets.some((a) => isErg(a.asset.tokenId) && a.amount?.gt(0)))
     .reduce(
       (total, r) => total.plus(estimateRecipientBoxValue({ ...r, address: addressOf(r) })),
@@ -162,12 +185,14 @@ watch(
 );
 
 watch(
-  () => recipients.value.map((r) => r.assets.length),
-  (lengths, oldLengths) => {
-    if (lengths.length !== oldLengths.length) return;
-
-    lengths.forEach((length, i) => {
-      if (length !== oldLengths[i]) r$.recipients.$each[i]?.assets.$touch();
+  () => recipients.value.map((r) => ({ id: r.id, length: r.assets.length })),
+  (rows, oldRows) => {
+    const oldLengths = new Map(oldRows.map((row) => [row.id, row.length]));
+    rows.forEach((row, i) => {
+      const oldLength = oldLengths.get(row.id);
+      if (oldLength !== undefined && oldLength !== row.length) {
+        r$.recipients.$each[i]?.assets.$touch();
+      }
     });
   }
 );
@@ -181,10 +206,31 @@ function createRecipient(address = ""): Recipient {
 
 async function addRecipient() {
   const recipient = createRecipient();
-  recipients.value.push(recipient);
+  // the burn row stays last
+  const burnIndex = recipients.value.findIndex((r) => r.burn);
+  recipients.value.splice(burnIndex === -1 ? recipients.value.length : burnIndex, 0, recipient);
 
   await nextTick();
-  document.getElementById(`recipient-${recipients.value.length - 1}`)?.focus();
+  document.getElementById(`recipient-${addressRecipients.value.length - 1}`)?.focus();
+}
+
+function addBurnRow() {
+  const burn: Recipient = { id: nextRecipientId++, address: "", assets: [], burn: true };
+  const [only, ...others] = recipients.value;
+  if (only && isEmpty(others) && isPristine(only)) {
+    removeRecipient(only.id);
+  }
+
+  recipients.value.push(burn);
+}
+
+function isPristine(recipient: Recipient): boolean {
+  return !recipient.address && recipient.assets.every((a) => !a.amount || a.amount.isZero());
+}
+
+/** Position among the recipients with an address, which number them and their fields. */
+function addressIndexOf(recipient: Recipient): number {
+  return addressRecipients.value.indexOf(recipient);
 }
 
 function removeRecipient(id: number) {
@@ -197,7 +243,44 @@ function removeRecipient(id: number) {
 
 function availableFor(recipient: Recipient): AssetBalance[] {
   const selectedIds = new Set(recipient.assets.map((a) => a.asset.tokenId));
-  return wallet.balance.filter((asset) => !selectedIds.has(asset.tokenId));
+  return wallet.balance.filter(
+    (asset) => !selectedIds.has(asset.tokenId) && !(recipient.burn && isErg(asset.tokenId))
+  );
+}
+
+/**
+ * Held tokens flagged by each blacklist and not yet in the burn row, including the ones hidden
+ * from the wallet. Lists without such tokens are kept to be shown as disabled.
+ */
+const blacklisted = computed(() => {
+  const selectedIds = new Set(burnRow.value?.assets.map((a) => a.asset.tokenId));
+  const held = wallet.unfilteredBalance.filter(
+    (asset) => !isErg(asset.tokenId) && asset.balance.gt(0) && !selectedIds.has(asset.tokenId)
+  );
+
+  return BLACKLISTS.map((list) => {
+    const ids = new Set(assets.blacklists[list]);
+    return { list, tokens: held.filter((asset) => ids.has(asset.tokenId)) };
+  });
+});
+
+/** Adds every given token to the burn row, at their full available balances. */
+async function addBlacklisted(recipient: Recipient, added: AssetBalance[]) {
+  const selector = assetSelectors.get(recipient.id);
+  selector?.close();
+  selector?.clearSearch();
+  recipient.assets.push(...added.map((asset) => ({ asset })));
+
+  // amount inputs only pick model changes up once they are mounted
+  await nextTick();
+  for (const item of recipient.assets) {
+    if (added.some((asset) => asset.tokenId === item.asset.tokenId)) {
+      const reserved = getReserveAmountFor(recipient, item.asset.tokenId);
+      item.amount = reserved
+        ? BigNumber.max(item.asset.balance.minus(reserved), 0)
+        : item.asset.balance;
+    }
+  }
 }
 
 function getReserveAmountFor(recipient: Recipient, tokenId: string): BigNumber | undefined {
@@ -252,11 +335,15 @@ async function sendTransaction() {
   if (!valid) return scrollToErrorElement();
 
   // a name edited while the others were resolving has no address yet
-  const outputs = recipients.value.map((r) => ({ address: addressOf(r), assets: r.assets }));
-  if (!outputs.every((output) => validateAddress(output.address))) return;
+  const outputs = recipients.value.map((r) => ({
+    address: r.burn ? "" : addressOf(r),
+    assets: r.assets,
+    burn: r.burn
+  }));
+  if (!outputs.every((output) => output.burn || validateAddress(output.address))) return;
 
   openTransactionSignDialog({
-    resolutions: recipients.value.flatMap((r) => r.resolution ?? []),
+    resolutions: addressRecipients.value.flatMap((r) => r.resolution ?? []),
     transactionBuilder: async () =>
       createP2PTransaction({
         recipients: outputs,
@@ -279,6 +366,7 @@ function needsChangeFor(asset: AssetBalance): boolean {
 }
 
 function setErgAsSelected(recipient: Recipient): void {
+  if (recipient.burn) return;
   if (!isFeeInErg.value && !isEmpty(recipient.assets)) return;
 
   const isErgSelected = recipient.assets.find((a) => isErg(a.asset.tokenId));
@@ -291,6 +379,11 @@ function setErgAsSelected(recipient: Recipient): void {
 }
 
 function add(recipient: Recipient, asset: AssetBalance) {
+  if (recipient.burn) {
+    recipient.assets.push({ asset });
+    return;
+  }
+
   removeDisposableSelections(recipient);
   recipient.assets.push({ asset });
 
@@ -358,20 +451,40 @@ function isFeeAsset(tokenId: string): boolean {
       <Card
         v-for="(recipient, index) in recipients"
         :key="recipient.id"
-        :data-recipient="index"
+        :data-recipient="recipient.burn ? undefined : addressIndexOf(recipient)"
+        :data-burn="recipient.burn ? '' : undefined"
         class="px-4"
       >
+        <div v-if="recipient.burn" class="flex h-5 items-center justify-between">
+          <Label class="gap-1.5"
+            ><FlameIcon class="size-4" />{{ t("transaction.send.burnRow") }}</Label
+          >
+          <Button
+            v-if="recipients.length > 1"
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            class="text-muted-foreground hover:text-foreground -mr-1"
+            data-remove-burn
+            :aria-label="t('transaction.send.removeBurnRow')"
+            @click="removeRecipient(recipient.id)"
+          >
+            <XIcon />
+          </Button>
+        </div>
+
         <AddressInput
-          :id="`recipient-${index}`"
+          v-else
+          :id="`recipient-${addressIndexOf(recipient)}`"
           :ref="(el) => setAddressInput(recipient.id, el)"
           v-model="recipient.address"
           v-model:resolution="recipient.resolution"
           :readonly="submitting"
         >
           <div class="flex h-5 items-center justify-between">
-            <Label :for="`recipient-${index}`">{{
-              recipients.length > 1
-                ? t("transaction.send.recipientN", { n: index + 1 })
+            <Label :for="`recipient-${addressIndexOf(recipient)}`">{{
+              addressRecipients.length > 1
+                ? t("transaction.send.recipientN", { n: addressIndexOf(recipient) + 1 })
                 : t("transaction.send.recipient")
             }}</Label>
             <Button
@@ -380,7 +493,7 @@ function isFeeAsset(tokenId: string): boolean {
               variant="ghost"
               size="icon-xs"
               class="text-muted-foreground hover:text-foreground -mr-1"
-              :data-remove-recipient="index"
+              :data-remove-recipient="addressIndexOf(recipient)"
               :aria-label="t('transaction.send.removeRecipient')"
               @click="removeRecipient(recipient.id)"
             >
@@ -389,8 +502,8 @@ function isFeeAsset(tokenId: string): boolean {
           </div>
         </AddressInput>
 
-        <FormField>
-          <Label>{{ t("transaction.send.assets") }}</Label>
+        <FormField v-if="!recipient.burn || recipient.assets.length">
+          <Label v-if="!recipient.burn">{{ t("transaction.send.assets") }}</Label>
           <div class="grid gap-4">
             <AssetInput
               v-for="item in recipient.assets"
@@ -411,7 +524,32 @@ function isFeeAsset(tokenId: string): boolean {
             :assets="availableFor(recipient)"
             @select="(asset) => add(recipient, asset)"
           >
-            <template v-if="availableFor(recipient).length" #commands>
+            <template v-if="recipient.burn" #commands>
+              <CommandSeparator v-if="availableFor(recipient).length" class="my-1" />
+              <CommandItem
+                v-for="entry in blacklisted"
+                :key="entry.list"
+                :value="t(`transaction.send.${entry.list}Tokens`)"
+                :disabled="entry.tokens.length === 0"
+                class="gap-2 py-2"
+                @select.prevent="addBlacklisted(recipient, entry.tokens)"
+              >
+                <component :is="BLACKLIST_ICONS[entry.list]" class="size-6 shrink-0" />
+                <div class="flex flex-col items-start justify-center text-xs font-bold">
+                  {{ t(`transaction.send.${entry.list}Tokens`) }}
+                  <div class="text-muted-foreground font-normal">
+                    {{
+                      t(
+                        `transaction.send.${entry.list}TokensDesc`,
+                        { count: entry.tokens.length },
+                        entry.tokens.length
+                      )
+                    }}
+                  </div>
+                </div>
+              </CommandItem>
+            </template>
+            <template v-else-if="availableFor(recipient).length" #commands>
               <CommandSeparator class="my-1" />
               <CommandItem value="Add all" class="gap-2 py-2" @select.prevent="addAll(recipient)">
                 <CheckCheckIcon class="size-6 shrink-0" />
@@ -427,22 +565,38 @@ function isFeeAsset(tokenId: string): boolean {
         </FormField>
       </Card>
 
-      <Button
-        id="add-recipient"
-        type="button"
-        variant="dashed"
-        size="lg"
-        class="w-full rounded-lg"
-        @click="addRecipient"
-      >
-        <UserPlusIcon />
-        {{ t("transaction.send.addRecipient") }}
-      </Button>
+      <div class="flex gap-2">
+        <Button
+          id="add-recipient"
+          type="button"
+          variant="dashed"
+          size="lg"
+          class="flex-1 rounded-lg"
+          @click="addRecipient"
+        >
+          <UserPlusIcon />
+          {{ t("transaction.send.addRecipient") }}
+        </Button>
+        <Button
+          v-if="app.settings.devMode && !burnRow"
+          id="add-burn"
+          type="button"
+          variant="dashed"
+          size="lg"
+          class="shrink-0 rounded-lg"
+          @click="addBurnRow"
+        >
+          <FlameIcon />
+          {{ t("transaction.send.burn") }}
+        </Button>
+      </div>
     </Form>
   </ScrollArea>
 
   <ActionFooter>
     <TransactionFeeConfig v-model="fee" :boxes-value="feeFundedBoxesValue" />
-    <TxActionButton type="submit" @click="sendTransaction">{{ t("common.send") }}</TxActionButton>
+    <TxActionButton type="submit" @click="sendTransaction">{{
+      isBurnOnly ? t("transaction.send.burn") : t("common.send")
+    }}</TxActionButton>
   </ActionFooter>
 </template>

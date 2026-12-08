@@ -73,8 +73,11 @@ function focusContent(event: Event) {
         </DrawerDescription>
       </DrawerHeader>
 
-      <ScrollArea v-if="changes.length" type="auto" class="-mx-3 flex flex-col">
-        <ul class="flex max-h-[min(14rem,32vh)] flex-col px-3" :aria-label="t('address.assets')">
+      <ScrollArea v-if="changes.length" type="auto" class="-mx-3 flex flex-col" edge-shadows>
+        <ul
+          class="flex max-h-[min(14rem,32vh)] flex-col px-3 pb-3"
+          :aria-label="t('address.assets')"
+        >
           <li
             v-for="asset in changes"
             :key="asset.tokenId"
@@ -101,7 +104,10 @@ function focusContent(event: Event) {
         </ul>
       </ScrollArea>
 
-      <dl class="flex flex-col gap-3 border-t pt-4 text-sm">
+      <dl
+        class="-mx-3 flex flex-col gap-3 border-t px-3 pt-4 text-sm"
+        :class="{ '-mt-6': changes.length }"
+      >
         <div v-if="tx.timestamp" class="flex justify-between gap-4">
           <dt class="text-muted-foreground">{{ t("transaction.history.status") }}</dt>
           <dd :data-confirmations="confirmations">{{ status }}</dd>

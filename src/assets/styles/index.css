@@ -28,6 +28,8 @@
   --popover: oklch(1 0 0);
   --popover-foreground: var(--ink);
   --primary: var(--brass);
+  /* brass is too light for icons and small text on the light background */
+  --brass-text: oklch(0.6 0.15 68);
   --primary-foreground: var(--ink);
   --secondary: oklch(0.965 0.006 232);
   --secondary-foreground: var(--ink);
@@ -51,8 +53,6 @@
   --code-key: oklch(0.5 0.14 245);
   --code-string: oklch(0.47 0.09 185);
 
-  --header: color-mix(in oklab, var(--foreground) 4%, transparent);
-
   --background-dark: oklch(0.165 0.032 236);
 }
 
@@ -64,6 +64,7 @@
   --popover: oklch(0.205 0.036 236);
   --popover-foreground: oklch(0.96 0.008 225);
   --primary: oklch(0.82 0.16 74);
+  --brass-text: var(--primary);
   --primary-foreground: var(--ink);
   --secondary: oklch(0.26 0.036 234);
   --secondary-foreground: oklch(0.96 0.008 225);
@@ -122,8 +123,8 @@
   --color-warning-text: var(--warning-text);
   --color-success: var(--success);
   --color-success-foreground: var(--success-foreground);
-  --color-header: var(--header);
   --color-brass: var(--brass);
+  --color-brass-text: var(--brass-text);
   --color-sea: var(--sea);
   --color-scrim: var(--scrim);
   --color-scrim-foreground: var(--scrim-foreground);
@@ -253,4 +254,63 @@
 .balance-caption-enter-from,
 .balance-caption-leave-to {
   opacity: 0;
+}
+
+/* the page underneath and the one sliding over it get their own names so each is captured on one
+   side only, and the one underneath can stay put instead of being covered by the new root */
+html[data-slide] [data-app-page]:not([data-slides-over]) {
+  view-transition-name: base;
+}
+
+html[data-slide] [data-app-page][data-slides-over] {
+  view-transition-name: over;
+}
+
+html[data-slide]
+  [data-app-header]:has(~ [data-app-page]:not([data-slides-over]))
+  [data-app-subheader]:has(> *) {
+  view-transition-name: base-header;
+}
+
+html[data-slide]
+  [data-app-header]:has(~ [data-app-page][data-slides-over])
+  [data-app-subheader]:has(> *) {
+  view-transition-name: over-header;
+}
+
+html[data-slide]::view-transition-group(over),
+html[data-slide]::view-transition-group(over-header) {
+  z-index: 1;
+  overflow: clip;
+}
+
+html[data-slide]::view-transition-old(root),
+html[data-slide]::view-transition-new(root),
+html[data-slide]::view-transition-old(base),
+html[data-slide]::view-transition-new(base),
+html[data-slide]::view-transition-old(base-header),
+html[data-slide]::view-transition-new(base-header) {
+  animation: none;
+}
+
+html[data-slide]::view-transition-new(over),
+html[data-slide]::view-transition-new(over-header) {
+  animation: slide-in-from-right 200ms cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+
+html[data-slide]::view-transition-old(over),
+html[data-slide]::view-transition-old(over-header) {
+  animation: slide-out-to-right 160ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+
+@keyframes slide-in-from-right {
+  from {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes slide-out-to-right {
+  to {
+    transform: translateX(100%);
+  }
 }

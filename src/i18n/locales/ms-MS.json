@@ -98,11 +98,9 @@
       "refused": "Relay tidak dapat mengikuti dompet ini. Baki mungkin tidak terkini."
     },
     "nav": {
-      "assets": "Aset",
       "history": "Sejarah",
       "receive": "Terima",
-      "send": "Hantar",
-      "dApps": "dApps"
+      "send": "Hantar"
     },
     "menu": {
       "noWalletsFound": "Tiada dompet ditemui.",
@@ -220,7 +218,14 @@
       "minFeeError": "Bayaran mestilah sekurang-kurangnya {min} {name}",
       "adjustFee": "Laraskan yuran",
       "emptyAddressError": "Masukkan alamat penerima",
-      "noSelectedAssetsError": "Pilih sekurang-kurangnya satu aset"
+      "noSelectedAssetsError": "Pilih sekurang-kurangnya satu aset",
+      "burnRow": "Token untuk dibakar",
+      "scamTokens": "Tambah semua token penipuan",
+      "scamTokensDesc": "Anda tidak memegang sebarang token penipuan dalam senarai hitam. | Tambah token penipuan dalam senarai hitam yang anda pegang. | Tambah {count} token penipuan dalam senarai hitam yang anda pegang.",
+      "nsfwTokens": "Tambah semua token NSFW",
+      "nsfwTokensDesc": "Anda tidak memegang sebarang token NSFW dalam senarai hitam. | Tambah token NSFW dalam senarai hitam yang anda pegang. | Tambah {count} token NSFW dalam senarai hitam yang anda pegang.",
+      "noSelectedTokensToBurnError": "Pilih sekurang-kurangnya satu token untuk dibakar",
+      "burn": "Bakar"
     },
     "sign": {
       "babelFeeSwap": "Pertukaran Bayaran Babel",
@@ -587,5 +592,18 @@
       "disabled": "Masukkan alamat, kerana {service} telah dinyahdayakan",
       "failed": "Cuba lagi atau masukkan alamat, kerana {service} tidak menemui alamat bagi nama ini"
     }
+  },
+  "walletOptimizer": {
+    "title": "Pengoptimum Dompet",
+    "summary": "Percepatkan dompet anda dan elakkan demurrage dengan menggabungkan UTxO.",
+    "description": "Gunakan alat ini untuk menggabungkan UTxOs anda, meningkatkan prestasi dan mengelakkan bayaran {demurrage}.",
+    "demurrage": "demurrage",
+    "utxoCount": "Kiraan UTxO",
+    "oldestUtxo": "UTxO tertua",
+    "walletHealth": "Kesihatan dompet",
+    "countLimit": "Sihat di bawah {count}",
+    "ageLimit": "Sihat di bawah {count} tahun",
+    "overYears": "Lebih {count} tahun",
+    "restFallback": "Dompet ini mempunyai terlalu banyak box untuk diikuti oleh relay, jadi hanya jumlah yang selamat dimuatkan untuk penggabungan. Optimumkan sehingga relay dapat mengikutinya semula."
   }
 }

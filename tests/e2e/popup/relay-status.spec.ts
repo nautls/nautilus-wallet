@@ -83,7 +83,7 @@ test.describe("relay status", () => {
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/error-menu.png`, animations: "disabled" });
 
     await page.locator("[data-relay-link]").click();
-    await expect(page).toHaveURL(/#\/dapps\/wallet-optimization$/);
+    await expect(page).toHaveURL(/#\/settings\/optimize$/);
     await expect(page.locator("[data-relay-message]")).toHaveCount(0);
   });
 
@@ -93,8 +93,7 @@ test.describe("relay status", () => {
   }) => {
     const page = popup.page;
     chain.boxesError = "too_many_boxes";
-    await popup.navigate("dapps");
-    await page.getByRole("button", { name: "Wallet Optimizer" }).click();
+    await popup.goto("/settings/optimize");
 
     await expect(page.getByRole("button", { name: "Optimize", exact: true })).toBeEnabled();
     await expect(page.getByText("Healthy", { exact: true })).toBeVisible();

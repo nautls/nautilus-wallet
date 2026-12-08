@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useI18n } from "vue-i18n";
+import { useRoute } from "vue-router";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import ConnectedApps from "./ConnectedApps.vue";
@@ -7,11 +8,16 @@ import GlobalSettings from "./GlobalSettings.vue";
 import WalletSettings from "./wallet-settings/WalletSettings.vue";
 
 const { t } = useI18n();
+const route = useRoute();
+
+const tabs = ["global-settings", "wallet-settings", "connections"];
+const { tab } = route.query;
+const defaultTab = typeof tab === "string" && tabs.includes(tab) ? tab : "global-settings";
 </script>
 
 <template>
   <ScrollArea type="scroll">
-    <Tabs default-value="global-settings" class="w-full p-4">
+    <Tabs :default-value="defaultTab" class="w-full p-4">
       <TabsList class="flex w-full">
         <TabsTrigger class="w-full" value="global-settings">{{
           t("settings.tabs.global")

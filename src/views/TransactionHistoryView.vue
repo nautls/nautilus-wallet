@@ -73,6 +73,20 @@ const groups = computed(() => {
   return result;
 });
 
+/** The group whose header is stuck under the app header, which it hides along with its shadow. */
+const stuckGroup = ref<string>();
+
+function onScroll(event: Event) {
+  if (!(event.target instanceof HTMLElement)) return;
+
+  const top = event.target.getBoundingClientRect().top;
+  const stuck = [...event.target.querySelectorAll<HTMLElement>("[data-tx-group]")].find((el) => {
+    const rect = el.getBoundingClientRect();
+    return rect.top < top && rect.bottom > top;
+  });
+  stuckGroup.value = stuck?.dataset.txGroup;
+}
+
 const detailsOpen = ref(false);
 /** Kept while the drawer closes, and when a tx leaves the list with its details open. */
 const details = shallowRef<Row>();
@@ -173,13 +187,14 @@ function cancelTransaction(tx: TransactionSummary) {
 </script>
 
 <template>
-  <ScrollArea type="scroll">
+  <ScrollArea type="scroll" @scroll.capture.passive="onScroll">
     <Transition name="slide-up" appear>
       <div class="flex flex-col gap-4 px-4 pb-4" :class="{ 'pt-4': !groups.length && !loading }">
         <div v-if="groups.length || loading" class="flex flex-col">
           <section v-for="group in groups" :key="group.key" :data-tx-group="group.key">
             <h2
-              class="bg-background text-muted-foreground sticky top-0 z-10 -mx-1 px-4 pt-4 pb-1 text-xs font-medium first-letter:uppercase"
+              class="bg-background text-muted-foreground sticky top-0 z-10 -mx-4 px-7 pt-4 pb-1 text-xs font-medium first-letter:uppercase after:pointer-events-none after:absolute after:inset-0 after:opacity-0 after:shadow-sm after:transition-opacity after:duration-200 data-shadow:after:opacity-100 dark:after:shadow-[0_1px_0_var(--border),0_4px_12px_-2px_rgb(0_0_0/0.6)]"
+              :data-shadow="stuckGroup === group.key || undefined"
             >
               {{ group.label }}
             </h2>

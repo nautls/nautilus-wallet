@@ -98,11 +98,9 @@
       "refused": "Das Relay kann dieser Wallet nicht folgen. Guthaben sind möglicherweise nicht aktuell."
     },
     "nav": {
-      "assets": "Assets",
       "history": "Verlauf",
       "receive": "Empfangen",
-      "send": "Senden",
-      "dApps": "dApps"
+      "send": "Senden"
     },
     "menu": {
       "noWalletsFound": "Keine Wallets gefunden.",
@@ -220,7 +218,14 @@
       "minFeeError": "Die Gebühr muss mindestens {min} {name} betragen",
       "adjustFee": "Gebühr anpassen",
       "emptyAddressError": "Gib eine Empfängeradresse ein",
-      "noSelectedAssetsError": "Wähle mindestens ein Asset aus"
+      "noSelectedAssetsError": "Wähle mindestens ein Asset aus",
+      "burnRow": "Zu verbrennende Token",
+      "scamTokens": "Alle Scam-Token hinzufügen",
+      "scamTokensDesc": "Du besitzt keine als Scam gelisteten Token. | Den als Scam gelisteten Token hinzufügen, den du besitzt. | Die {count} als Scam gelisteten Token hinzufügen, die du besitzt.",
+      "nsfwTokens": "Alle NSFW-Token hinzufügen",
+      "nsfwTokensDesc": "Du besitzt keine als NSFW gelisteten Token. | Den als NSFW gelisteten Token hinzufügen, den du besitzt. | Die {count} als NSFW gelisteten Token hinzufügen, die du besitzt.",
+      "noSelectedTokensToBurnError": "Wähle mindestens einen Token zum Verbrennen aus",
+      "burn": "Verbrennen"
     },
     "sign": {
       "babelFeeSwap": "Babel-Fee-Tausch",
@@ -587,5 +592,18 @@
       "disabled": "Gib eine Adresse ein, da {service} deaktiviert wurde",
       "failed": "Versuche es erneut oder gib eine Adresse ein, da {service} diesen Namen nicht aufgelöst hat"
     }
+  },
+  "walletOptimizer": {
+    "title": "Wallet-Optimierer",
+    "summary": "Beschleunige deine Wallet und vermeide Demurrage, indem du UTxOs zusammenführst.",
+    "description": "Nutze dieses Tool, um deine UTxOs zusammenzuführen, die Leistung zu steigern und die {demurrage}-Gebühr zu vermeiden.",
+    "demurrage": "Demurrage",
+    "utxoCount": "UTxO-Anzahl",
+    "oldestUtxo": "Ältester UTxO",
+    "walletHealth": "Wallet-Gesundheit",
+    "countLimit": "Gesund unter {count}",
+    "ageLimit": "Gesund unter {count} Jahr | Gesund unter {count} Jahren",
+    "overYears": "Über {count} Jahr | Über {count} Jahre",
+    "restFallback": "Diese Wallet hat zu viele Boxen, als dass das Relay ihr folgen könnte, daher wird nur eine sichere Anzahl zur Konsolidierung geladen. Optimiere sie, bis das Relay ihr wieder folgen kann."
   }
 }

@@ -1,20 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import { usePreferredDark } from "@vueuse/core";
-import {
-  CheckIcon,
-  ChevronsUpDownIcon,
-  EyeIcon,
-  EyeOffIcon,
-  InfoIcon,
-  LoaderCircleIcon,
-  Maximize2Icon,
-  Minimize2Icon,
-  MoonIcon,
-  PlusCircleIcon,
-  SettingsIcon,
-  SunIcon
-} from "@lucide/vue";
+import { CheckIcon, ChevronsUpDownIcon, LoaderCircleIcon, PlusIcon } from "@lucide/vue";
 import { I18nT, useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import { useAppStore } from "@/stores/appStore";
@@ -33,17 +19,12 @@ import {
 } from "@/components/ui/command";
 import { Link } from "@/components/ui/link";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { TooltipProvider } from "@/components/ui/tooltip";
-import { UnlockSessionButton, UnlockSessionDialog, WalletItem } from "@/components/wallet";
+import { WalletItem } from "@/components/wallet";
 import { MIN_RELAY_VERSION } from "@/chains/ergo/services/hergmesService";
-import { browser, isPopup } from "@/common/browser";
-import ActionButton from "./ActionButton.vue";
 import RelayStatusBadge from "./RelayStatusBadge.vue";
-import { useProgrammaticDialog } from "@/composables/useProgrammaticDialog";
 import { useDisplayedHealth } from "@/composables/useDisplayedHealth";
 import { useFormat } from "@/composables/useFormat";
 import { useRelayHealth } from "@/composables/useRelayHealth";
-import { EXT_ENTRY_ROOT } from "@/constants/extension";
 import { IDbWallet } from "@/types/database";
 
 const wallet = useWalletStore();
@@ -115,10 +96,7 @@ const relayMessage = computed(() => {
   return text ? t(text.key, { ...relayParams.value, link: text.link?.label ?? "" }) : "";
 });
 
-const isPopupView = isPopup();
-
 const isOpen = ref(false);
-const { open: openUnlockDialog } = useProgrammaticDialog(UnlockSessionDialog);
 const searchTerm = ref("");
 const loadingId = ref<number | false>();
 
@@ -154,69 +132,6 @@ function setLoading(id: number | false) {
 function closePopover() {
   isOpen.value = false;
 }
-
-let openingDialog = false;
-
-function unlock() {
-  openingDialog = true;
-  closePopover();
-  openUnlockDialog();
-}
-
-// focus would go back to the trigger after the dialog took it, blurring its input
-function onCloseAutoFocus(event: Event) {
-  if (openingDialog) event.preventDefault();
-  openingDialog = false;
-}
-
-function clearHighlight(event: PointerEvent) {
-  (event.currentTarget as HTMLElement).parentElement?.dispatchEvent(
-    new PointerEvent("pointerleave")
-  );
-}
-
-function toggleValuesVisibility() {
-  app.settings.hideBalances = !app.settings.hideBalances;
-}
-
-const prefersDark = usePreferredDark();
-const isDark = computed(() =>
-  app.settings.colorMode === "auto" ? prefersDark.value : app.settings.colorMode === "dark"
-);
-
-function toggleColorMode() {
-  app.settings.colorMode = isDark.value ? "light" : "dark";
-}
-
-async function toggleViewMode() {
-  if (!browser) return;
-  const viewMode = app.settings.extension.viewMode;
-
-  if (import.meta.env.TARGET === "firefox") {
-    app.settings.extension.viewMode = viewMode === "popup" ? "sidebar" : "popup";
-    await browser.sidebarAction.toggle();
-
-    if (viewMode === "popup") window.close();
-    return;
-  }
-
-  if (isPopupView) {
-    const currentWindow = await browser.windows.getCurrent();
-    if (currentWindow?.id) {
-      app.settings.extension.viewMode = "sidebar";
-      chrome.sidePanel.open({ windowId: currentWindow.id });
-      chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true });
-    } else {
-      const url = browser.runtime.getURL(`${EXT_ENTRY_ROOT}/popup/index.html`);
-      browser.tabs.create({ url, active: false });
-    }
-  } else {
-    app.settings.extension.viewMode = "popup";
-    chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: false });
-  }
-
-  window.close();
-}
 </script>
 <template>
   <!-- the copy button can't be nested in the trigger, so it's laid over a placeholder there -->
@@ -227,7 +142,7 @@ async function toggleViewMode() {
           variant="ghost"
           role="combobox"
           :aria-expanded="isOpen"
-          class="h-12 w-52.5 justify-between bg-transparent"
+          class="h-12 w-48 justify-between gap-1 bg-transparent px-2"
         >
           <WalletItem v-if="current" :wallet="current">
             <template v-if="address" #subtitle>
@@ -241,10 +156,10 @@ async function toggleViewMode() {
               />
             </template>
           </WalletItem>
-          <ChevronsUpDownIcon class="ml-2 h-4 w-4 shrink-0 opacity-50" />
+          <ChevronsUpDownIcon class="h-4 w-4 shrink-0 opacity-50" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent class="w-52.5 p-0" @close-auto-focus="onCloseAutoFocus">
+      <PopoverContent class="w-52.5 p-0" align="start">
         <Command
           v-model:search-term="searchTerm"
           class="max-h-125"
@@ -303,40 +218,6 @@ async function toggleViewMode() {
 
           <CommandSeparator />
 
-          <TooltipProvider :delay-duration="100">
-            <div
-              class="flex flex-row items-center justify-center gap-2 pt-2 *:cursor-default"
-              @pointerenter="clearHighlight"
-            >
-              <ActionButton
-                :label="isDark ? t('header.menu.lightMode') : t('header.menu.darkMode')"
-                @click="toggleColorMode"
-              >
-                <SunIcon v-if="isDark" />
-                <MoonIcon v-else />
-              </ActionButton>
-              <ActionButton
-                :label="
-                  app.settings.hideBalances
-                    ? t('header.menu.showBalances')
-                    : t('header.menu.hideBalances')
-                "
-                @click="toggleValuesVisibility"
-              >
-                <EyeIcon v-if="app.settings.hideBalances" />
-                <EyeOffIcon v-else />
-              </ActionButton>
-              <ActionButton
-                :label="isPopupView ? t('header.menu.openSidePanel') : t('header.menu.openPopup')"
-                @click="toggleViewMode"
-              >
-                <Maximize2Icon v-if="isPopupView" />
-                <Minimize2Icon v-else />
-              </ActionButton>
-              <UnlockSessionButton @unlock="unlock" />
-            </div>
-          </TooltipProvider>
-
           <CommandList>
             <CommandGroup>
               <CommandItem
@@ -345,35 +226,15 @@ async function toggleViewMode() {
                 @select.prevent="goToAndClose('add-wallet')"
                 v-once
               >
-                <PlusCircleIcon class="h-5 w-5 shrink-0" />
+                <PlusIcon class="size-4 shrink-0" />
                 {{ t("header.menu.newWallet") }}
-              </CommandItem>
-
-              <CommandItem
-                class="gap-2"
-                value="settings"
-                @select.prevent="goToAndClose('wallet-settings')"
-                v-once
-              >
-                <SettingsIcon class="h-5 w-5 shrink-0" />
-                {{ t("header.menu.settings") }}
-              </CommandItem>
-
-              <CommandItem
-                class="gap-2"
-                value="about"
-                @select.prevent="goToAndClose('about-nautilus')"
-                v-once
-              >
-                <InfoIcon class="h-5 w-5 shrink-0" />
-                {{ t("header.menu.about") }}
               </CommandItem>
             </CommandGroup>
           </CommandList>
         </Command>
       </PopoverContent>
     </Popover>
-    <div v-if="address" data-header-address class="absolute top-[25px] left-[53px] flex">
+    <div v-if="address" data-header-address class="absolute top-6.25 left-11.25 flex">
       <CopyButton
         :content="address"
         :icon="false"

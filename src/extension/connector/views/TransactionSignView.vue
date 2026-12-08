@@ -144,6 +144,7 @@ function closeWindow() {
       :wallet-id="walletId || undefined"
       :loading="loading"
       :broadcast="false"
+      content-class="py-1"
       @refused="onRefused"
       @fail="onFail"
       @success="onSuccess"

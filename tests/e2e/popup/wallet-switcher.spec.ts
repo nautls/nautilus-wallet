@@ -47,78 +47,9 @@ test.describe("wallet switcher", () => {
     await expect(page.getByText("No wallets found.")).toBeVisible();
   });
 
-  test("navigates to menu entries", async ({ popup }) => {
-    await popup.menu("Settings");
-    await expect(popup.page).toHaveURL(/#\/settings$/);
-
-    await popup.menu("About");
-    await expect(popup.page).toHaveURL(/#\/about$/);
-
-    await popup.menu("New wallet");
+  test("adds a wallet", async ({ popup }) => {
+    await popup.menu("Add wallet");
     await expect(popup.page).toHaveURL(/#\/add$/);
-  });
-
-  test("names its action buttons by what they do", async ({ popup }) => {
-    const page = popup.page;
-    await popup.openWalletSwitcher();
-
-    const eye = page.getByRole("button", { name: "Hide balances" });
-    await eye.hover();
-    await expect(page.getByRole("tooltip", { name: "Hide balances" })).toBeVisible();
-    await eye.click();
-    await expect(page.getByRole("button", { name: "Show balances" })).toBeVisible();
-
-    await page.getByRole("button", { name: "Switch to dark mode" }).click();
-    await expect(page.getByRole("button", { name: "Switch to light mode" })).toBeVisible();
-    // opened as a tab rather than the browser's popup
-    await expect(page.getByRole("button", { name: "Open in popup" })).toBeVisible();
-  });
-
-  test("toggles from auto to the opposite of a light system", async ({ popup }) => {
-    const page = popup.page;
-    await popup.openWalletSwitcher();
-
-    // the button shows the mode it switches to
-    await page.locator("button:has(svg.lucide-moon)").click();
-    await expect(page.locator("html")).toHaveClass(/dark/);
-    await expect(page.locator("button:has(svg.lucide-sun)")).toBeVisible();
-  });
-
-  test("toggles from auto to the opposite of a dark system", async ({ popup }) => {
-    const page = popup.page;
-    await page.emulateMedia({ colorScheme: "dark" });
-    await expect(page.locator("html")).toHaveClass(/dark/);
-    await popup.openWalletSwitcher();
-
-    await page.locator("button:has(svg.lucide-sun)").click();
-    await expect(page.locator("html")).not.toHaveClass(/dark/);
-    await expect(page.locator("button:has(svg.lucide-moon)")).toBeVisible();
-  });
-
-  test("follows system changes while in auto mode", async ({ popup }) => {
-    const page = popup.page;
-    await popup.openWalletSwitcher();
-    await expect(page.locator("button:has(svg.lucide-moon)")).toBeVisible();
-
-    await page.emulateMedia({ colorScheme: "dark" });
-    await expect(page.locator("button:has(svg.lucide-sun)")).toBeVisible();
-  });
-
-  test("only toggles between light and dark", async ({ popup }) => {
-    const page = popup.page;
-    await popup.openWalletSwitcher();
-
-    for (const [icon, dark] of [
-      ["moon", true],
-      ["sun", false],
-      ["moon", true]
-    ] as const) {
-      await page.locator(`button:has(svg.lucide-${icon})`).click();
-      if (dark) await expect(page.locator("html")).toHaveClass(/dark/);
-      else await expect(page.locator("html")).not.toHaveClass(/dark/);
-    }
-
-    await expect(page.locator("svg.lucide-sun-moon")).toHaveCount(0);
   });
 });
 

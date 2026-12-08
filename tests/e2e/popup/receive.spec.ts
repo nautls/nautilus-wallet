@@ -29,14 +29,13 @@ test.describe("receive", () => {
     await popup.navigate("receive");
   });
 
-  test("goes back to the assets screen", async ({ popup }) => {
+  test("goes back to the home screen", async ({ popup }) => {
     const page = popup.page;
-    const breadcrumb = page.getByRole("navigation", { name: "Breadcrumb" });
-    await expect(breadcrumb.locator('[aria-current="page"]')).toHaveText("Receive");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Receive");
     await expect(popup.navLink("assets")).toHaveAttribute("aria-current", "page");
 
-    await breadcrumb.getByRole("link", { name: "Assets" }).click();
-    await expect(page.locator("#assets-receive")).toBeVisible();
+    await page.getByRole("link", { name: "Back to Home" }).click();
+    await expect(popup.navLink("receive")).toBeVisible();
   });
 
   test("shows the default address and the address list", async ({ popup }) => {
@@ -278,7 +277,7 @@ test.describe("receive", () => {
   test("hides the balances of addresses", async ({ popup }) => {
     const page = popup.page;
     await popup.navigate("assets");
-    await page.locator("#toggle-balances").click();
+    await popup.toggleBalances();
     await popup.navigate("receive");
 
     const row = addressRows(page).nth(2);

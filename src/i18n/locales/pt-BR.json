@@ -98,11 +98,9 @@
       "refused": "O relay não consegue acompanhar esta carteira. Os saldos podem estar desatualizados."
     },
     "nav": {
-      "assets": "Ativos",
       "history": "Histórico",
       "receive": "Receber",
-      "send": "Enviar",
-      "dApps": "dApps"
+      "send": "Enviar"
     },
     "menu": {
       "noWalletsFound": "Nenhuma carteira encontrada.",
@@ -220,7 +218,14 @@
       "minFeeError": "A taxa deve ser de pelo menos {min} {name}",
       "adjustFee": "Ajustar taxa",
       "emptyAddressError": "Insira o endereço do destinatário",
-      "noSelectedAssetsError": "Selecione pelo menos um ativo"
+      "noSelectedAssetsError": "Selecione pelo menos um ativo",
+      "burnRow": "Tokens a queimar",
+      "scamTokens": "Adicionar todos os tokens golpistas",
+      "scamTokensDesc": "Você não possui nenhum token golpista da lista negra. | Adicionar o token golpista da lista negra que você possui. | Adicionar os {count} tokens golpistas da lista negra que você possui.",
+      "nsfwTokens": "Adicionar todos os tokens NSFW",
+      "nsfwTokensDesc": "Você não possui nenhum token NSFW da lista negra. | Adicionar o token NSFW da lista negra que você possui. | Adicionar os {count} tokens NSFW da lista negra que você possui.",
+      "noSelectedTokensToBurnError": "Selecione pelo menos um token para queimar",
+      "burn": "Queimar"
     },
     "sign": {
       "babelFeeSwap": "Troca de Taxa Babel",
@@ -587,5 +592,18 @@
       "disabled": "Insira um endereço, pois {service} foi desativado",
       "failed": "Tente novamente ou insira um endereço, pois {service} não resolveu este nome"
     }
+  },
+  "walletOptimizer": {
+    "title": "Otimização de Carteira",
+    "summary": "Acelere sua carteira e evite a sobrestadia consolidando UTxOs.",
+    "description": "Use esta ferramenta para consolidar os seus UTxOs, aumentando o desempenho e evitando a taxa de {demurrage}.",
+    "demurrage": "sobrestadia",
+    "utxoCount": "Quantidade de UTxOs",
+    "oldestUtxo": "UTxO mais antigo",
+    "walletHealth": "Saúde da carteira",
+    "countLimit": "Saudável abaixo de {count}",
+    "ageLimit": "Saudável abaixo de {count} ano | Saudável abaixo de {count} anos",
+    "overYears": "Mais de {count} ano | Mais de {count} anos",
+    "restFallback": "Esta carteira tem caixas demais para o relay acompanhar, então apenas uma quantidade segura é carregada para consolidação. Otimize até que o relay consiga acompanhá-la novamente."
   }
 }

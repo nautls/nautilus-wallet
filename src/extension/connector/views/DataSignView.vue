@@ -182,7 +182,7 @@ function refuse() {
     />
 
     <ScrollArea type="hover" class="min-h-0 grow" hide-outline>
-      <div class="flex flex-col gap-4 p-4">
+      <div class="flex flex-col gap-4 px-4 py-1">
         <Card v-if="request?.data.address">
           <CardHeader>
             <CardTitle>{{ t("connector.signData.signingAddress") }}</CardTitle>

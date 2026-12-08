@@ -19,6 +19,7 @@ import {
 import { Form, FormField } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import {
   fetchNameService,
   findConflict,
@@ -159,7 +160,7 @@ defineExpose({ open: () => setOpened(true), close: () => setOpened(false) });
 
 <template>
   <Drawer v-model:open="opened">
-    <DrawerContent class="max-h-[90dvh] overflow-y-auto">
+    <DrawerContent class="max-h-[90dvh]">
       <DrawerHeader>
         <DrawerTitle>{{ update ? t("nameService.update") : t("nameService.add") }}</DrawerTitle>
         <DrawerDescription class="hyphens-auto">
@@ -167,52 +168,56 @@ defineExpose({ open: () => setOpened(true), close: () => setOpened(false) });
         </DrawerDescription>
       </DrawerHeader>
 
-      <template v-if="service">
-        <div v-if="current" id="name-service-current" class="flex flex-col gap-1">
-          <span class="text-muted-foreground text-xs">{{ t("nameService.current") }}</span>
-          <NameServiceDetails :service="current" />
-        </div>
-        <div id="name-service-preview" class="flex flex-col gap-1">
-          <span v-if="current" class="text-muted-foreground text-xs">{{
-            t("nameService.updated")
-          }}</span>
-          <NameServiceDetails :service="service" />
-        </div>
+      <ScrollArea type="hover" class="-mx-6 min-h-0" edge-shadows>
+        <div class="flex max-h-[50vh] flex-col gap-6 px-6 py-1">
+          <template v-if="service">
+            <div v-if="current" id="name-service-current" class="flex flex-col gap-1">
+              <span class="text-muted-foreground text-xs">{{ t("nameService.current") }}</span>
+              <NameServiceDetails :service="current" />
+            </div>
+            <div id="name-service-preview" class="flex flex-col gap-1">
+              <span v-if="current" class="text-muted-foreground text-xs">{{
+                t("nameService.updated")
+              }}</span>
+              <NameServiceDetails :service="service" />
+            </div>
 
-        <Alert id="name-service-warning" class="[&>svg]:text-warning">
-          <TriangleAlertIcon />
-          <AlertTitle>{{ t("nameService.warningTitle") }}</AlertTitle>
-          <AlertDescription class="text-foreground">
-            <ul class="list-disc space-y-1 pl-4 text-xs">
-              <li>{{ t("nameService.warningThirdParty") }}</li>
-              <li>{{ t("nameService.warningUnchecked") }}</li>
-              <li>{{ t("nameService.warningFunds") }}</li>
-              <li>{{ t("nameService.warningPrivacy") }}</li>
-            </ul>
-          </AlertDescription>
-        </Alert>
+            <Alert id="name-service-warning" class="[&>svg]:text-warning">
+              <TriangleAlertIcon />
+              <AlertTitle>{{ t("nameService.warningTitle") }}</AlertTitle>
+              <AlertDescription class="text-foreground">
+                <ul class="list-disc space-y-1 pl-4 text-xs">
+                  <li>{{ t("nameService.warningThirdParty") }}</li>
+                  <li>{{ t("nameService.warningUnchecked") }}</li>
+                  <li>{{ t("nameService.warningFunds") }}</li>
+                  <li>{{ t("nameService.warningPrivacy") }}</li>
+                </ul>
+              </AlertDescription>
+            </Alert>
 
-        <div class="flex items-start gap-2">
-          <Checkbox id="name-service-acknowledge" v-model="acknowledged" />
-          <Label for="name-service-acknowledge" class="leading-4">
-            {{ t("nameService.acknowledge") }}
-          </Label>
+            <div class="flex items-start gap-2">
+              <Checkbox id="name-service-acknowledge" v-model="acknowledged" />
+              <Label for="name-service-acknowledge" class="leading-4">
+                {{ t("nameService.acknowledge") }}
+              </Label>
+            </div>
+          </template>
+
+          <Form v-else @submit="load">
+            <FormField :validation="r$.url">
+              <Label for="name-service-url">{{ t("nameService.url") }}</Label>
+              <Input
+                id="name-service-url"
+                v-model="url"
+                type="text"
+                spellcheck="false"
+                placeholder="https://"
+                :disabled="loading"
+              />
+            </FormField>
+          </Form>
         </div>
-      </template>
-
-      <Form v-else @submit="load">
-        <FormField :validation="r$.url">
-          <Label for="name-service-url">{{ t("nameService.url") }}</Label>
-          <Input
-            id="name-service-url"
-            v-model="url"
-            type="text"
-            spellcheck="false"
-            placeholder="https://"
-            :disabled="loading"
-          />
-        </FormField>
-      </Form>
+      </ScrollArea>
 
       <DrawerFooter class="flex-row gap-4">
         <DrawerClose as-child>

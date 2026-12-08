@@ -6,6 +6,7 @@ import { addBabelBox, expect, fundWallet, test } from "../fixtures/test";
 import {
   addressOf,
   RECIPIENT_ADDRESS,
+  TEST_NFT,
   TEST_TOKEN,
   WALLET_A,
   WALLET_B,
@@ -336,6 +337,161 @@ test.describe("send", () => {
     await expect(popup.toast("Transaction sent")).toBeVisible();
     await expect(reviewDrawer(page)).toBeHidden();
   });
+
+  test("offers burning only in developer mode", async ({ popup }) => {
+    await expect(popup.page.locator("#add-recipient")).toBeVisible();
+    await expect(popup.page.locator("#add-burn")).toHaveCount(0);
+  });
+
+  test.describe("burning", () => {
+    test.beforeEach(async ({ popup }) => {
+      await popup.goto("/settings");
+      await popup.page.locator("#dev-mode").click();
+      await expect(popup.page.locator("#dev-mode")).toBeChecked();
+      await popup.navigate("send");
+    });
+
+    const burnRow = (page: Page) => page.locator("[data-burn]");
+    const assetPicker = (page: Page) =>
+      burnRow(page).getByRole("combobox").filter({ hasText: "Add asset" });
+
+    async function signBurn(popup: Popup) {
+      const drawer = reviewDrawer(popup.page);
+      const password = drawer.getByRole("textbox", { name: / password$/ });
+      await expect(drawer.getByText("Burning")).toBeVisible();
+      // signing is blocked until the user agrees to burn the tokens
+      await expect(password).toBeDisabled();
+      await drawer.getByLabel("Burn tokens permanently").click();
+      await signInDrawer(popup, WALLET_A.password);
+      await expect(popup.toast("Transaction sent")).toBeVisible();
+    }
+
+    async function burnedAmount(chain: MockChain, tokenId: string): Promise<bigint> {
+      const [tx] = chain.submitted;
+      // signed inputs only carry box ids, so resolve them against the wallet boxes
+      const owned = [
+        ...chain.boxesOf(await addressOf(WALLET_A, 0)),
+        ...chain.boxesOf(await addressOf(WALLET_A, 1))
+      ];
+      const inputs = tx.inputs.map((input) => owned.find((box) => box.boxId === input.boxId)!);
+      const total = (boxes: { assets: { tokenId: string; amount: string | bigint }[] }[]) =>
+        boxes
+          .flatMap((box) => box.assets)
+          .filter((asset) => asset.tokenId === tokenId)
+          .reduce((acc, asset) => acc + BigInt(asset.amount), 0n);
+
+      return total(inputs) - total(tx.outputs);
+    }
+
+    test("burns part of a token balance", async ({ popup, chain }) => {
+      const page = popup.page;
+      await page.locator("#add-burn").click();
+      // the untouched recipient makes way for the burn row
+      await expect(page.locator("[data-recipient]")).toHaveCount(0);
+      await expect(page.locator("#add-burn")).toHaveCount(0);
+      await expect(page.getByText("Select at least one token to burn")).toHaveCount(0);
+
+      await assetPicker(page).click();
+      await expect(page.getByRole("option", { name: /ERG/ })).toHaveCount(0);
+      await page.getByRole("option", { name: /TestToken/ }).click();
+      await burnRow(page).getByPlaceholder("0").fill("12.34");
+      await page.getByRole("button", { name: "Burn", exact: true }).click();
+      await signBurn(popup);
+
+      expect(await burnedAmount(chain, TEST_TOKEN.tokenId)).toBe(1234n);
+      expect(await burnedAmount(chain, TEST_NFT.tokenId)).toBe(0n);
+      // the form is reset to a single recipient
+      await expect(burnRow(page)).toHaveCount(0);
+      await expect(page.locator("#recipient-0")).toHaveValue("");
+    });
+
+    test("sends and burns in the same transaction", async ({ popup, chain }) => {
+      const page = popup.page;
+      await fillSendForm(popup, RECIPIENT_ADDRESS, "1.5");
+      await page.locator("#add-burn").click();
+      await expect(page.locator("[data-recipient]")).toHaveCount(1);
+
+      await assetPicker(page).click();
+      await page.getByRole("option", { name: /TestToken/ }).click();
+      await burnRow(page).getByPlaceholder("0").fill("1");
+
+      // a new recipient goes before the burn row
+      await page.locator("#add-recipient").click();
+      await expect(page.locator("#recipient-1")).toBeFocused();
+      await expect(page.locator("[data-recipient], [data-burn]").last()).toHaveAttribute(
+        "data-burn"
+      );
+      await recipientBox(page, 1).getByRole("button", { name: "Remove recipient" }).click();
+
+      await page.getByRole("button", { name: "Send", exact: true }).click();
+      await signBurn(popup);
+
+      const payment = chain.submitted[0].outputs.find((o) => o.ergoTree === RECIPIENT_TREE);
+      expect(payment?.value.toString()).toBe("1500000000");
+      expect(await burnedAmount(chain, TEST_TOKEN.tokenId)).toBe(100n);
+    });
+
+    test("requires a token to be selected", async ({ popup, chain }) => {
+      const page = popup.page;
+      await page.locator("#add-burn").click();
+      await page.getByRole("button", { name: "Burn", exact: true }).click();
+
+      await expect(page.getByText("Select at least one token to burn")).toBeVisible();
+      await expect(reviewDrawer(page)).toHaveCount(0);
+      expect(chain.submitted).toHaveLength(0);
+    });
+
+    test("disables blacklist actions when no flagged token is held", async ({ popup }) => {
+      const page = popup.page;
+      await page.locator("#add-burn").click();
+      await assetPicker(page).click();
+      await expect(page.getByRole("option", { name: /TestToken/ })).toBeVisible();
+      for (const name of [/Add all scam tokens/, /Add all NSFW tokens/]) {
+        await expect(page.getByRole("option", { name })).toHaveAttribute("data-disabled");
+      }
+      await expect(page.getByText("You don't hold any blacklisted scam tokens.")).toBeVisible();
+    });
+
+    test.describe("with blacklisted tokens", () => {
+      test.use({
+        serviceOptions: { blacklist: { nsfw: [TEST_NFT.tokenId], scam: [TEST_TOKEN.tokenId] } }
+      });
+
+      test("burns every held scam token", async ({ popup, chain }) => {
+        const page = popup.page;
+        await page.locator("#add-burn").click();
+        await assetPicker(page).click();
+        await expect(page.getByRole("option", { name: /Add all NSFW tokens/ })).toBeVisible();
+        await page.getByRole("option", { name: /Add all scam tokens/ }).click();
+        // the full balance is set, even though the token is hidden from the wallet
+        await expect(burnRow(page).getByPlaceholder("0")).toHaveValue("1,000");
+        await expect(page.getByRole("option")).toHaveCount(0);
+
+        // queued tokens are no longer offered
+        await assetPicker(page).click();
+        await expect(page.getByRole("option", { name: /Add all scam tokens/ })).toHaveAttribute(
+          "data-disabled"
+        );
+        await expect(page.getByRole("option", { name: /Add all NSFW tokens/ })).not.toHaveAttribute(
+          "data-disabled"
+        );
+        // a popover only takes clicks outside of it a moment after it opens
+        await expect(async () => {
+          await page.mouse.click(5, 5);
+          await expect(page.getByRole("option")).toHaveCount(0, { timeout: 500 });
+        }).toPass();
+
+        await page.getByRole("button", { name: "Burn", exact: true }).click();
+        await signBurn(popup);
+
+        const outputTokens = chain.submitted[0].outputs.flatMap((o) =>
+          o.assets.map((a) => a.tokenId)
+        );
+        expect(outputTokens).not.toContain(TEST_TOKEN.tokenId);
+        expect(outputTokens).toContain(TEST_NFT.tokenId);
+      });
+    });
+  });
 });
 
 /**
@@ -454,8 +610,9 @@ test("read-only wallets can't send", async ({ chain, popup }) => {
   await fundWallet(chain, WALLET_A);
   await popup.importReadOnlyWallet("Watcher", await xpubOf(WALLET_A));
 
-  await expect(popup.navLink("send")).toHaveAttribute("aria-disabled", "true");
-  await expect(popup.navLink("dapps")).toHaveClass(/pointer-events-none/);
+  await expect(popup.navLink("receive")).toBeVisible();
+  await expect(popup.navLink("send")).toHaveCount(0);
+  await expect(popup.navLink("swap")).toHaveCount(0);
 });
 
 async function drag(page: Page, fromX: number, fromY: number, toX: number, toY: number) {

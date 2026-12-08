@@ -14,6 +14,7 @@ import {
 import { ToastAction, useToast } from "@/components/ui/toast";
 import type { NameResolution } from "@/chains/ergo/services/nameService";
 import { extractErrorMessage } from "@/common/utils";
+import { TOP_SHADOW_LAYER } from "@/composables/useScrollEdges";
 import { TransactionBuilderFunction } from "@/types/internal";
 import TransactionSign from "./TransactionSign.vue";
 
@@ -48,11 +49,21 @@ const transaction = ref<EIP12UnsignedTransaction>();
 const opened = ref(true);
 const loading = ref(false);
 
+// only the review's own scroll area counts, not inner scrollers like the JSON viewer
+const scrolled = ref(false);
+function onScroll(event: Event) {
+  const target = event.target;
+  if (!(target instanceof HTMLElement) || !(event.currentTarget instanceof HTMLElement)) return;
+  if (target.parentElement?.parentElement !== event.currentTarget) return;
+  scrolled.value = target.scrollTop > 0;
+}
+
 watch(
   opened,
   async () => {
     if (!opened.value) return;
     dismiss();
+    scrolled.value = false;
     transaction.value = await buildTransaction();
   },
   { immediate: true }
@@ -128,8 +139,11 @@ defineExpose({ open: () => setOpened(true), close: () => setOpened(false) });
 
 <template>
   <Drawer v-model:open="opened" @update:open="handleOpenUpdates">
-    <DrawerContent class="max-h-[90dvh] gap-0 p-0">
-      <DrawerHeader class="px-4 pt-6">
+    <DrawerContent class="max-h-[90dvh] gap-0 p-0" @scroll.capture.passive="onScroll">
+      <DrawerHeader
+        :data-shadow="scrolled || undefined"
+        :class="['bg-background relative z-10 px-4 pt-6 pb-4', TOP_SHADOW_LAYER]"
+      >
         <DrawerTitle>{{ title ?? t("transaction.sign.reviewTx") }}</DrawerTitle>
         <DrawerDescription :id="notice ? 'tx-sign-notice' : undefined">
           {{ notice ?? t("transaction.sign.reviewTxDesc") }}
@@ -148,6 +162,7 @@ defineExpose({ open: () => setOpened(true), close: () => setOpened(false) });
         :transaction="transaction"
         :loading="loading"
         :resolutions="resolutions"
+        content-class="py-1"
         @success="onSuccess"
         @fail="onFail"
         @refused="setOpened(false)"

@@ -3,7 +3,7 @@ import { MockChain, type KeyedMockChainParty } from "@fleet-sdk/mock-chain";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ERGODEX_N2T_POOL_TREE } from "@/chains/ergo/dex/ergoDex";
 import { ERG_TOKEN_ID } from "@/constants/ergo";
-import { createBank } from "@/dapps/sigma-usd/quotes";
+import { createBank } from "@/chains/ergo/sigmaUsd/quotes";
 import snapshot from "../../../../tests/e2e/fixtures/data/sigmausd.json";
 import { parseErgoDexPool, type ErgoDexPool } from "@/chains/ergo/dex/ergoDex";
 import { ergoDexVenue, quoteSwap } from "./venues/ergoDex";

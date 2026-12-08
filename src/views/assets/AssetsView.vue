@@ -4,17 +4,16 @@ import {
   ArrowDownLeftIcon,
   ArrowUpRightIcon,
   ClockIcon,
-  EyeIcon,
-  EyeOffIcon,
   SearchCheckIcon,
   SearchIcon
 } from "@lucide/vue";
 import { useMediaQuery } from "@vueuse/core";
 import { useI18n } from "vue-i18n";
+import { useRoute } from "vue-router";
 import { useAppStore } from "@/stores/appStore";
 import { useAssetsStore } from "@/stores/assetsStore";
 import { AssetBalance, useWalletStore } from "@/stores/walletStore";
-import { AssetIcon, AssetImageSandbox, AssetInfoDialog } from "@/components/asset";
+import { AssetIcon, AssetImageSandbox, AssetInfoDialog, SwapIcon } from "@/components/asset";
 import HiddenAmount from "@/components/HiddenAmount.vue";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -37,6 +36,10 @@ const wallet = useWalletStore();
 const format = useFormat();
 
 const { t } = useI18n({ useScope: "global" });
+const route = useRoute();
+
+// the lists were already on screen before the view slid over them
+const animateLists = !route.meta.slidBack;
 
 const LOADER_DELAY_MS = 300;
 const BALANCE_DELTA_MS = 4000;
@@ -45,6 +48,14 @@ const ROW_ENTER: KeyframeAnimationOptions = {
   easing: "cubic-bezier(0.16, 1, 0.3, 1)"
 };
 const ROW_LEAVE: KeyframeAnimationOptions = { duration: 280, easing: "ease-in-out" };
+
+const actions = computed(() =>
+  [
+    { id: "send", to: "/send", icon: ArrowUpRightIcon, label: t("header.nav.send"), signs: true },
+    { id: "swap", to: "/swap", icon: SwapIcon, label: t("header.nav.swap"), signs: true },
+    { id: "receive", to: "/receive", icon: ArrowDownLeftIcon, label: t("header.nav.receive") }
+  ].filter((action) => !action.signs || wallet.type !== "readonly")
+);
 
 const filter = ref("");
 const currentTab = ref<"tokens" | "collectibles">("tokens");
@@ -301,8 +312,8 @@ function openAssetInfoDialog(tokenId: string) {
 <template>
   <ScrollArea type="scroll">
     <div class="flex flex-col gap-4 p-4">
-      <div class="flex flex-col items-center gap-1 py-4 text-center">
-        <div class="relative max-w-[calc(100%-4rem)]">
+      <div class="flex flex-col items-center gap-1 pt-1 pb-4 text-center">
+        <div class="max-w-full">
           <h2
             class="truncate text-3xl leading-9 tabular-nums"
             :aria-busy="balancePending && !app.settings.hideBalances"
@@ -321,22 +332,6 @@ function openAssetInfoDialog(tokenId: string) {
               <span :key="totalMove.key" class="block truncate">{{ formattedTotal }}</span>
             </Transition>
           </h2>
-          <Button
-            v-if="app.settings.hideBalances || !hideAmounts"
-            id="toggle-balances"
-            variant="ghost"
-            size="icon-sm"
-            class="text-muted-foreground hover:text-foreground absolute top-1/2 left-full ml-1 -translate-y-1/2"
-            :aria-label="
-              app.settings.hideBalances
-                ? t('header.menu.showBalances')
-                : t('header.menu.hideBalances')
-            "
-            @click="app.settings.hideBalances = !app.settings.hideBalances"
-          >
-            <EyeIcon v-if="app.settings.hideBalances" />
-            <EyeOffIcon v-else />
-          </Button>
         </div>
         <Transition name="balance-caption" mode="out-in">
           <p
@@ -403,30 +398,22 @@ function openAssetInfoDialog(tokenId: string) {
         </Transition>
       </div>
 
-      <div class="-mt-2 grid grid-cols-2 gap-2">
-        <Button as-child variant="outline" size="lg" class="rounded-full">
-          <router-link id="assets-receive" to="/receive">
-            <ArrowDownLeftIcon aria-hidden="true" />
-            {{ t("header.nav.receive") }}
-          </router-link>
-        </Button>
-        <Button
-          as-child
-          variant="outline"
-          size="lg"
-          class="rounded-full aria-disabled:pointer-events-none aria-disabled:opacity-50"
+      <nav class="-mt-2 flex flex-row justify-center gap-6" :aria-label="t('asset.actions')">
+        <router-link
+          v-for="action in actions"
+          :id="`home-${action.id}`"
+          :key="action.id"
+          :to="action.to"
+          class="group text-muted-foreground hover:text-foreground focus-visible:ring-ring/60 flex w-16 flex-col items-center gap-1.5 rounded-md py-1 text-xs transition-colors outline-none focus-visible:ring-2"
         >
-          <router-link
-            id="assets-send"
-            to="/send"
-            :aria-disabled="wallet.type === 'readonly' || undefined"
-            :tabindex="wallet.type === 'readonly' ? -1 : undefined"
+          <span
+            class="bg-secondary text-secondary-foreground group-hover:bg-accent flex size-11 items-center justify-center rounded-full transition-colors"
           >
-            <ArrowUpRightIcon aria-hidden="true" />
-            {{ t("header.nav.send") }}
-          </router-link>
-        </Button>
-      </div>
+            <component :is="action.icon" class="size-5 stroke-[1.75px]" aria-hidden="true" />
+          </span>
+          {{ action.label }}
+        </router-link>
+      </nav>
 
       <WalletAlerts />
 
@@ -467,7 +454,7 @@ function openAssetInfoDialog(tokenId: string) {
           >
             {{ t("asset.noAssetsFound") }}
           </p>
-          <Transition name="slide-up" appear>
+          <Transition name="slide-up" :appear="animateLists">
             <TransitionGroup
               tag="div"
               data-token-list
@@ -589,7 +576,7 @@ function openAssetInfoDialog(tokenId: string) {
           >
             {{ t("asset.noAssetsFound") }}
           </p>
-          <Transition name="slide-up" appear>
+          <Transition name="slide-up" :appear="animateLists">
             <div
               class="grid grid-cols-2 justify-stretch gap-4 pt-3 pb-4 sm:grid-cols-4 md:grid-cols-2"
             >

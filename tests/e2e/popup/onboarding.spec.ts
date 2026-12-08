@@ -269,7 +269,7 @@ test.describe("onboarding", () => {
 
     test("shows a cancel button when a wallet already exists", async ({ popup }) => {
       await popup.importWallet(WALLET_A);
-      await popup.menu("New wallet");
+      await popup.menu("Add wallet");
 
       await expect(popup.page).toHaveURL(/#\/add$/);
       await popup.page.getByRole("button", { name: "Cancel" }).click();

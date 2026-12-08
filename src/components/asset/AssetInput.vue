@@ -50,7 +50,7 @@ const MAX_FIAT_PRECISION = 8;
 const props = withDefaults(defineProps<Props>(), {
   disposable: false,
   validate: true,
-  modelValue: () => bn(0),
+  modelValue: undefined,
   reservedAmount: undefined,
   minAmount: undefined,
   class: undefined,
@@ -201,6 +201,10 @@ watch(internalValue, (newVal) => {
 watch(
   () => props.modelValue,
   (newVal) => {
+    if (!newVal) {
+      if (internalValue.value) internalValue.value = null;
+      return;
+    }
     if (baseValue.value.eq(newVal)) return;
     internalValue.value = convert(newVal, "auto");
   }
@@ -252,6 +256,7 @@ function tokenRate(tokenId: string): number {
           'border-input dark:bg-input/30 relative flex w-full cursor-text flex-col gap-1 rounded-md border bg-transparent px-3 py-2 text-sm shadow-xs transition-[color,box-shadow] outline-none',
           'has-[input:focus]:border-ring has-[input:focus]:ring-ring/50 has-[input:focus]:ring-3',
           'has-aria-invalid:ring-destructive/20 dark:has-aria-invalid:ring-destructive/40 has-aria-invalid:border-destructive',
+          'has-aria-invalid:has-[input:focus]:ring-destructive/20 dark:has-aria-invalid:has-[input:focus]:ring-destructive/40 has-aria-invalid:has-[input:focus]:border-destructive',
           props.disabled && 'border-input/50 cursor-not-allowed has-[input:focus]:ring-0',
           props.class
         )

@@ -29,6 +29,21 @@ test.describe("assets", () => {
     await expect(tokens.nth(1)).toContainText(TEST_TOKEN.tokenId.slice(0, 7));
   });
 
+  test("shades the header while the page is scrolled", async ({ popup }) => {
+    const page = popup.page;
+    const header = page.locator("[data-app-header]");
+    await page.setViewportSize({ width: 360, height: 400 });
+    await expect(popup.navLink("send")).toBeVisible();
+    await expect(header).not.toHaveAttribute("data-shadow");
+
+    await page.mouse.move(180, 300);
+    await page.mouse.wheel(0, 120);
+    await expect(header).toHaveAttribute("data-shadow");
+
+    await page.mouse.wheel(0, -500);
+    await expect(header).not.toHaveAttribute("data-shadow");
+  });
+
   test("lists collectibles in their own tab", async ({ popup }) => {
     const page = popup.page;
 
@@ -67,13 +82,13 @@ test.describe("assets", () => {
     const page = popup.page;
     await expect(page.getByRole("heading", { name: /\$\s?25\.00/ })).toBeVisible();
 
-    await page.locator("#toggle-balances").click();
+    await popup.toggleBalances();
 
     await expect(page.getByRole("heading", { name: "Balance hidden" })).toBeVisible();
     await expect(page.getByText(/\$\s?25\.00/)).toHaveCount(0);
     await expect(page.getByText("12.5", { exact: true })).toHaveCount(0);
 
-    await page.locator("#toggle-balances").click();
+    await popup.toggleBalances();
     await expect(page.getByText("12.5", { exact: true })).toBeVisible();
   });
 });
@@ -285,7 +300,7 @@ test.describe("assets alerts", () => {
 
     await expect(popup.page.getByText("You may soon incur demurrage")).toBeVisible();
     await popup.page.getByRole("button", { name: "Consolidate" }).click();
-    await expect(popup.page).toHaveURL(/#\/dapps\/wallet-optimization$/);
+    await expect(popup.page).toHaveURL(/#\/settings\/optimize$/);
   });
 
   test("warns again after switching back to the wallet", async ({ chain, popup }) => {
@@ -370,7 +385,7 @@ test.describe("assets alerts", () => {
 
     await expect(popup.page.getByText("Your wallet is fragmented")).toBeVisible();
     await popup.page.getByRole("button", { name: "Optimize" }).click();
-    await expect(popup.page).toHaveURL(/#\/dapps\/wallet-optimization$/);
+    await expect(popup.page).toHaveURL(/#\/settings\/optimize$/);
   });
 
   test("warns about fragmentation once the relay refuses the wallet's boxes", async ({

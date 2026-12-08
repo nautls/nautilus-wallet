@@ -29,7 +29,8 @@
     "changeset:tag": "changeset git-tag"
   },
   "dependencies": {
-    "@download/blockies": "^1.0.3",
+    "@dicebear/core": "11.1.0",
+    "@dicebear/styles": "11.1.0",
     "@fleet-sdk/ageusd-plugin": "^0.1.23",
     "@fleet-sdk/babel-fees-plugin": "^0.1.26",
     "@fleet-sdk/common": "^0.10.0",

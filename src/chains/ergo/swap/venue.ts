@@ -53,6 +53,12 @@ export interface SwapVenue {
   /** Spends an ErgoTree v3 box, which not every wallet can sign yet. */
   readonly requiresV3?: boolean;
 
+  /**
+   * For a bank, its reserves against the coins it backs, and the range it trades every way in,
+   * as ratios: 4 is 400%.
+   */
+  readonly reserveRatio?: { current: number; min: number; max: number };
+
   /** Every fee in the quote, but the network fee, worth in nanoERG what it costs the swapper. */
   fees(quote: SwapQuote): SwapFee[];
 
