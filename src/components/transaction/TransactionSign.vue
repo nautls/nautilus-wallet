@@ -45,6 +45,7 @@ interface Props {
   broadcast?: boolean;
   resolutions?: NameResolution[];
   class?: HTMLAttributes["class"];
+  contentClass?: HTMLAttributes["class"];
 }
 
 interface Emits {
@@ -247,7 +248,7 @@ const { r$ } = useRegle(
 
 <template>
   <ScrollArea type="hover" :class="cn('h-[100vh]', props.class)" hide-outline>
-    <div class="flex flex-col gap-4 p-4 text-sm">
+    <div :class="cn('flex flex-col gap-4 p-4 text-sm', props.contentClass)">
       <template v-if="loading">
         <TransactionEntry v-for="i in 4" :key="i" loading :assets="[]" />
       </template>

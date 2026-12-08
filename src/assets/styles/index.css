@@ -53,8 +53,6 @@
   --code-key: oklch(0.5 0.14 245);
   --code-string: oklch(0.47 0.09 185);
 
-  --header: color-mix(in oklab, var(--foreground) 4%, transparent);
-
   --background-dark: oklch(0.165 0.032 236);
 }
 
@@ -125,7 +123,6 @@
   --color-warning-text: var(--warning-text);
   --color-success: var(--success);
   --color-success-foreground: var(--success-foreground);
-  --color-header: var(--header);
   --color-brass: var(--brass);
   --color-brass-text: var(--brass-text);
   --color-sea: var(--sea);

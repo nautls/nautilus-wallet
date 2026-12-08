@@ -36,39 +36,45 @@ const monogram = computed(() => {
 </script>
 
 <template>
-  <div class="bg-header flex shrink-0 items-center gap-3 border-b p-4" data-request-header>
-    <span
-      class="bg-background ring-foreground/10 flex size-9 shrink-0 items-center justify-center rounded-lg ring-1"
-      aria-hidden="true"
-    >
-      <img
-        v-if="favicon && !faviconFailed"
-        :src="favicon"
-        class="size-6 rounded-sm"
-        alt=""
-        @error="faviconFailed = true"
-      />
-      <span v-else class="text-muted-foreground text-base font-semibold">{{ monogram }}</span>
-    </span>
-
+  <div
+    class="bg-background relative z-10 shrink-0 p-4 transition-shadow duration-200 group-has-data-app-header/app:pt-1 group-data-scrolled/app:shadow-sm dark:group-data-scrolled/app:shadow-[0_1px_0_var(--border),0_4px_12px_-2px_rgb(0_0_0/0.6)]"
+    data-request-header
+  >
     <I18nT
       :keypath="props.i18nKeypath"
       :scope="props.i18nScope ?? 'global'"
       tag="div"
-      class="text-muted-foreground min-w-0 text-sm leading-tight"
+      class="text-muted-foreground text-center text-sm leading-snug"
     >
       <template #host>
-        <span class="flex flex-wrap items-center gap-x-2">
-          <span
-            data-request-origin
-            class="text-foreground text-base leading-tight font-medium break-all"
-          >
-            {{ domain }}
+        <span class="flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
+          <span class="inline-flex min-w-0 items-center gap-1.5">
+            <img
+              v-if="favicon && !faviconFailed"
+              :src="favicon"
+              class="size-5 shrink-0 rounded-sm object-contain"
+              alt=""
+              aria-hidden="true"
+              @error="faviconFailed = true"
+            />
+            <span
+              v-else
+              class="bg-muted text-muted-foreground flex size-5 shrink-0 items-center justify-center rounded-sm text-xs font-semibold"
+              aria-hidden="true"
+            >
+              {{ monogram }}
+            </span>
+            <span
+              data-request-origin
+              class="text-foreground min-w-0 text-base leading-snug font-semibold break-all"
+            >
+              {{ domain }}
+            </span>
           </span>
           <span
             v-if="!secure"
             data-request-insecure
-            class="border-destructive/50 text-destructive inline-flex items-center gap-1 rounded-full border px-1.5 text-xs leading-5 font-medium"
+            class="border-destructive/50 text-destructive inline-flex items-center gap-1 rounded-full border px-1.5 text-xs leading-4 font-medium"
           >
             <LockOpenIcon class="size-3" />
             {{ t("connector.notSecure") }}

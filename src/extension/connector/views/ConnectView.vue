@@ -78,7 +78,7 @@ function refuse() {
     />
 
     <ScrollArea type="scroll" class="min-h-0 grow">
-      <div class="bg-background sticky top-0 z-10 px-4 pt-4 pb-2">
+      <div class="bg-background sticky top-0 z-10 px-4 pt-1 pb-2">
         <div class="relative">
           <SearchIcon
             class="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
@@ -87,7 +87,7 @@ function refuse() {
         </div>
       </div>
 
-      <div class="flex flex-col gap-1 px-4 pb-4">
+      <div class="flex flex-col gap-1 px-4 pb-1">
         <p v-if="!filteredWallets.length" class="text-muted-foreground py-6 text-center text-sm">
           {{ t("header.menu.noWalletsFound") }}
         </p>

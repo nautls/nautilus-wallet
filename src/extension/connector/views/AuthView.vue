@@ -133,7 +133,7 @@ function refuse() {
       :origin="request?.origin"
     />
 
-    <div class="flex min-h-0 grow flex-col justify-center overflow-y-auto p-4">
+    <div class="flex min-h-0 grow flex-col justify-center overflow-y-auto px-4 py-1">
       <Card>
         <CardHeader>
           <CardTitle>{{ t("connector.auth.selectedAddress") }}</CardTitle>
