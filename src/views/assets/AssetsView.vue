@@ -9,6 +9,7 @@ import {
 } from "@lucide/vue";
 import { useMediaQuery } from "@vueuse/core";
 import { useI18n } from "vue-i18n";
+import { useRoute } from "vue-router";
 import { useAppStore } from "@/stores/appStore";
 import { useAssetsStore } from "@/stores/assetsStore";
 import { AssetBalance, useWalletStore } from "@/stores/walletStore";
@@ -35,6 +36,10 @@ const wallet = useWalletStore();
 const format = useFormat();
 
 const { t } = useI18n({ useScope: "global" });
+const route = useRoute();
+
+// the lists were already on screen before the view slid over them
+const animateLists = !route.meta.slidBack;
 
 const LOADER_DELAY_MS = 300;
 const BALANCE_DELTA_MS = 4000;
@@ -449,7 +454,7 @@ function openAssetInfoDialog(tokenId: string) {
           >
             {{ t("asset.noAssetsFound") }}
           </p>
-          <Transition name="slide-up" appear>
+          <Transition name="slide-up" :appear="animateLists">
             <TransitionGroup
               tag="div"
               data-token-list
@@ -571,7 +576,7 @@ function openAssetInfoDialog(tokenId: string) {
           >
             {{ t("asset.noAssetsFound") }}
           </p>
-          <Transition name="slide-up" appear>
+          <Transition name="slide-up" :appear="animateLists">
             <div
               class="grid grid-cols-2 justify-stretch gap-4 pt-3 pb-4 sm:grid-cols-4 md:grid-cols-2"
             >

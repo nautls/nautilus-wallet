@@ -57,10 +57,16 @@ watch(
           <AppMenu />
         </div>
       </div>
-      <div data-app-subheader />
+      <div data-app-subheader class="bg-background" />
     </div>
 
-    <router-view />
+    <div
+      data-app-page
+      :data-slides-over="$route.meta.slidesOver ? '' : undefined"
+      class="bg-background flex min-h-0 flex-1 flex-col"
+    >
+      <router-view />
+    </div>
   </div>
 
   <Toaster />

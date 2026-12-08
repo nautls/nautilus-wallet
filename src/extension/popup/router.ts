@@ -1,4 +1,10 @@
-import { createRouter, createWebHashHistory, RouteRecordRaw } from "vue-router";
+import { nextTick } from "vue";
+import {
+  createRouter,
+  createWebHashHistory,
+  type RouteLocationNormalized,
+  type RouteRecordRaw
+} from "vue-router";
 import AssetsView from "@/views/assets/AssetsView.vue";
 
 const routes: Array<RouteRecordRaw> = [
@@ -9,16 +15,19 @@ const routes: Array<RouteRecordRaw> = [
       {
         path: "send",
         name: "send-page",
+        meta: { slidesOver: "assets" },
         component: () => import("@/views/SendView.vue")
       },
       {
         path: "swap",
         name: "swap-page",
+        meta: { slidesOver: "assets" },
         component: () => import("@/views/SwapView.vue")
       },
       {
         path: "receive",
         name: "receive-page",
+        meta: { slidesOver: "assets" },
         component: () => import("@/views/ReceiveView.vue")
       }
     ]
@@ -72,6 +81,7 @@ const routes: Array<RouteRecordRaw> = [
   {
     path: "/settings/optimize",
     name: "wallet-optimization",
+    meta: { slidesOver: "wallet-settings" },
     component: () => import("@/views/settings/wallet-optimization/WalletOptimizationView.vue")
   }
 ];
@@ -79,4 +89,46 @@ const routes: Array<RouteRecordRaw> = [
 export const router = createRouter({
   history: createWebHashHistory(),
   routes
+});
+
+function slideDirection(to: RouteLocationNormalized, from: RouteLocationNormalized) {
+  if (to.meta.slidesOver && to.meta.slidesOver === from.name) return "forward";
+  if (from.meta.slidesOver && from.meta.slidesOver === to.name) return "back";
+}
+
+router.afterEach((to, from) => {
+  to.meta.slidBack = slideDirection(to, from) === "back";
+});
+
+router.beforeResolve((to, from) => {
+  const direction = slideDirection(to, from);
+  if (
+    !direction ||
+    !document.startViewTransition ||
+    matchMedia("(prefers-reduced-motion: reduce)").matches
+  ) {
+    return;
+  }
+
+  const root = document.documentElement;
+  root.dataset.slide = direction;
+
+  // the old view is captured before the callback runs, so the navigation is only let through
+  // inside it, and the new view is captured once the route has rendered
+  return new Promise<void>((resolve) => {
+    const transition = document.startViewTransition(async () => {
+      await new Promise<void>((navigated) => {
+        const stop = router.afterEach(() => {
+          stop();
+          navigated();
+        });
+        resolve();
+      });
+      await nextTick();
+    });
+
+    transition.finished.finally(() => {
+      if (root.dataset.slide === direction) delete root.dataset.slide;
+    });
+  });
 });

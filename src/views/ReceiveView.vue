@@ -137,136 +137,134 @@ function openExplorer(address: StateAddress) {
         </div>
       </Tabs>
 
-      <Transition name="slide-up" appear>
-        <div class="-mt-2 flex flex-col">
-          <div
-            v-for="{ address, assets, total } in rows"
-            :key="address.script"
-            data-address-row
-            class="hover:bg-accent dark:hover:bg-accent/50 relative flex h-13.5 items-center gap-3 rounded-md px-2 transition-colors"
-          >
-            <div class="relative shrink-0">
-              <span
-                data-address-index
-                class="flex size-8 items-center justify-center rounded-full text-xs font-medium tabular-nums"
-                :class="
-                  isDefault(address)
-                    ? 'bg-primary text-primary-foreground'
-                    : 'bg-muted text-muted-foreground'
-                "
-                >{{ t("address.label.index", { index: address.index }) }}</span
-              >
-              <TooltipProvider v-if="isDefault(address)" :delay-duration="100">
-                <Tooltip>
-                  <TooltipTrigger as-child>
-                    <span
-                      data-default-badge
-                      class="bg-background absolute -right-1 -bottom-1 z-1 rounded-full p-px"
-                    >
-                      <CircleCheckIcon class="text-muted-foreground size-3.5" aria-hidden="true" />
-                      <span class="sr-only">{{ t("address.receive.default") }}</span>
-                    </span>
-                  </TooltipTrigger>
-                  <TooltipContent>{{ t("address.receive.default") }}</TooltipContent>
-                </Tooltip>
-              </TooltipProvider>
-            </div>
-
-            <div class="flex grow items-center gap-1">
-              <!-- stretched over the whole row -->
-              <Button
-                data-address
-                variant="minimal"
-                size="condensed"
-                class="text-foreground after:ring-ring/50 font-mono text-[13px] leading-5 font-normal after:absolute after:inset-0 after:rounded-md focus-visible:ring-0 focus-visible:after:ring-3"
-                aria-haspopup="dialog"
-                @click="openDetailsDialog({ address })"
-              >
-                {{ format.string.shorten(address.script, ADDRESS_LENGTH) }}
-              </Button>
-              <CopyButton
-                data-copy-address
-                disable-hoverable-tooltip
-                size="icon-xs"
-                class="hover:bg-foreground/10 relative [&_svg]:size-3.5"
-                :content="address.script"
-              />
-              <TooltipProvider :delay-duration="100">
-                <Tooltip :disabled="openMenu === address.index" disable-hoverable-content>
-                  <!-- around the whole menu, as a trigger shared with the tooltip would leave the menu unanchored -->
-                  <TooltipTrigger as-child>
-                    <span class="relative -ml-1 inline-flex">
-                      <DropdownMenu
-                        :modal="false"
-                        @update:open="(open) => (openMenu = open ? address.index : undefined)"
-                      >
-                        <DropdownMenuTrigger as-child>
-                          <Button
-                            data-address-menu
-                            variant="minimal"
-                            size="icon-xs"
-                            class="hover:bg-foreground/10 aria-expanded:bg-foreground/10 aria-expanded:text-foreground [&_svg]:size-3.5"
-                            :aria-label="t('address.receive.options')"
-                          >
-                            <EllipsisVerticalIcon />
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent>
-                          <DropdownMenuItem
-                            v-if="!isDefault(address)"
-                            data-set-default
-                            @select="wallet.settings.defaultChangeIndex = address.index"
-                          >
-                            <CircleCheckIcon />
-                            {{ t("address.receive.setAsDefault") }}
-                          </DropdownMenuItem>
-                          <DropdownMenuItem
-                            data-show-qr-code
-                            @select="openDetailsDialog({ address })"
-                          >
-                            <QrCodeIcon />
-                            {{ t("common.showQrCode") }}
-                          </DropdownMenuItem>
-                          <DropdownMenuItem
-                            v-if="isLedger"
-                            data-verify-address
-                            @select="openVerifyDialog({ address })"
-                          >
-                            <ShieldCheckIcon />
-                            {{ t("address.receive.verifyOnLedger") }}
-                          </DropdownMenuItem>
-                          <DropdownMenuItem data-open-explorer @select="openExplorer(address)">
-                            <ExternalLinkIcon />
-                            {{ t("common.openInExplorer") }}
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    </span>
-                  </TooltipTrigger>
-                  <TooltipContent>{{ t("address.receive.options") }}</TooltipContent>
-                </Tooltip>
-              </TooltipProvider>
-            </div>
-
-            <div
-              data-address-balance
-              class="flex shrink-0 flex-col items-end gap-0.5 text-[13px] whitespace-nowrap tabular-nums"
+      <div class="-mt-2 flex flex-col">
+        <div
+          v-for="{ address, assets, total } in rows"
+          :key="address.script"
+          data-address-row
+          class="hover:bg-accent dark:hover:bg-accent/50 relative flex h-13.5 items-center gap-3 rounded-md px-2 transition-colors"
+        >
+          <div class="relative shrink-0">
+            <span
+              data-address-index
+              class="flex size-8 items-center justify-center rounded-full text-xs font-medium tabular-nums"
+              :class="
+                isDefault(address)
+                  ? 'bg-primary text-primary-foreground'
+                  : 'bg-muted text-muted-foreground'
+              "
+              >{{ t("address.label.index", { index: address.index }) }}</span
             >
-              <span
-                v-if="address.state === AddressState.Unused"
-                class="text-muted-foreground text-xs"
-                >{{ t("address.state.unused") }}</span
-              >
-              <HiddenAmount v-else-if="app.settings.hideBalances" />
-              <Skeleton v-else-if="!assetsStore.pricesLoaded" class="h-4 w-16" />
-              <template v-else>
-                <span class="leading-5">{{ formatValue(total) }}</span>
-                <AssetIconStack class="text-[11px] leading-4" :assets="assets" />
-              </template>
-            </div>
+            <TooltipProvider v-if="isDefault(address)" :delay-duration="100">
+              <Tooltip>
+                <TooltipTrigger as-child>
+                  <span
+                    data-default-badge
+                    class="bg-background absolute -right-1 -bottom-1 z-1 rounded-full p-px"
+                  >
+                    <CircleCheckIcon class="text-muted-foreground size-3.5" aria-hidden="true" />
+                    <span class="sr-only">{{ t("address.receive.default") }}</span>
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent>{{ t("address.receive.default") }}</TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+          </div>
+
+          <div class="flex grow items-center gap-1">
+            <!-- stretched over the whole row -->
+            <Button
+              data-address
+              variant="minimal"
+              size="condensed"
+              class="text-foreground after:ring-ring/50 font-mono text-[13px] leading-5 font-normal after:absolute after:inset-0 after:rounded-md focus-visible:ring-0 focus-visible:after:ring-3"
+              aria-haspopup="dialog"
+              @click="openDetailsDialog({ address })"
+            >
+              {{ format.string.shorten(address.script, ADDRESS_LENGTH) }}
+            </Button>
+            <CopyButton
+              data-copy-address
+              disable-hoverable-tooltip
+              size="icon-xs"
+              class="hover:bg-foreground/10 relative [&_svg]:size-3.5"
+              :content="address.script"
+            />
+            <TooltipProvider :delay-duration="100">
+              <Tooltip :disabled="openMenu === address.index" disable-hoverable-content>
+                <!-- around the whole menu, as a trigger shared with the tooltip would leave the menu unanchored -->
+                <TooltipTrigger as-child>
+                  <span class="relative -ml-1 inline-flex">
+                    <DropdownMenu
+                      :modal="false"
+                      @update:open="(open) => (openMenu = open ? address.index : undefined)"
+                    >
+                      <DropdownMenuTrigger as-child>
+                        <Button
+                          data-address-menu
+                          variant="minimal"
+                          size="icon-xs"
+                          class="hover:bg-foreground/10 aria-expanded:bg-foreground/10 aria-expanded:text-foreground [&_svg]:size-3.5"
+                          :aria-label="t('address.receive.options')"
+                        >
+                          <EllipsisVerticalIcon />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent>
+                        <DropdownMenuItem
+                          v-if="!isDefault(address)"
+                          data-set-default
+                          @select="wallet.settings.defaultChangeIndex = address.index"
+                        >
+                          <CircleCheckIcon />
+                          {{ t("address.receive.setAsDefault") }}
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          data-show-qr-code
+                          @select="openDetailsDialog({ address })"
+                        >
+                          <QrCodeIcon />
+                          {{ t("common.showQrCode") }}
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          v-if="isLedger"
+                          data-verify-address
+                          @select="openVerifyDialog({ address })"
+                        >
+                          <ShieldCheckIcon />
+                          {{ t("address.receive.verifyOnLedger") }}
+                        </DropdownMenuItem>
+                        <DropdownMenuItem data-open-explorer @select="openExplorer(address)">
+                          <ExternalLinkIcon />
+                          {{ t("common.openInExplorer") }}
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent>{{ t("address.receive.options") }}</TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+          </div>
+
+          <div
+            data-address-balance
+            class="flex shrink-0 flex-col items-end gap-0.5 text-[13px] whitespace-nowrap tabular-nums"
+          >
+            <span
+              v-if="address.state === AddressState.Unused"
+              class="text-muted-foreground text-xs"
+              >{{ t("address.state.unused") }}</span
+            >
+            <HiddenAmount v-else-if="app.settings.hideBalances" />
+            <Skeleton v-else-if="!assetsStore.pricesLoaded" class="h-4 w-16" />
+            <template v-else>
+              <span class="leading-5">{{ formatValue(total) }}</span>
+              <AssetIconStack class="text-[11px] leading-4" :assets="assets" />
+            </template>
           </div>
         </div>
-      </Transition>
+      </div>
     </div>
   </ScrollArea>
 </template>

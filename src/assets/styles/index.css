@@ -255,3 +255,62 @@
 .balance-caption-leave-to {
   opacity: 0;
 }
+
+/* the page underneath and the one sliding over it get their own names so each is captured on one
+   side only, and the one underneath can stay put instead of being covered by the new root */
+html[data-slide] [data-app-page]:not([data-slides-over]) {
+  view-transition-name: base;
+}
+
+html[data-slide] [data-app-page][data-slides-over] {
+  view-transition-name: over;
+}
+
+html[data-slide]
+  [data-app-header]:has(~ [data-app-page]:not([data-slides-over]))
+  [data-app-subheader]:has(> *) {
+  view-transition-name: base-header;
+}
+
+html[data-slide]
+  [data-app-header]:has(~ [data-app-page][data-slides-over])
+  [data-app-subheader]:has(> *) {
+  view-transition-name: over-header;
+}
+
+html[data-slide]::view-transition-group(over),
+html[data-slide]::view-transition-group(over-header) {
+  z-index: 1;
+  overflow: clip;
+}
+
+html[data-slide]::view-transition-old(root),
+html[data-slide]::view-transition-new(root),
+html[data-slide]::view-transition-old(base),
+html[data-slide]::view-transition-new(base),
+html[data-slide]::view-transition-old(base-header),
+html[data-slide]::view-transition-new(base-header) {
+  animation: none;
+}
+
+html[data-slide]::view-transition-new(over),
+html[data-slide]::view-transition-new(over-header) {
+  animation: slide-in-from-right 200ms cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+
+html[data-slide]::view-transition-old(over),
+html[data-slide]::view-transition-old(over-header) {
+  animation: slide-out-to-right 160ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+
+@keyframes slide-in-from-right {
+  from {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes slide-out-to-right {
+  to {
+    transform: translateX(100%);
+  }
+}
