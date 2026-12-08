@@ -3,7 +3,6 @@ import { computed } from "vue";
 import { HistoryIcon, HouseIcon } from "@lucide/vue";
 import { useI18n } from "vue-i18n";
 import { useRoute } from "vue-router";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 const route = useRoute();
 const { t } = useI18n();
@@ -26,31 +25,28 @@ const activeIndex = computed(() =>
       :style="{ translate: `${Math.max(activeIndex, 0) * 100}% 0` }"
       aria-hidden="true"
     />
-    <TooltipProvider :delay-duration="300">
-      <Tooltip v-for="(item, index) in navItems" :key="item.to">
-        <router-link v-slot="{ href, navigate }" :to="item.to" custom>
-          <TooltipTrigger as-child>
-            <a
-              :href="href"
-              :data-nav="item.to"
-              :aria-label="item.label"
-              :aria-current="index === activeIndex ? 'page' : undefined"
-              :class="
-                index === activeIndex
-                  ? 'text-brass-text'
-                  : 'text-muted-foreground/80 hover:text-foreground'
-              "
-              class="focus-visible:ring-ring/50 relative flex h-7.5 w-9 items-center justify-center rounded-md transition-colors outline-none focus-visible:ring-3"
-              @click="navigate"
-            >
-              <component :is="item.icon" class="size-4.5 stroke-[1.5px]" aria-hidden="true" />
-            </a>
-          </TooltipTrigger>
-        </router-link>
-        <TooltipContent side="bottom" align="end" :collision-padding="8">
-          {{ item.label }}
-        </TooltipContent>
-      </Tooltip>
-    </TooltipProvider>
+    <router-link
+      v-for="(item, index) in navItems"
+      :key="item.to"
+      v-slot="{ href, navigate }"
+      :to="item.to"
+      custom
+    >
+      <a
+        :href="href"
+        :data-nav="item.to"
+        :aria-label="item.label"
+        :aria-current="index === activeIndex ? 'page' : undefined"
+        :class="
+          index === activeIndex
+            ? 'text-brass-text'
+            : 'text-muted-foreground/80 hover:text-foreground'
+        "
+        class="focus-visible:ring-ring/50 relative flex h-7.5 w-9 items-center justify-center rounded-md transition-colors outline-none focus-visible:ring-3"
+        @click="navigate"
+      >
+        <component :is="item.icon" class="size-4.5 stroke-[1.5px]" aria-hidden="true" />
+      </a>
+    </router-link>
   </nav>
 </template>

@@ -8,9 +8,9 @@ import {
   EyeOffIcon,
   InfoIcon,
   LoaderCircleIcon,
-  Maximize2Icon,
-  Minimize2Icon,
   MoonIcon,
+  PanelRightCloseIcon,
+  PanelRightOpenIcon,
   PlusCircleIcon,
   SettingsIcon,
   SunIcon
@@ -330,8 +330,8 @@ async function toggleViewMode() {
                 :label="isPopupView ? t('header.menu.openSidePanel') : t('header.menu.openPopup')"
                 @click="toggleViewMode"
               >
-                <Maximize2Icon v-if="isPopupView" />
-                <Minimize2Icon v-else />
+                <PanelRightOpenIcon v-if="isPopupView" />
+                <PanelRightCloseIcon v-else />
               </ActionButton>
               <UnlockSessionButton @unlock="unlock" />
             </div>
