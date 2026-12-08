@@ -75,7 +75,7 @@ defineExpose({ open: () => setOpened(true), close: () => setOpened(false) });
         </p>
       </div>
 
-      <ScrollArea v-if="assets.length > 0" type="auto" class="-mx-3 flex flex-col">
+      <ScrollArea v-if="assets.length > 0" type="auto" class="-mx-3 flex flex-col" edge-shadows>
         <ul
           data-address-assets
           class="flex max-h-[min(11rem,24vh)] flex-col px-3"

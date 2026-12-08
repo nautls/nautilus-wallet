@@ -34,14 +34,14 @@ test.describe("assets", () => {
     const header = page.locator("[data-app-header]");
     await page.setViewportSize({ width: 360, height: 400 });
     await expect(popup.navLink("send")).toBeVisible();
-    await expect(header).not.toHaveClass(/shadow-sm/);
+    await expect(header).not.toHaveAttribute("data-shadow");
 
     await page.mouse.move(180, 300);
     await page.mouse.wheel(0, 120);
-    await expect(header).toHaveClass(/shadow-sm/);
+    await expect(header).toHaveAttribute("data-shadow");
 
     await page.mouse.wheel(0, -500);
-    await expect(header).not.toHaveClass(/shadow-sm/);
+    await expect(header).not.toHaveAttribute("data-shadow");
   });
 
   test("lists collectibles in their own tab", async ({ popup }) => {

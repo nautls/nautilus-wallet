@@ -37,7 +37,7 @@ const monogram = computed(() => {
 
 <template>
   <div
-    class="bg-background relative z-10 shrink-0 p-4 transition-shadow duration-200 group-has-data-app-header/app:pt-1 group-data-scrolled/app:shadow-sm dark:group-data-scrolled/app:shadow-[0_1px_0_var(--border),0_4px_12px_-2px_rgb(0_0_0/0.6)]"
+    class="bg-background relative z-10 shrink-0 p-4 group-has-data-app-header/app:pt-1 after:pointer-events-none after:absolute after:inset-0 after:opacity-0 after:shadow-sm after:transition-opacity after:duration-200 group-data-scrolled/app:after:opacity-100 dark:after:shadow-[0_1px_0_var(--border),0_4px_12px_-2px_rgb(0_0_0/0.6)]"
     data-request-header
   >
     <I18nT
