@@ -8,6 +8,7 @@ import { hasValidBoxIds } from "@/chains/ergo/boxId";
 import { getHeight, submitTransaction } from "@/chains/ergo/services/hergmesService";
 import { browser } from "@/common/browser";
 import { log } from "@/common/logger";
+import { onSettingsChanged, syncPopupColorMode } from "./colorMode";
 import { type ConnectorWindow, createWindow } from "@/common/uiHelpers";
 import { ERG_TOKEN_ID } from "@/constants/ergo";
 import { addressesDbService } from "@/database/addressesDbService";
@@ -57,6 +58,9 @@ browser?.runtime.onInstalled.addListener(() => {
 browser?.runtime.onStartup.addListener(() => {
   clearStaleMask().catch((e) => log.error(e));
 });
+
+syncPopupColorMode().catch((e) => log.error(e));
+browser?.storage.local.onChanged.addListener(onSettingsChanged);
 
 browser?.alarms?.onAlarm.addListener((alarm) => {
   if (alarm.name !== EXPIRY_ALARM) return;

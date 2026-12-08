@@ -37,7 +37,9 @@ vi.mock("@/common/browser", () => ({
       onInstalled: { addListener: (fn: () => void) => mocks.installedListeners.add(fn) },
       onStartup: { addListener: (fn: () => void) => mocks.startupListeners.add(fn) }
     },
-    storage: { local: { setAccessLevel: mocks.setAccessLevel } },
+    storage: {
+      local: { setAccessLevel: mocks.setAccessLevel, onChanged: { addListener: vi.fn() } }
+    },
     tabs: {
       get: async () => ({ favIconUrl: "favicon.png" }),
       update: mocks.updateTab,
@@ -56,6 +58,7 @@ vi.mock("@/common/browser", () => ({
 }));
 
 vi.mock("@/common/uiHelpers", () => ({ createWindow: mocks.createWindow }));
+vi.mock("./colorMode", () => ({ onSettingsChanged: () => {}, syncPopupColorMode: async () => {} }));
 vi.mock("@/chains/ergo/services/hergmesService", () => ({
   getHeight: vi.fn(),
   submitTransaction: vi.fn()
