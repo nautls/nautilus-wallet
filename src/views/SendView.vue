@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SubpageHeader from "@/components/SubpageHeader.vue";
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { isEmpty } from "@fleet-sdk/common";
 import { mergeRegles, useRegle } from "@regle/core";
@@ -444,6 +445,7 @@ function isFeeAsset(tokenId: string): boolean {
 </script>
 
 <template>
+  <SubpageHeader :title="t('header.nav.send')" />
   <ScrollArea type="scroll" class="grow">
     <Form class="space-y-4 p-4" @submit="sendTransaction">
       <Card

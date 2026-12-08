@@ -1,7 +1,7 @@
 {
   "common": {
     "cancel": "Cancel",
-    "breadcrumb": "Breadcrumb",
+    "backTo": "Back to {page}",
     "search": "Search",
     "copy": "Copy",
     "copied": "Copied",
@@ -99,7 +99,7 @@
       "refused": "The relay can't follow this wallet. Balances may be out of date."
     },
     "nav": {
-      "assets": "Assets",
+      "home": "Home",
       "history": "Activity",
       "receive": "Receive",
       "send": "Send",
@@ -119,6 +119,7 @@
     }
   },
   "asset": {
+    "actions": "Wallet actions",
     "totalBalance": "Wallet balance",
     "totalBalanceNoRate": "Wallet balance in ERG, {currency} rate unavailable",
     "balanceHidden": "Balance hidden",

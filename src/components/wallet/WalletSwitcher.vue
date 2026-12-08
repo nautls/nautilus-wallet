@@ -227,7 +227,7 @@ async function toggleViewMode() {
           variant="ghost"
           role="combobox"
           :aria-expanded="isOpen"
-          class="h-12 w-52.5 justify-between bg-transparent"
+          class="h-12 w-48 justify-between gap-1 bg-transparent px-2"
         >
           <WalletItem v-if="current" :wallet="current">
             <template v-if="address" #subtitle>
@@ -241,10 +241,10 @@ async function toggleViewMode() {
               />
             </template>
           </WalletItem>
-          <ChevronsUpDownIcon class="ml-2 h-4 w-4 shrink-0 opacity-50" />
+          <ChevronsUpDownIcon class="h-4 w-4 shrink-0 opacity-50" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent class="w-52.5 p-0" @close-auto-focus="onCloseAutoFocus">
+      <PopoverContent class="w-52.5 p-0" align="start" @close-auto-focus="onCloseAutoFocus">
         <Command
           v-model:search-term="searchTerm"
           class="max-h-125"
@@ -373,7 +373,7 @@ async function toggleViewMode() {
         </Command>
       </PopoverContent>
     </Popover>
-    <div v-if="address" data-header-address class="absolute top-[25px] left-[53px] flex">
+    <div v-if="address" data-header-address class="absolute top-6.25 left-11.25 flex">
       <CopyButton
         :content="address"
         :icon="false"

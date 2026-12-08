@@ -1,27 +1,32 @@
 <script setup lang="ts">
-import { ChevronRightIcon } from "@lucide/vue";
+import { computed } from "vue";
+import { ChevronLeftIcon } from "@lucide/vue";
 import { useI18n } from "vue-i18n";
 import type { RouteLocationRaw } from "vue-router";
+import { Button } from "@/components/ui/button";
 
 const { t } = useI18n();
 
-defineProps<{ title: string; parent: { label: string; to: RouteLocationRaw } }>();
+const props = defineProps<{ title: string; parent?: { label: string; to: RouteLocationRaw } }>();
+
+const parent = computed(
+  () => props.parent ?? { label: t("header.nav.home"), to: { name: "assets" } }
+);
 </script>
 
 <template>
-  <nav :aria-label="t('common.breadcrumb')" class="shrink-0 px-4 pt-3">
-    <ol class="text-muted-foreground flex flex-row items-center gap-1 text-sm">
-      <li>
+  <Teleport to="[data-app-subheader]" defer>
+    <div class="flex flex-row items-center gap-1 px-2 pb-1">
+      <Button as-child variant="ghost" size="icon-sm" class="text-muted-foreground">
         <router-link
-          data-breadcrumb-parent
+          data-back-link
           :to="parent.to"
-          class="hover:text-foreground focus-visible:ring-ring/60 rounded-sm transition-colors outline-none focus-visible:ring-2"
+          :aria-label="t('common.backTo', { page: parent.label })"
         >
-          {{ parent.label }}
+          <ChevronLeftIcon class="size-5!" aria-hidden="true" />
         </router-link>
-      </li>
-      <li aria-hidden="true"><ChevronRightIcon class="size-3.5" /></li>
-      <li aria-current="page" class="text-foreground font-medium">{{ title }}</li>
-    </ol>
-  </nav>
+      </Button>
+      <h1 class="truncate text-base font-semibold">{{ title }}</h1>
+    </div>
+  </Teleport>
 </template>

@@ -47,11 +47,18 @@ export class Popup {
     await expect(this.page.locator("[data-slot=popover-content]")).toBeVisible();
   }
 
+  /** Home and activity are header links; send, swap and receive are buttons on the home screen. */
   navLink(item: NavItem): Locator {
+    if (item === "send" || item === "swap" || item === "receive") {
+      return this.page.locator(`#home-${item}`);
+    }
     return this.page.locator(`a[data-nav="${NAV_PATHS[item].slice(1)}"]`);
   }
 
   async navigate(item: NavItem) {
+    if (item === "send" || item === "swap" || item === "receive") {
+      await this.navLink("assets").click();
+    }
     await this.navLink(item).click();
     await expect(this.page).toHaveURL(new RegExp(`${escape(NAV_PATHS[item])}$`));
   }

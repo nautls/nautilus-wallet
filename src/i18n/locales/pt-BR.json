@@ -98,7 +98,6 @@
       "refused": "O relay não consegue acompanhar esta carteira. Os saldos podem estar desatualizados."
     },
     "nav": {
-      "assets": "Ativos",
       "history": "Histórico",
       "receive": "Receber",
       "send": "Enviar"

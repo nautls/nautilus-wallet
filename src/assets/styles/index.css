@@ -28,6 +28,8 @@
   --popover: oklch(1 0 0);
   --popover-foreground: var(--ink);
   --primary: var(--brass);
+  /* brass is too light for icons and small text on the light background */
+  --brass-text: oklch(0.6 0.15 68);
   --primary-foreground: var(--ink);
   --secondary: oklch(0.965 0.006 232);
   --secondary-foreground: var(--ink);
@@ -64,6 +66,7 @@
   --popover: oklch(0.205 0.036 236);
   --popover-foreground: oklch(0.96 0.008 225);
   --primary: oklch(0.82 0.16 74);
+  --brass-text: var(--primary);
   --primary-foreground: var(--ink);
   --secondary: oklch(0.26 0.036 234);
   --secondary-foreground: oklch(0.96 0.008 225);
@@ -124,6 +127,7 @@
   --color-success-foreground: var(--success-foreground);
   --color-header: var(--header);
   --color-brass: var(--brass);
+  --color-brass-text: var(--brass-text);
   --color-sea: var(--sea);
   --color-scrim: var(--scrim);
   --color-scrim-foreground: var(--scrim-foreground);

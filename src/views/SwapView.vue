@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SubpageHeader from "@/components/SubpageHeader.vue";
 import { computed, ref, useTemplateRef, watch } from "vue";
 import {
   ChevronDownIcon,
@@ -418,6 +419,7 @@ function udec(amount: BigNumber, decimals: number): bigint {
 
 <template>
   <div class="flex h-full min-h-0 flex-col">
+    <SubpageHeader :title="t('header.nav.swap')" />
     <div class="flex min-h-0 grow flex-col gap-4 overflow-y-auto p-4">
       <AssetSwapPair
         v-model:from-amount="fromAmount"

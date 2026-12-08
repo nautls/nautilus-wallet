@@ -29,6 +29,15 @@ test.describe("receive", () => {
     await popup.navigate("receive");
   });
 
+  test("goes back to the home screen", async ({ popup }) => {
+    const page = popup.page;
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Receive");
+    await expect(popup.navLink("assets")).toHaveAttribute("aria-current", "page");
+
+    await page.getByRole("link", { name: "Back to Home" }).click();
+    await expect(popup.navLink("receive")).toBeVisible();
+  });
+
   test("shows the default address and the address list", async ({ popup }) => {
     const page = popup.page;
     const [addr0, addr1, addr2] = await Promise.all([0, 1, 2].map((i) => addressOf(WALLET_A, i)));

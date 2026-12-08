@@ -98,7 +98,6 @@
       "refused": "Le relais ne peut pas suivre ce portefeuille. Les soldes peuvent ne pas être à jour."
     },
     "nav": {
-      "assets": "Actifs",
       "history": "Historique",
       "receive": "Recevoir",
       "send": "Envoyer"

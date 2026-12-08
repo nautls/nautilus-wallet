@@ -29,6 +29,21 @@ test.describe("assets", () => {
     await expect(tokens.nth(1)).toContainText(TEST_TOKEN.tokenId.slice(0, 7));
   });
 
+  test("shades the header while the page is scrolled", async ({ popup }) => {
+    const page = popup.page;
+    const header = page.locator("[data-app-header]");
+    await page.setViewportSize({ width: 360, height: 400 });
+    await expect(popup.navLink("send")).toBeVisible();
+    await expect(header).not.toHaveClass(/shadow-sm/);
+
+    await page.mouse.move(180, 300);
+    await page.mouse.wheel(0, 120);
+    await expect(header).toHaveClass(/shadow-sm/);
+
+    await page.mouse.wheel(0, -500);
+    await expect(header).not.toHaveClass(/shadow-sm/);
+  });
+
   test("lists collectibles in their own tab", async ({ popup }) => {
     const page = popup.page;
 

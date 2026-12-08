@@ -855,7 +855,7 @@ test.describe("settings", () => {
 
       test("goes back to the wallet settings", async ({ popup }) => {
         const page = popup.page;
-        await page.locator("[data-breadcrumb-parent]").click();
+        await page.locator("[data-back-link]").click();
 
         await expect(page).toHaveURL(/#\/settings\?tab=wallet-settings$/);
         await expect(page.getByRole("tab", { name: "Wallet" })).toHaveAttribute(

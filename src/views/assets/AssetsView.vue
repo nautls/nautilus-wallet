@@ -1,12 +1,20 @@
 <script setup lang="ts">
 import { computed, onScopeDispose, ref, watch } from "vue";
-import { ClockIcon, EyeIcon, EyeOffIcon, SearchCheckIcon, SearchIcon } from "@lucide/vue";
+import {
+  ArrowDownLeftIcon,
+  ArrowUpRightIcon,
+  ClockIcon,
+  EyeIcon,
+  EyeOffIcon,
+  SearchCheckIcon,
+  SearchIcon
+} from "@lucide/vue";
 import { useMediaQuery } from "@vueuse/core";
 import { useI18n } from "vue-i18n";
 import { useAppStore } from "@/stores/appStore";
 import { useAssetsStore } from "@/stores/assetsStore";
 import { AssetBalance, useWalletStore } from "@/stores/walletStore";
-import { AssetIcon, AssetImageSandbox, AssetInfoDialog } from "@/components/asset";
+import { AssetIcon, AssetImageSandbox, AssetInfoDialog, SwapIcon } from "@/components/asset";
 import HiddenAmount from "@/components/HiddenAmount.vue";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -37,6 +45,14 @@ const ROW_ENTER: KeyframeAnimationOptions = {
   easing: "cubic-bezier(0.16, 1, 0.3, 1)"
 };
 const ROW_LEAVE: KeyframeAnimationOptions = { duration: 280, easing: "ease-in-out" };
+
+const actions = computed(() =>
+  [
+    { id: "send", to: "/send", icon: ArrowUpRightIcon, label: t("header.nav.send"), signs: true },
+    { id: "swap", to: "/swap", icon: SwapIcon, label: t("header.nav.swap"), signs: true },
+    { id: "receive", to: "/receive", icon: ArrowDownLeftIcon, label: t("header.nav.receive") }
+  ].filter((action) => !action.signs || wallet.type !== "readonly")
+);
 
 const filter = ref("");
 const currentTab = ref<"tokens" | "collectibles">("tokens");
@@ -394,6 +410,23 @@ function openAssetInfoDialog(tokenId: string) {
           </div>
         </Transition>
       </div>
+
+      <nav class="-mt-2 flex flex-row justify-center gap-6" :aria-label="t('asset.actions')">
+        <router-link
+          v-for="action in actions"
+          :id="`home-${action.id}`"
+          :key="action.id"
+          :to="action.to"
+          class="group text-muted-foreground hover:text-foreground focus-visible:ring-ring/60 flex w-16 flex-col items-center gap-1.5 rounded-md py-1 text-xs transition-colors outline-none focus-visible:ring-2"
+        >
+          <span
+            class="bg-secondary text-secondary-foreground group-hover:bg-accent flex size-11 items-center justify-center rounded-full transition-colors"
+          >
+            <component :is="action.icon" class="size-5 stroke-[1.75px]" aria-hidden="true" />
+          </span>
+          {{ action.label }}
+        </router-link>
+      </nav>
 
       <WalletAlerts />
 

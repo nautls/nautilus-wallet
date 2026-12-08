@@ -2,7 +2,27 @@ import { createRouter, createWebHashHistory, RouteRecordRaw } from "vue-router";
 import AssetsView from "@/views/assets/AssetsView.vue";
 
 const routes: Array<RouteRecordRaw> = [
-  { path: "/", name: "assets", component: AssetsView },
+  {
+    path: "/",
+    children: [
+      { path: "", name: "assets", component: AssetsView },
+      {
+        path: "send",
+        name: "send-page",
+        component: () => import("@/views/SendView.vue")
+      },
+      {
+        path: "swap",
+        name: "swap-page",
+        component: () => import("@/views/SwapView.vue")
+      },
+      {
+        path: "receive",
+        name: "receive-page",
+        component: () => import("@/views/ReceiveView.vue")
+      }
+    ]
+  },
   {
     path: "/add",
     name: "add-wallet",
@@ -38,21 +58,6 @@ const routes: Array<RouteRecordRaw> = [
     path: "/history",
     name: "tx-history",
     component: () => import("@/views/TransactionHistoryView.vue")
-  },
-  {
-    path: "/receive",
-    name: "receive-page",
-    component: () => import("@/views/ReceiveView.vue")
-  },
-  {
-    path: "/send",
-    name: "send-page",
-    component: () => import("@/views/SendView.vue")
-  },
-  {
-    path: "/swap",
-    name: "swap-page",
-    component: () => import("@/views/SwapView.vue")
   },
   {
     path: "/about",

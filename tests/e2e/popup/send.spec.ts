@@ -610,8 +610,9 @@ test("read-only wallets can't send", async ({ chain, popup }) => {
   await fundWallet(chain, WALLET_A);
   await popup.importReadOnlyWallet("Watcher", await xpubOf(WALLET_A));
 
-  await expect(popup.navLink("send")).toHaveAttribute("aria-disabled", "true");
-  await expect(popup.navLink("swap")).toHaveClass(/pointer-events-none/);
+  await expect(popup.navLink("receive")).toBeVisible();
+  await expect(popup.navLink("send")).toHaveCount(0);
+  await expect(popup.navLink("swap")).toHaveCount(0);
 });
 
 async function drag(page: Page, fromX: number, fromY: number, toX: number, toY: number) {
