@@ -26,7 +26,7 @@ watch(
 
 <template>
   <div
-    class="bg-background flex h-dvh min-w-90 flex-col overflow-hidden md:mx-auto md:w-4/12 md:shadow-lg"
+    class="group/app bg-background flex h-dvh min-w-90 flex-col overflow-hidden md:mx-auto md:w-4/12 md:shadow-lg"
     :class="{ 'min-h-150 max-w-90': isPopup() }"
     @scroll.capture.passive="onScroll"
   >
@@ -46,7 +46,7 @@ watch(
     <div
       v-else
       data-app-header
-      class="bg-background relative z-10 flex-initial transition-shadow duration-200"
+      class="bg-background relative z-10 flex-initial transition-shadow duration-200 group-has-[[data-tx-group]]/app:shadow-none!"
       :class="{
         'shadow-sm dark:shadow-[0_1px_0_var(--border),0_4px_12px_-2px_rgb(0_0_0/0.6)]': scrolled
       }"
