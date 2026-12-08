@@ -1,5 +1,6 @@
 import { isValidBabelContract } from "@fleet-sdk/babel-fees-plugin";
 import {
+  type BoxSummary,
   EIP12UnsignedInput,
   EIP12UnsignedTransaction,
   isEmpty,
@@ -8,19 +9,29 @@ import {
   utxoDiff,
   utxoSum
 } from "@fleet-sdk/common";
+import { ErgoAddress } from "@fleet-sdk/core";
 import { groupBy } from "es-toolkit";
 import { type BigNumber, bn, decimalize, sumBy } from "@/common/bigNumber";
-import { ERG_TOKEN_ID, MAINNET_MINER_FEE_TREE } from "@/constants/ergo";
+import { isErg } from "@/common/utils";
+import {
+  ERG_TOKEN_ID,
+  MAINNET_MINER_FEE_TREE,
+  P2PK_TREE_PREFIX,
+  SERVICE_FEE_ADDRESS
+} from "@/constants/ergo";
 import { ErgoBoxCandidate, Token } from "@/types/connector";
 import { AssetsMetadataMap } from "@/types/internal";
 import { addressFromErgoTree } from "../../addresses";
 import { findMintedToken, MintedToken } from "./mintedToken";
-import { OutputAsset, OutputInterpreter } from "./outputInterpreter";
+import { ContractChange, OutputAsset, OutputInterpreter } from "./outputInterpreter";
 
 export class TransactionInterpreter {
   private _tx!: EIP12UnsignedTransaction;
 
-  private _changeBoxes: ErgoBoxCandidate[];
+  /** Outputs back to the wallet that only carry what it already held: never shown. */
+  private _changeBoxes!: ErgoBoxCandidate[];
+  /** Outputs back to the wallet that carry what it gains, to show where that lands. */
+  private _receivingBoxes!: ErgoBoxCandidate[];
   private _feeBox?: ErgoBoxCandidate;
   private _sendingBoxes!: ErgoBoxCandidate[];
   private _metadata!: AssetsMetadataMap;
@@ -31,6 +42,13 @@ export class TransactionInterpreter {
   private _totalIncoming!: OutputAsset[];
   private _totalLeaving!: OutputAsset[];
   private _minted?: MintedToken;
+  /** Third-party contracts spent and recreated here, by tree, with their net change. */
+  private _contractChanges!: Map<string, ContractChange>;
+  /** Babel boxes that only pay the fee. */
+  private _babelFeeTrees!: Set<string>;
+  private _usesContracts!: boolean;
+  private _serviceFee!: OutputAsset[];
+  private _feeAssets!: OutputAsset[];
 
   constructor(tx: EIP12UnsignedTransaction, ownAddresses: string[], metadata: AssetsMetadataMap) {
     this._tx = tx;
@@ -40,29 +58,46 @@ export class TransactionInterpreter {
     this._minted = findMintedToken(tx.inputs, tx.outputs);
 
     const isOwnErgoTree = (tree: string) => this._addresses.includes(addressFromErgoTree(tree));
-    const isSendingOutput = (output: ErgoBoxCandidate) =>
-      output !== this._feeBox && !this._changeBoxes.includes(output);
 
     this._ownInputs = tx.inputs.filter((b) => isOwnErgoTree(b.ergoTree));
     this._ownOutputs = tx.outputs.filter((b) => isOwnErgoTree(b.ergoTree));
-    this._changeBoxes = this._extractChangeBoxes();
-    this._sendingBoxes = tx.outputs.filter(isSendingOutput);
-    this._summarize();
+    const ownDiff = utxoDiff(utxoSum(this._ownOutputs), utxoSum(this._ownInputs));
+    const total = splitDiff(ownDiff, this._metadata, this._minted);
+    this._totalIncoming = total.increased;
+    this._totalLeaving = total.decreased;
 
-    if (some(this._changeBoxes)) {
-      if (isEmpty(this._sendingBoxes)) {
-        this._sendingBoxes = this._changeBoxes;
-        this._changeBoxes = [];
-      } else if (
-        this._sendingBoxes.length === 1 &&
-        isValidBabelContract(this._sendingBoxes[0].ergoTree) &&
-        !isEmpty(this._sendingBoxes[0].assets)
-      ) {
-        this._sendingBoxes = [...this._changeBoxes, ...this._sendingBoxes];
-        this._changeBoxes = [];
-      }
+    const receiving = findReceivingBoxes(this._ownOutputs, ownDiff);
+    this._receivingBoxes = this._ownOutputs.filter((box) => receiving.has(box));
+    this._changeBoxes = this._findChangeCandidates().filter((box) => !receiving.has(box));
+    this._sendingBoxes = tx.outputs.filter(
+      (output) =>
+        output !== this._feeBox && !receiving.has(output) && !this._changeBoxes.includes(output)
+    );
+
+    this._contractChanges = this._findContractChanges(isOwnErgoTree);
+    this._babelFeeTrees = new Set(
+      [...this._contractChanges].filter(([tree, c]) => isBabelFeePayment(tree, c)).map(([t]) => t)
+    );
+
+    const showsNothing =
+      isEmpty(this._receivingBoxes) &&
+      this._sendingBoxes.every((box) => this._babelFeeTrees.has(box.ergoTree));
+    if (showsNothing && some(this._changeBoxes)) {
+      this._sendingBoxes = [...this._changeBoxes, ...this._sendingBoxes];
+      this._changeBoxes = [];
     }
-
+    this._usesContracts = [...tx.inputs, ...tx.outputs].some(
+      (box) =>
+        !isMinerFeeContract(box.ergoTree) &&
+        !this._babelFeeTrees.has(box.ergoTree) &&
+        !isP2PK(box.ergoTree)
+    );
+    this._serviceFee = mergeAssets(
+      this._sendingBoxes
+        .filter((box) => this._isServiceFee(box))
+        .flatMap((box) => this._interpret(box).assets)
+    );
+    this._feeAssets = this._calcFeeAssets();
     this._calcBurningBalance();
   }
 
@@ -82,16 +117,27 @@ export class TransactionInterpreter {
     return this._changeBoxes;
   }
 
-  public get sending(): OutputInterpreter[] | undefined {
-    return this._sendingBoxes.map((b) => {
-      return new OutputInterpreter(
-        b,
-        this._tx.inputs,
-        this._metadata,
-        this._addresses,
-        this._minted
-      );
-    });
+  public get receiving(): OutputInterpreter[] {
+    return this._receivingBoxes.map((box) => this._interpret(box));
+  }
+
+  public get sending(): OutputInterpreter[] {
+    const outputs: OutputInterpreter[] = [];
+    const interpretedTrees = new Set<string>();
+
+    for (const box of this._sendingBoxes) {
+      if (this._isServiceFee(box) || this._babelFeeTrees.has(box.ergoTree)) continue;
+
+      const change = this._contractChanges.get(box.ergoTree);
+      if (!change) {
+        outputs.push(this._interpret(box));
+      } else if (!interpretedTrees.has(box.ergoTree)) {
+        interpretedTrees.add(box.ergoTree);
+        outputs.push(this._interpret(box, change));
+      }
+    }
+
+    return outputs;
   }
 
   public get burning(): OutputAsset[] | undefined {
@@ -99,9 +145,25 @@ export class TransactionInterpreter {
     return this._burningBalance;
   }
 
-  public get fee(): OutputInterpreter | undefined {
-    if (!this._feeBox) return;
-    return new OutputInterpreter(this._feeBox, this._tx.inputs, this._metadata, [], this._minted);
+  /** Where the service fee is paid, in the network's own address format. */
+  public get serviceFeeAddress(): string {
+    return SERVICE_FEE_RECEIVER;
+  }
+
+  /**
+   * What is paid to Nautilus for swaps and SigmaUSD trades. Without a contract in the
+   * transaction, the address is just another recipient.
+   */
+  public get serviceFee(): OutputAsset[] {
+    return this._serviceFee;
+  }
+
+  /**
+   * What the fee costs the wallet: the tokens paid to Babel boxes for the ERG they release,
+   * when there are any, or else the fee box's ERG.
+   */
+  public get feeAssets(): OutputAsset[] {
+    return this._feeAssets;
   }
 
   /** The token minted by this transaction, if any. */
@@ -117,37 +179,80 @@ export class TransactionInterpreter {
     return this._totalLeaving;
   }
 
-  private _summarize() {
-    const diff = utxoDiff(utxoSum(this._ownOutputs), utxoSum(this._ownInputs));
+  private _interpret(box: ErgoBoxCandidate, contractChange?: ContractChange): OutputInterpreter {
+    return new OutputInterpreter(
+      box,
+      this._metadata,
+      this._addresses,
+      this._minted,
+      contractChange
+    );
+  }
 
-    // Handle tokens
-    const totalIncoming = diff.tokens
-      .filter((t) => t.amount > 0n)
-      .map((t) => mapToken(t, this._metadata, this._minted));
-    const totalLeaving = diff.tokens
-      .filter((t) => t.amount < 0n)
-      .map((t) => mapToken({ tokenId: t.tokenId, amount: -t.amount }, this._metadata));
+  private _calcFeeAssets(): OutputAsset[] {
+    const paid = [...this._babelFeeTrees].flatMap(
+      (tree) => this._contractChanges.get(tree)?.gained ?? []
+    );
+    if (isEmpty(paid)) return this._feeBox ? this._interpret(this._feeBox).assets : [];
 
-    // Handle ERG
-    if (diff.nanoErgs !== 0n) {
-      const ergToken = mapToken(
-        {
-          tokenId: ERG_TOKEN_ID,
-          amount: diff.nanoErgs > 0n ? diff.nanoErgs : -diff.nanoErgs
-        },
-        this._metadata
-      );
-
-      if (diff.nanoErgs > 0n) {
-        totalIncoming.unshift(ergToken);
-      } else {
-        totalLeaving.unshift(ergToken);
-      }
+    // ERG the Babel boxes don't cover is paid by the wallet itself
+    const ofBabel = (box: { ergoTree: string }) => this._babelFeeTrees.has(box.ergoTree);
+    const released =
+      utxoSum(this._tx.inputs.filter(ofBabel)).nanoErgs -
+      utxoSum(this._tx.outputs.filter(ofBabel)).nanoErgs;
+    const uncovered = BigInt(this._feeBox?.value ?? 0) - released;
+    if (uncovered > 0n) {
+      paid.unshift(mapToken({ tokenId: ERG_TOKEN_ID, amount: uncovered }, this._metadata));
     }
 
-    // Sort to make ERG first
-    this._totalIncoming = totalIncoming;
-    this._totalLeaving = totalLeaving;
+    return mergeAssets(paid);
+  }
+
+  private _isServiceFee(box: ErgoBoxCandidate): boolean {
+    return this._usesContracts && box.ergoTree === SERVICE_FEE_TREE;
+  }
+
+  /**
+   * Third-party scripts that are spent and recreated in this transaction. Their outputs
+   * carry the contract's whole balance, so showing them as sent would overstate what
+   * the transaction moves.
+   */
+  private _findContractChanges(
+    isOwnErgoTree: (tree: string) => boolean
+  ): Map<string, ContractChange> {
+    const spentTrees = new Set(this._tx.inputs.map((input) => input.ergoTree));
+    const changes = new Map<string, ContractChange>();
+    for (const { ergoTree: tree } of this._sendingBoxes) {
+      if (changes.has(tree) || !spentTrees.has(tree) || isOwnErgoTree(tree) || isP2PK(tree)) {
+        continue;
+      }
+      changes.set(tree, this._contractChange(tree));
+    }
+
+    return changes;
+  }
+
+  private _contractChange(ergoTree: string): ContractChange {
+    const ofTree = (b: { ergoTree: string }) => b.ergoTree === ergoTree;
+    const diff = utxoDiff(
+      utxoSum(this._tx.outputs.filter(ofTree)),
+      utxoSum(this._tx.inputs.filter(ofTree))
+    );
+    const { increased, decreased } = splitDiff(diff, this._metadata, this._minted);
+
+    const flow =
+      some(increased) && some(decreased)
+        ? "swap"
+        : some(increased)
+          ? "deposit"
+          : some(decreased)
+            ? "withdrawal"
+            : "update";
+
+    const incoming = new Set(this._totalIncoming.map((asset) => asset.tokenId));
+    const releasedToWallet = decreased.every((asset) => incoming.has(asset.tokenId));
+
+    return { flow, gained: increased, released: decreased, releasedToWallet };
   }
 
   private _calcBurningBalance() {
@@ -206,58 +311,107 @@ export class TransactionInterpreter {
     return totals;
   }
 
-  private _extractChangeBoxes(): ErgoBoxCandidate[] {
-    if (isEmpty(this._ownInputs) || isEmpty(this._ownOutputs)) return [];
+  /**
+   * Nautilus puts change after the fee box, so when own outputs follow it, those before it are
+   * payments to the user's own addresses. Other builders put the fee box last; there, when
+   * anyone else is paid, every own output may be change, as change can't be told apart from a
+   * payment to oneself by what it holds.
+   */
+  private _findChangeCandidates(): ErgoBoxCandidate[] {
+    if (isEmpty(this._ownInputs)) return [];
 
-    const inputAssets = utxoSum(this._ownInputs);
-    const outputAssets = utxoSum(this._ownOutputs);
-    const diff = utxoDiff(inputAssets, outputAssets);
-
-    // handle intrawallet transactions, in this case we consider change as
-    // the own boxes after the fee box
-    if (diff.nanoErgs <= BigInt(this._feeBox?.value || 0)) {
-      const index = this._tx.outputs.findIndex((output) => isMinerFeeContract(output.ergoTree));
-
-      if (index > -1 && index < this._tx.outputs.length) {
-        const possiblyChange = this._tx.outputs.slice(index + 1);
-        return this._ownOutputs.filter((output) => possiblyChange.includes(output));
-      }
-
-      return [];
+    if (this._feeBox) {
+      const after = this._tx.outputs.slice(this._tx.outputs.indexOf(this._feeBox) + 1);
+      const changeAfterFee = this._ownOutputs.filter((output) => after.includes(output));
+      if (some(changeAfterFee)) return changeAfterFee;
     }
 
-    // Start with a map containing all own input assets and greedily
-    // subtract the amounts from own outputs when possible.
-    // This will detect some subset of outputs that form a valid
-    // set of own change boxes that is maximal in terms of inclusion.
-    const remainingInputTokens = Object.fromEntries(
-      inputAssets.tokens.map(({ tokenId, amount }) => [tokenId, amount])
+    const paysOthers = this._tx.outputs.some(
+      (output) => output !== this._feeBox && !this._ownOutputs.includes(output)
     );
-    let remainingInputErg = inputAssets.nanoErgs;
-
-    const changeBoxes: ErgoBoxCandidate[] = [];
-    for (const output of this._ownOutputs) {
-      const outputValue = BigInt(output.value);
-      if (remainingInputErg < outputValue) continue;
-
-      const containsNonChangeAssets = !!output.assets.find(
-        (token) =>
-          !remainingInputTokens[token.tokenId] ||
-          remainingInputTokens[token.tokenId] < BigInt(token.amount)
-      );
-
-      if (!containsNonChangeAssets) {
-        remainingInputErg -= outputValue;
-        for (const asset of output.assets) {
-          remainingInputTokens[asset.tokenId] -= BigInt(asset.amount);
-        }
-
-        changeBoxes.push(output);
-      }
-    }
-
-    return changeBoxes;
+    return paysOthers ? this._ownOutputs : [];
   }
+}
+
+/**
+ * A Babel box that only takes tokens and releases ERG is paying the fee. Anything else, such
+ * as ERG put into it, is shown like any other contract, so no value moves out of sight.
+ */
+function isBabelFeePayment(ergoTree: string, change: ContractChange): boolean {
+  if (!isValidBabelContract(ergoTree) || change.flow !== "swap") return false;
+
+  return (
+    change.gained.every((asset) => !isErg(asset.tokenId)) &&
+    change.released.every((asset) => isErg(asset.tokenId))
+  );
+}
+
+/**
+ * Nothing marks change in a transaction, and change can also hold what the wallet gains, as
+ * when bought ERG is left for it. So an own output is taken as receiving when it holds
+ * exactly what is gained of an asset, or else when it holds at least that much. Failing both,
+ * every own output holding the asset is, so a gain is never left out of sight. ERG needs the
+ * second step most: every box holds some, so the last one would show them all.
+ */
+function findReceivingBoxes(
+  ownOutputs: ErgoBoxCandidate[],
+  ownDiff: BoxSummary
+): Set<ErgoBoxCandidate> {
+  const gains = ownDiff.tokens
+    .filter((token) => token.amount > 0n)
+    .map((token) => ({
+      amount: token.amount,
+      heldBy: (box: ErgoBoxCandidate) => utxoSum([box], token.tokenId)
+    }));
+  if (ownDiff.nanoErgs > 0n) {
+    gains.push({ amount: ownDiff.nanoErgs, heldBy: (box) => BigInt(box.value) });
+  }
+
+  const receiving = new Set<ErgoBoxCandidate>();
+  for (const gain of gains) {
+    const holders = ownOutputs.filter((box) => gain.heldBy(box) > 0n);
+    const exact = holders.find((box) => gain.heldBy(box) === gain.amount);
+    const covering = holders.filter((box) => gain.heldBy(box) >= gain.amount);
+    const chosen = exact ? [exact] : some(covering) ? covering : holders;
+    for (const box of chosen) receiving.add(box);
+  }
+
+  return receiving;
+}
+
+function mergeAssets(assets: OutputAsset[]): OutputAsset[] {
+  const merged = new Map<string, OutputAsset>();
+  for (const asset of assets) {
+    const existing = merged.get(asset.tokenId);
+    merged.set(
+      asset.tokenId,
+      existing ? { ...existing, amount: existing.amount.plus(asset.amount) } : asset
+    );
+  }
+
+  return [...merged.values()];
+}
+
+/** Splits a balance difference into positive and negative parts, with ERG first. */
+function splitDiff(
+  diff: BoxSummary,
+  metadata: AssetsMetadataMap,
+  minted?: MintedToken
+): { increased: OutputAsset[]; decreased: OutputAsset[] } {
+  const increased = diff.tokens
+    .filter((t) => t.amount > 0n)
+    .map((t) => mapToken(t, metadata, minted));
+  const decreased = diff.tokens
+    .filter((t) => t.amount < 0n)
+    .map((t) => mapToken({ tokenId: t.tokenId, amount: -t.amount }, metadata));
+
+  if (diff.nanoErgs > 0n) {
+    increased.unshift(mapToken({ tokenId: ERG_TOKEN_ID, amount: diff.nanoErgs }, metadata));
+  } else if (diff.nanoErgs < 0n) {
+    decreased.unshift(mapToken({ tokenId: ERG_TOKEN_ID, amount: -diff.nanoErgs }, metadata));
+  }
+
+  return { increased, decreased };
 }
 
 function mapToken(
@@ -275,6 +429,13 @@ function mapToken(
     metadata,
     minting
   };
+}
+
+const SERVICE_FEE_TREE = ErgoAddress.decode(SERVICE_FEE_ADDRESS).ergoTree;
+const SERVICE_FEE_RECEIVER = addressFromErgoTree(SERVICE_FEE_TREE);
+
+function isP2PK(ergoTree: string) {
+  return ergoTree.startsWith(P2PK_TREE_PREFIX);
 }
 
 function isMinerFeeContract(ergoTree: string) {

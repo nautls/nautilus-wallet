@@ -228,7 +228,6 @@
       "burn": "Brûler"
     },
     "sign": {
-      "babelFeeSwap": "Échange de frais Babel",
       "sendingToYourAddress": "Envoi à votre adresse",
       "sendingToContract": "Envoi au contrat",
       "sendingToScriptHash": "Envoi au hachage de script",

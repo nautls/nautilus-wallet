@@ -228,7 +228,6 @@
       "burn": "Queimar"
     },
     "sign": {
-      "babelFeeSwap": "Troca de Taxa Babel",
       "sendingToYourAddress": "Enviando para seu endereço",
       "sendingToContract": "Enviando para contrato",
       "sendingToScriptHash": "Enviando para hash de script",

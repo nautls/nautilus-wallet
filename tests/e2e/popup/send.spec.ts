@@ -57,8 +57,8 @@ test.describe("send", () => {
 
     const drawer = reviewDrawer(page);
     await expect(drawer).toBeVisible();
-    await expect(drawer.getByText("Sending to external address")).toBeVisible();
-    await expect(drawer.getByText("Total assets leaving your wallet")).toBeVisible();
+    await expect(drawer.getByText("Sending to another wallet")).toBeVisible();
+    await expect(drawer.getByText("Sending", { exact: true })).toBeVisible();
     await expect(drawer.getByText("Network fee")).toBeVisible();
 
     await signInDrawer(popup, WALLET_A.password);

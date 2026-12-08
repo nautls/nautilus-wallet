@@ -228,7 +228,6 @@
       "burn": "Сжечь"
     },
     "sign": {
-      "babelFeeSwap": "Babel комиссия",
       "sendingToYourAddress": "Отправка на ваш адрес",
       "sendingToContract": "Отправка на контракт",
       "sendingToScriptHash": "Отправка на хеш скрипта",

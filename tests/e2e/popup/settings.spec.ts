@@ -869,7 +869,7 @@ test.describe("settings", () => {
         await page.getByRole("button", { name: "Optimize", exact: true }).click();
 
         const drawer = page.getByRole("dialog").filter({ hasText: "Transaction review" });
-        await expect(drawer.getByText("Sending to your address").first()).toBeVisible();
+        await expect(drawer.getByText("Moving to your address").first()).toBeVisible();
         await drawer.getByRole("textbox", { name: / password$/ }).fill(WALLET_A.password);
         await drawer.getByRole("button", { name: "Sign" }).click();
         await expect(popup.toast("Transaction sent")).toBeVisible();

@@ -1,11 +1,11 @@
-import { isValidBabelContract } from "@fleet-sdk/babel-fees-plugin";
-import { AddressType, EIP12UnsignedInput, isEmpty } from "@fleet-sdk/common";
+import { AddressType, isEmpty } from "@fleet-sdk/common";
 import { ErgoAddress, Network } from "@fleet-sdk/core";
 import { type BigNumber, bn, decimalize } from "@/common/bigNumber";
 import { ERG_DECIMALS, ERG_TOKEN_ID, MAINNET } from "@/constants/ergo";
 import { ErgoBoxCandidate } from "@/types/connector";
 import { AssetsMetadataMap, BasicAssetMetadata } from "@/types/internal";
-import { findMintedToken, MintedToken } from "./mintedToken";
+import { identifyContract, KnownContract } from "./knownContracts";
+import { MintedToken } from "./mintedToken";
 
 export type OutputAsset = {
   tokenId: string;
@@ -14,15 +14,29 @@ export type OutputAsset = {
   minting?: MintedToken;
 };
 
+/**
+ * How a contract that is spent and recreated in the same transaction changes: assets locked
+ * into it, released from it, both, or only its state.
+ */
+export type ContractFlow = "deposit" | "withdrawal" | "swap" | "update";
+
+export type ContractChange = {
+  flow: ContractFlow;
+  gained: OutputAsset[];
+  released: OutputAsset[];
+  /** Whether everything released ends up in the wallet, rather than with someone else. */
+  releasedToWallet: boolean;
+};
+
 const network = MAINNET ? Network.Mainnet : Network.Testnet;
 
 export class OutputInterpreter {
   private readonly _box!: ErgoBoxCandidate;
-  private readonly _inputs!: EIP12UnsignedInput[];
   private readonly _assets!: OutputAsset[];
   private readonly _metadata!: AssetsMetadataMap;
   private readonly _addresses?: string[];
   private readonly _minted?: MintedToken;
+  private readonly _contractChange?: ContractChange;
 
   private readonly _receiver: ErgoAddress;
 
@@ -50,55 +64,39 @@ export class OutputInterpreter {
     return this._assets.find((a) => a.minting) !== undefined;
   }
 
-  public get isBabelSwap(): boolean {
-    return (
-      isValidBabelContract(this._box.ergoTree) &&
-      this._inputs.find((input) => input.ergoTree === this._box.ergoTree) !== undefined
-    );
+  public get knownContract(): KnownContract | undefined {
+    return identifyContract(this._box.ergoTree);
+  }
+
+  public get contractFlow(): ContractFlow | undefined {
+    return this._contractChange?.flow;
+  }
+
+  public get releasesToWallet(): boolean {
+    return this._contractChange?.releasedToWallet ?? false;
+  }
+
+  /** In a swap, the index of the first asset given in return. */
+  public get swapIndex(): number | undefined {
+    if (this._contractChange?.flow === "swap") return this._contractChange.gained.length;
   }
 
   constructor(
     boxCandidate: ErgoBoxCandidate,
-    inputs: EIP12UnsignedInput[],
     metadata: AssetsMetadataMap,
     addresses?: string[],
-    minted: MintedToken | undefined = findMintedToken(inputs, [boxCandidate])
+    minted?: MintedToken,
+    contractChange?: ContractChange
   ) {
     this._box = boxCandidate;
     this._receiver = ErgoAddress.fromErgoTree(boxCandidate.ergoTree);
-    this._inputs = inputs;
     this._metadata = metadata;
     this._addresses = addresses;
     this._minted = minted;
-    this._assets = this.isBabelSwap
-      ? this.buildBabelSwapAssetsList()
+    this._contractChange = contractChange;
+    this._assets = contractChange
+      ? [...contractChange.gained, ...contractChange.released]
       : this.buildSendingAssetsList();
-  }
-
-  private buildBabelSwapAssetsList(): OutputAsset[] {
-    const input = this._inputs.find((input) => input.ergoTree === this._box.ergoTree);
-    if (!input) {
-      return this.buildSendingAssetsList();
-    }
-
-    const assets = this._box.assets.map((token) => {
-      const inputValue = input.assets.find((asset) => asset.tokenId === token.tokenId)?.amount || 0;
-      const metadata = this._metadata.get(token.tokenId);
-
-      return {
-        tokenId: token.tokenId,
-        amount: decimalize(bn(token.amount).minus(inputValue), metadata?.decimals || 0),
-        metadata
-      } as OutputAsset;
-    });
-
-    assets.push({
-      tokenId: ERG_TOKEN_ID,
-      amount: decimalize(bn(input.value).minus(this._box.value), ERG_DECIMALS),
-      metadata: this._metadata.get(ERG_TOKEN_ID)
-    });
-
-    return assets;
   }
 
   private buildSendingAssetsList(): OutputAsset[] {
