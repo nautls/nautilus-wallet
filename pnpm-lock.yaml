@@ -24,9 +24,12 @@ importers:
 
   .:
     dependencies:
-      '@download/blockies':
-        specifier: ^1.0.3
-        version: 1.0.3
+      '@dicebear/core':
+        specifier: 11.1.0
+        version: 11.1.0
+      '@dicebear/styles':
+        specifier: 11.1.0
+        version: 11.1.0
       '@fleet-sdk/ageusd-plugin':
         specifier: ^0.1.23
         version: 0.1.23
@@ -509,6 +512,13 @@ packages:
     engines: {node: '>= 0.10.4'}
     hasBin: true
 
+  '@dicebear/core@11.1.0':
+    resolution: {integrity: sha512-G3TwPVY0G6pVE0d5WrRcPyem3/HlKs02krCXPLcm66OGPtIiZ9GcDS20ksUDTHnrxa02jimwVecoZilVRrr4MA==}
+    engines: {node: '>=22.0.0'}
+
+  '@dicebear/styles@11.1.0':
+    resolution: {integrity: sha512-qu3Fpr0NMtZV650MCvmLzfGSVBCPF4ZB3iH4DNC04j7XuuVwz7FFr06FZRuVWWKBtTd5gzk8xw2IUbKq3wObUA==}
+
   '@docsearch/css@3.8.2':
     resolution: {integrity: sha512-y05ayQFyUmCXze79+56v/4HpycYF3uFqB78pLPrSV5ZKAlDuIAAJNhaRi8tTdRNXh05yxX/TyNnzD6LwSM89vQ==}
 
@@ -531,9 +541,6 @@ packages:
         optional: true
       search-insights:
         optional: true
-
-  '@download/blockies@1.0.3':
-    resolution: {integrity: sha512-iGDh2M6pFuXg9kyW+U//963LKylSLFpLG5hZvUppCjhkiDwsYquQPyamxCQlLASYySS3gGKAki2eWG9qIHKCew==}
 
   '@dual-bundle/import-meta-resolve@4.2.1':
     resolution: {integrity: sha512-id+7YRUgoUX6CgV0DtuhirQWodeeA7Lf4i2x71JS/vtA5pRb/hIGWlw+G6MeXvsM+MXrz0VAydTGElX1rAfgPg==}
@@ -5161,6 +5168,10 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
+  '@dicebear/core@11.1.0': {}
+
+  '@dicebear/styles@11.1.0': {}
+
   '@docsearch/css@3.8.2': {}
 
   '@docsearch/js@3.8.2(@algolia/client-search@5.65.0)(search-insights@2.17.3)':
@@ -5185,8 +5196,6 @@ snapshots:
       search-insights: 2.17.3
     transitivePeerDependencies:
       - '@algolia/client-search'
-
-  '@download/blockies@1.0.3': {}
 
   '@dual-bundle/import-meta-resolve@4.2.1': {}
 

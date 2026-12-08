@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { calcCip4ImageHash } from "@/chains/ergo/checksum";
 import HdKey from "@/chains/ergo/hdKey";
 
 describe("address generation", () => {
@@ -7,13 +6,6 @@ describe("address generation", () => {
     "0488b21e000000000000000000b345a673afdeb85091c35d02083035f6e0ca284b1846223b23b566c4070a0cec02a3ad1969b60e85426791b75eccf038e6105c3afab8167af7eb6b73e709b81882";
   const mnemonic =
     "fade payment weasel market mixed armed decade shed harbor bind deal mandate pink earth second";
-
-  it("calculates valid CIP4 checksum", () => {
-    const hash = calcCip4ImageHash(xpk);
-    expect(hash).toEqual(
-      "5d33031ea3bbba9d3332559b1dafd8612683092f535273a4c15ffa103ffa3fc11f7b6992f5a034b3c8dd30f6f103b24e500c44ba4cff2e5c7f6e3e2eb124cd32"
-    );
-  });
 
   it("Should derive addresses form mnemonic", async () => {
     const deriver = await HdKey.fromMnemonic(mnemonic);

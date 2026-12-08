@@ -309,7 +309,7 @@ function openAssetInfoDialog(tokenId: string) {
 <template>
   <ScrollArea type="scroll">
     <div class="flex flex-col gap-4 p-4">
-      <div class="flex flex-col items-center gap-1 py-4 text-center">
+      <div class="flex flex-col items-center gap-1 pt-1 pb-4 text-center">
         <div class="relative max-w-[calc(100%-4rem)]">
           <h2
             class="truncate text-3xl leading-9 tabular-nums"
