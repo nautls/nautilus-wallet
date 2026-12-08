@@ -9,7 +9,7 @@ const DONATION_ADDRESS = "9iPgSVU3yrRnTxtJC6hYA7bS5mMqZtjeJHrT3fNdLV7JZVpY5By";
 test.describe("about", () => {
   test("shows the version and links", async ({ popup }) => {
     await popup.importWallet(WALLET_A);
-    await popup.menu("About");
+    await popup.menu("About Nautilus");
     const page = popup.page;
 
     const commit = execSync("git rev-parse HEAD").toString().trim();
@@ -26,7 +26,7 @@ test.describe("about", () => {
   test("donation link opens the send screen with the recipient", async ({ popup, chain }) => {
     await fundWallet(chain, WALLET_A);
     await popup.importWallet(WALLET_A);
-    await popup.menu("About");
+    await popup.menu("About Nautilus");
 
     await popup.page.locator("#donate").click();
 
@@ -36,7 +36,7 @@ test.describe("about", () => {
 
   test("read-only wallets get a copyable donation address", async ({ popup }) => {
     await popup.importReadOnlyWallet("Watcher", await xpubOf(WALLET_A));
-    await popup.menu("About");
+    await popup.menu("About Nautilus");
 
     const address = popup.page.locator("[data-donation-address]");
     await expect(address).toContainText("9iPgSVU");

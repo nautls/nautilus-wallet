@@ -277,7 +277,7 @@ test.describe("receive", () => {
   test("hides the balances of addresses", async ({ popup }) => {
     const page = popup.page;
     await popup.navigate("assets");
-    await page.locator("#toggle-balances").click();
+    await popup.toggleBalances();
     await popup.navigate("receive");
 
     const row = addressRows(page).nth(2);

@@ -185,20 +185,14 @@ test.describe("unlock session", () => {
     expect((await expired.result).ok).toBe(true);
   });
 
-  test("is locked and unlocked from the wallet switcher", async ({
-    context,
-    dapp,
-    chain,
-    popup
-  }) => {
+  test("is locked and unlocked from the app menu", async ({ context, dapp, chain, popup }) => {
     const page = popup.page;
-    const button = page.locator("[data-unlock-session]");
+    const item = page.locator("[data-unlock-session]");
 
     await popup.goto("/");
-    await expect(button).toHaveCount(0);
-    await popup.openWalletSwitcher();
-    await expect(button).toHaveAccessibleName("Unlock");
-    await button.click();
+    await popup.openAppMenu();
+    await expect(item).toHaveAccessibleName("Unlock Nautilus");
+    await item.click();
     const drawer = page.getByRole("dialog", { name: "Unlock Nautilus" });
     const required = drawer.getByText("Enter your master password", { exact: true });
     await expect(drawer.locator("#unlock-password")).toBeFocused();
@@ -213,18 +207,15 @@ test.describe("unlock session", () => {
     await drawer.locator("#unlock-password").fill(masterPassword);
     await drawer.getByRole("button", { name: "Unlock" }).click();
     await expect(drawer).toBeHidden();
-    await popup.openWalletSwitcher();
-    await expect(button).toHaveAccessibleName("Lock");
-    await button.hover();
-    await expect(page.getByRole("tooltip", { name: "Lock" })).toBeVisible();
 
     const unlocked = await requestSignature(context, dapp, await buildTransaction(chain, WALLET_A));
     await expect(unlocked.win.getByRole("textbox", { name: "Master password" })).toHaveCount(0);
     await clickToClose(unlocked.win.getByRole("button", { name: "Sign" }));
     expect((await unlocked.result).ok).toBe(true);
 
-    await button.click();
-    await expect(button).toHaveAccessibleName("Unlock");
+    await popup.openAppMenu();
+    await expect(item).toHaveAccessibleName("Lock Nautilus");
+    await item.click();
     const locked = await requestSignature(context, dapp, await buildTransaction(chain, WALLET_A));
     await expect(locked.win.getByRole("textbox", { name: "Master password" })).toBeVisible();
     await signWithPassword(locked.win, masterPassword);
@@ -232,15 +223,15 @@ test.describe("unlock session", () => {
 
     await setStayUnlocked(popup, false);
     await popup.goto("/");
-    await popup.openWalletSwitcher();
-    await expect(page.getByRole("option", { name: WALLET_A.name })).toBeVisible();
-    await expect(button).toHaveCount(0);
+    await popup.openAppMenu();
+    await expect(page.getByRole("menuitem", { name: "Settings" })).toBeVisible();
+    await expect(item).toHaveCount(0);
   });
 
   test("is shown on wallets with their own password too", async ({ popup }) => {
     await popup.importWallet(WALLET_B);
     await popup.switchWallet(WALLET_B.name);
-    await popup.openWalletSwitcher();
+    await popup.openAppMenu();
     await expect(popup.page.locator("[data-unlock-session]")).toBeVisible();
   });
 

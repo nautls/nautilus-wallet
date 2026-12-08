@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import Toaster from "@/components/ui/toast/Toaster.vue";
 import { WalletSwitcher } from "@/components/wallet";
 import { isPopup } from "@/common/browser";
+import AppMenu from "./components/AppMenu.vue";
 import NavHeader from "./components/NavHeader.vue";
 
 const app = useAppStore();
@@ -53,7 +54,10 @@ watch(
     >
       <div class="flex flex-row items-center justify-between gap-4 py-2 pr-4 pl-2">
         <WalletSwitcher />
-        <NavHeader />
+        <div class="flex items-center gap-1">
+          <NavHeader />
+          <AppMenu />
+        </div>
       </div>
       <div data-app-subheader />
     </div>

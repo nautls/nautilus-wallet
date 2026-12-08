@@ -4,8 +4,6 @@ import {
   ArrowDownLeftIcon,
   ArrowUpRightIcon,
   ClockIcon,
-  EyeIcon,
-  EyeOffIcon,
   SearchCheckIcon,
   SearchIcon
 } from "@lucide/vue";
@@ -310,7 +308,7 @@ function openAssetInfoDialog(tokenId: string) {
   <ScrollArea type="scroll">
     <div class="flex flex-col gap-4 p-4">
       <div class="flex flex-col items-center gap-1 pt-1 pb-4 text-center">
-        <div class="relative max-w-[calc(100%-4rem)]">
+        <div class="max-w-full">
           <h2
             class="truncate text-3xl leading-9 tabular-nums"
             :aria-busy="balancePending && !app.settings.hideBalances"
@@ -329,22 +327,6 @@ function openAssetInfoDialog(tokenId: string) {
               <span :key="totalMove.key" class="block truncate">{{ formattedTotal }}</span>
             </Transition>
           </h2>
-          <Button
-            v-if="app.settings.hideBalances || !hideAmounts"
-            id="toggle-balances"
-            variant="ghost"
-            size="icon-sm"
-            class="text-muted-foreground hover:text-foreground absolute top-1/2 left-full ml-1 -translate-y-1/2"
-            :aria-label="
-              app.settings.hideBalances
-                ? t('header.menu.showBalances')
-                : t('header.menu.hideBalances')
-            "
-            @click="app.settings.hideBalances = !app.settings.hideBalances"
-          >
-            <EyeIcon v-if="app.settings.hideBalances" />
-            <EyeOffIcon v-else />
-          </Button>
         </div>
         <Transition name="balance-caption" mode="out-in">
           <p

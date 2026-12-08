@@ -82,13 +82,13 @@ test.describe("assets", () => {
     const page = popup.page;
     await expect(page.getByRole("heading", { name: /\$\s?25\.00/ })).toBeVisible();
 
-    await page.locator("#toggle-balances").click();
+    await popup.toggleBalances();
 
     await expect(page.getByRole("heading", { name: "Balance hidden" })).toBeVisible();
     await expect(page.getByText(/\$\s?25\.00/)).toHaveCount(0);
     await expect(page.getByText("12.5", { exact: true })).toHaveCount(0);
 
-    await page.locator("#toggle-balances").click();
+    await popup.toggleBalances();
     await expect(page.getByText("12.5", { exact: true })).toBeVisible();
   });
 });

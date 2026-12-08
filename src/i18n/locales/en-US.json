@@ -107,15 +107,18 @@
     },
     "menu": {
       "noWalletsFound": "No wallets found.",
-      "newWallet": "New wallet",
+      "newWallet": "Add wallet",
       "settings": "Settings",
-      "about": "About",
-      "showBalances": "Show balances",
-      "hideBalances": "Hide balances",
+      "about": "About Nautilus",
+      "showBalances": "Show amounts",
+      "hideBalances": "Hide amounts",
       "lightMode": "Switch to light mode",
       "darkMode": "Switch to dark mode",
       "openSidePanel": "Open in side panel",
-      "openPopup": "Open in popup"
+      "openPopup": "Open in popup",
+      "more": "More options",
+      "lock": "Lock Nautilus",
+      "unlock": "Unlock Nautilus"
     }
   },
   "asset": {

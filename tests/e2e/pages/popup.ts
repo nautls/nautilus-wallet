@@ -63,10 +63,29 @@ export class Popup {
     await expect(this.page).toHaveURL(new RegExp(`${escape(NAV_PATHS[item])}$`));
   }
 
-  /** Opens the wallet switcher popover and selects a menu entry. */
-  async menu(entry: "New wallet" | "Settings" | "About") {
-    await this.openWalletSwitcher();
-    await this.page.getByRole("option", { name: entry }).click();
+  /** Opens the app menu, the "…" button in the header. */
+  async openAppMenu() {
+    await this.page.locator("[data-app-menu]").click();
+    await expect(this.page.getByRole("menu")).toBeVisible();
+  }
+
+  /** Hides or shows balances from the app menu. */
+  async toggleBalances() {
+    await this.openAppMenu();
+    await this.page.locator("#toggle-balances").click();
+    await expect(this.page.getByRole("menu")).toBeHidden();
+  }
+
+  /** Selects an entry of the app menu, or "Add wallet" from the wallet switcher. */
+  async menu(entry: "Add wallet" | "Settings" | "About Nautilus") {
+    if (entry === "Add wallet") {
+      await this.openWalletSwitcher();
+      await this.page.getByRole("option", { name: entry }).click();
+      return;
+    }
+
+    await this.openAppMenu();
+    await this.page.getByRole("menuitem", { name: entry }).click();
   }
 
   async switchWallet(name: string) {
