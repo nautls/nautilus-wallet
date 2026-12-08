@@ -27,7 +27,7 @@ watch(
 
 <template>
   <div
-    class="group/app bg-background flex h-dvh min-w-90 flex-col overflow-hidden md:mx-auto md:w-4/12 md:shadow-lg"
+    class="group/app bg-background fixed inset-0 flex min-w-90 flex-col overflow-hidden md:mx-auto md:w-4/12 md:shadow-lg"
     :class="{ 'min-h-150 max-w-90': isPopup() }"
     @scroll.capture.passive="onScroll"
   >

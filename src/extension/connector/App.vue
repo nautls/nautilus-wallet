@@ -27,7 +27,7 @@ watch(
 
 <template>
   <div
-    class="group/app bg-background flex h-dvh min-w-90 flex-col overflow-hidden text-sm md:mx-auto md:w-4/12 md:shadow-lg"
+    class="group/app bg-background fixed inset-0 flex min-w-90 flex-col overflow-hidden text-sm md:mx-auto md:w-4/12 md:shadow-lg"
     :data-scrolled="scrolled || undefined"
     @scroll.capture.passive="onScroll"
   >
