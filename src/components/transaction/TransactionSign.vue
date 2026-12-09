@@ -186,7 +186,9 @@ function getOutputType(output: OutputSummary): AssetSignIconVariants["variant"] 
   return output.isReceiving ? "positive" : "negative";
 }
 
+/** Own addresses are already named by their index, which a third-party name can't improve on. */
 function resolutionsOf(output: OutputSummary): NameResolution[] {
+  if (output.isReceiving) return [];
   return props.resolutions.filter((r) => r.address === output.receiver);
 }
 
