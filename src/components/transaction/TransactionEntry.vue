@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { HTMLAttributes } from "vue";
-import { ArrowDownIcon, MilestoneIcon } from "@lucide/vue";
+import { ArrowDownUpIcon, MilestoneIcon } from "@lucide/vue";
 import { useI18n } from "vue-i18n";
 import {
   AssetIcon,
@@ -10,30 +10,42 @@ import {
 } from "@/components/asset";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { OutputAsset } from "@/chains/ergo/transaction/interpreter/outputInterpreter";
+import { OutputAsset } from "@/chains/ergo/transaction/summary/outputSummary";
 import { cn, isErg } from "@/common/utils";
 import { useFormat } from "@/composables/useFormat";
 import { useProgrammaticDialog } from "@/composables/useProgrammaticDialog";
 import { IAssetInfo } from "@/types/database";
 import { AssetType } from "@/types/internal";
 import { cardVariants, type CardVariants } from ".";
+import SignedAmount from "./SignedAmount.vue";
 
 interface Props {
   assets: Array<OutputAsset>;
   loading?: boolean;
   type?: AssetSignIconVariants["variant"];
   variant?: CardVariants["variant"];
+  /** In a swap, the index of the first asset given in return. */
+  swapIndex?: number;
+  /** Show amounts with a sign: what leaves is negative, what enters is positive. */
+  signed?: boolean;
+  /** Larger amounts, for the entry that sums up the transaction. */
+  prominent?: boolean;
   class?: HTMLAttributes["class"];
 }
 
 const props = withDefaults(defineProps<Props>(), {
   variant: "default",
   type: "positive",
+  swapIndex: 1,
   class: undefined
 });
 
 const format = useFormat();
 const { t } = useI18n();
+
+function isLeaving(index: number): boolean {
+  return props.type === "swap" ? index < props.swapIndex : props.type === "negative";
+}
 const { open: openAssetInfoDialog } = useProgrammaticDialog(AssetInfoDialog);
 
 function openMintingInfo(asset: OutputAsset) {
@@ -74,10 +86,10 @@ function openMintingInfo(asset: OutputAsset) {
       </template>
     </CardHeader>
 
-    <CardContent class="flex flex-col gap-3">
+    <CardContent v-if="props.loading || assets.length" class="flex flex-col gap-3">
       <template v-if="props.loading">
         <div class="flex flex-row items-center gap-2 p-0">
-          <Skeleton v-if="loading" class="size-9 rounded-full" />
+          <Skeleton v-if="loading" class="size-8 rounded-full" />
 
           <div class="flex grow flex-col justify-center">
             <Skeleton class="h-4 w-20" />
@@ -90,13 +102,13 @@ function openMintingInfo(asset: OutputAsset) {
       </template>
       <template v-else>
         <div v-for="(asset, index) in assets" :key="index">
-          <div v-if="type === 'swap' && assets.length > 1 && index == 1" class="w-full pb-2">
-            <ArrowDownIcon class="text-muted-foreground m-auto size-4" />
+          <div v-if="type === 'swap' && index > 0 && index === swapIndex" class="w-full pb-2">
+            <ArrowDownUpIcon class="text-muted-foreground m-auto size-4" />
           </div>
 
           <div class="flex flex-row items-center gap-2">
             <AssetIcon
-              class="size-9 shrink-0"
+              class="size-8 shrink-0"
               :token-id="asset.tokenId"
               :type="asset.metadata?.type"
             />
@@ -121,7 +133,13 @@ function openMintingInfo(asset: OutputAsset) {
                 </button>
               </div>
             </div>
-            <div class="text-right align-middle whitespace-nowrap tabular-nums">
+            <SignedAmount
+              v-if="signed || type === 'swap'"
+              class="text-right align-middle"
+              :class="{ 'text-base font-semibold': prominent }"
+              :amount="isLeaving(index) ? asset.amount.negated() : asset.amount"
+            />
+            <div v-else class="text-right align-middle whitespace-nowrap tabular-nums">
               {{ format.number.decimal(asset.amount) }}
             </div>
           </div>

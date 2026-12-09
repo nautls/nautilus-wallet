@@ -34,7 +34,7 @@ test.describe("dApp transaction signing", () => {
 
       await expectRequestFrom(win, DAPP_HOST);
       await expect(win.getByText("requests to sign a transaction.")).toBeVisible();
-      await expect(win.getByText("Sending to external address")).toBeVisible();
+      await expect(win.getByText("Sending to another wallet")).toBeVisible();
       await expect(win.getByText(RECIPIENT_ADDRESS.slice(0, 20))).toBeVisible();
       await expect(win.getByText("Network fee")).toBeVisible();
       await expect(win.getByText("Alice")).toBeVisible();

@@ -57,8 +57,8 @@ test.describe("send", () => {
 
     const drawer = reviewDrawer(page);
     await expect(drawer).toBeVisible();
-    await expect(drawer.getByText("Sending to external address")).toBeVisible();
-    await expect(drawer.getByText("Total assets leaving your wallet")).toBeVisible();
+    await expect(drawer.getByText("Sending to another wallet")).toBeVisible();
+    await expect(drawer.getByText("Sending", { exact: true })).toBeVisible();
     await expect(drawer.getByText("Network fee")).toBeVisible();
 
     await signInDrawer(popup, WALLET_A.password);
@@ -574,6 +574,11 @@ test("a token fee funds the recipient boxes of a wallet without spare ERG", asyn
   await expect(adjustFee).toHaveText(/11\.9$/);
 
   await page.getByRole("button", { name: "Send", exact: true }).click();
+  // the Babel box tops up the recipient boxes too, and is still taken as paying the fee
+  const fee = reviewDrawer(page).locator("[data-network-fee]");
+  await expect(fee).toContainText("TestToken");
+  await expect(fee).toContainText("11.9");
+  await expect(reviewDrawer(page).getByText("Babel Fee contract")).toHaveCount(0);
   await signInDrawer(popup, WALLET_A.password);
   await expect(popup.toast("Transaction sent")).toBeVisible();
 

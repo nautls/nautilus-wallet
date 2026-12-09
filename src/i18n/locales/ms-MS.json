@@ -228,7 +228,6 @@
       "burn": "Bakar"
     },
     "sign": {
-      "babelFeeSwap": "Pertukaran Bayaran Babel",
       "sendingToYourAddress": "Menghantar ke alamat anda",
       "sendingToContract": "Menghantar ke kontrak",
       "sendingToScriptHash": "Menghantar ke hash skrip",

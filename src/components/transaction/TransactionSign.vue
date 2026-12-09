@@ -14,6 +14,7 @@ import { useAppStore } from "@/stores/appStore";
 import { useAssetsStore } from "@/stores/assetsStore";
 import { useWalletStore } from "@/stores/walletStore";
 import { AddressText, CollapsibleAddress, NameResolutionInfo } from "@/components/address";
+import type { AssetSignIconVariants } from "@/components/asset";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -26,7 +27,7 @@ import { Separator } from "@/components/ui/separator";
 import type { NameResolution } from "@/chains/ergo/services/nameService";
 import { submitTransaction } from "@/chains/ergo/services/hergmesService";
 import { signTransaction } from "@/chains/ergo/signing";
-import { OutputInterpreter, TransactionInterpreter } from "@/chains/ergo/transaction/interpreter";
+import { OutputSummary, TransactionSummary } from "@/chains/ergo/transaction/summary";
 import { log } from "@/common/logger";
 import { cn, extractErrorMessage } from "@/common/utils";
 import { InputSigners } from "@/types/connector";
@@ -100,10 +101,10 @@ const canSign = computed(
     !wallet.loading &&
     (props.walletId === undefined || wallet.id === props.walletId) &&
     !isReadonly.value && // Can't sign with read-only wallets
-    (!parsedTx.value?.burning || (parsedTx.value?.burning && hasBurnAgreement.value)) // Must agree to burn, if burning
+    (!summary.value?.burning || (summary.value?.burning && hasBurnAgreement.value)) // Must agree to burn, if burning
 );
 
-const parsedTx = computed((): TransactionInterpreter | undefined => {
+const summary = computed((): TransactionSummary | undefined => {
   if (
     props.loading ||
     wallet.loading ||
@@ -114,16 +115,49 @@ const parsedTx = computed((): TransactionInterpreter | undefined => {
     return;
   }
 
-  return new TransactionInterpreter(
+  return new TransactionSummary(
     props.transaction,
     wallet.addresses.map((a) => a.script),
     assets.metadata
   );
 });
 
-function getOutputTitle(output: OutputInterpreter): string {
-  if (output.isBabelSwap) {
-    return t("transaction.sign.babelFeeSwap");
+const walletChange = computed(() => {
+  const leaving = summary.value?.totalLeaving ?? [];
+  const entering = summary.value?.totalIncoming ?? [];
+  if (!leaving.length && !entering.length) return;
+
+  if (leaving.length && entering.length) {
+    return {
+      title: t("transaction.sign.totalChange"),
+      type: "swap" as const,
+      assets: [...leaving, ...entering],
+      swapIndex: leaving.length
+    };
+  }
+
+  return leaving.length
+    ? { title: t("transaction.sign.totalOutput"), type: "negative" as const, assets: leaving }
+    : { title: t("transaction.sign.totalInput"), type: "positive" as const, assets: entering };
+});
+
+function getOutputTitle(output: OutputSummary): string {
+  if (output.knownContract) {
+    const name = t(`transaction.sign.contracts.${output.knownContract}`);
+    if (output.contractFlow === "swap") return t("transaction.sign.swappingWithNamed", { name });
+    if (output.contractFlow === "withdrawal") {
+      return t("transaction.sign.withdrawingFromNamed", { name });
+    }
+    if (output.contractFlow === "update") return t("transaction.sign.updatingNamed", { name });
+    return t("transaction.sign.sendingToNamed", { name });
+  }
+
+  if (output.contractFlow === "swap") {
+    return t("transaction.sign.swappingWithContract");
+  } else if (output.contractFlow === "withdrawal") {
+    return t("transaction.sign.withdrawingFromContract");
+  } else if (output.contractFlow === "update") {
+    return t("transaction.sign.updatingContract");
   } else if (output.isReceiving) {
     return t("transaction.sign.sendingToYourAddress");
   } else if (output.receiverAddressType === AddressType.P2S) {
@@ -135,20 +169,39 @@ function getOutputTitle(output: OutputInterpreter): string {
   }
 }
 
-function resolutionsOf(output: OutputInterpreter): NameResolution[] {
+const outputCards = computed(() => {
+  const tx = summary.value;
+  if (!tx) return [];
+
+  return [
+    ...tx.sending.map((output) => ({ output, receiving: false })),
+    ...tx.receiving.map((output) => ({ output, receiving: true }))
+  ];
+});
+
+function getOutputType(output: OutputSummary): AssetSignIconVariants["variant"] {
+  if (output.contractFlow === "withdrawal") return output.releasesToWallet ? "positive" : "equal";
+  if (output.contractFlow === "update") return "equal";
+  if (output.contractFlow === "swap") return "swap";
+  return output.isReceiving ? "positive" : "negative";
+}
+
+/** Own addresses are already named by their index, which a third-party name can't improve on. */
+function resolutionsOf(output: OutputSummary): NameResolution[] {
+  if (output.isReceiving) return [];
   return props.resolutions.filter((r) => r.address === output.receiver);
 }
 
-function ownIndexOf(output: OutputInterpreter): number | undefined {
+function ownIndexOf(output: OutputSummary): number | undefined {
   return wallet.addresses.find((a) => a.script === output.receiver)?.index;
 }
 
-function isP2S(output: OutputInterpreter): boolean {
+function isP2S(output: OutputSummary): boolean {
   return output.receiverAddressType === AddressType.P2S;
 }
 
 /** External recipients stay in full to be checked, as own addresses on Ledger, which shows them. */
-function isCollapsible(output: OutputInterpreter): boolean {
+function isCollapsible(output: OutputSummary): boolean {
   return isP2S(output) || (output.isReceiving && !isLedger.value);
 }
 
@@ -253,10 +306,10 @@ const { r$ } = useRegle(
         <TransactionEntry v-for="i in 4" :key="i" loading :assets="[]" />
       </template>
 
-      <template v-else-if="parsedTx">
+      <template v-else-if="summary">
         <TransactionEntry
-          v-if="parsedTx.burning"
-          :assets="parsedTx.burning"
+          v-if="summary.burning"
+          :assets="summary.burning"
           type="burn"
           variant="destructive"
         >
@@ -269,30 +322,31 @@ const { r$ } = useRegle(
         </TransactionEntry>
 
         <TransactionEntry
-          v-if="parsedTx?.totalLeaving?.length"
-          :assets="parsedTx.totalLeaving"
-          type="negative"
+          v-if="walletChange"
+          data-wallet-change
+          signed
+          prominent
+          :assets="walletChange.assets"
+          :type="walletChange.type"
+          :swap-index="walletChange.swapIndex"
         >
-          {{ t("transaction.sign.totalOutput") }}
-        </TransactionEntry>
-        <TransactionEntry
-          v-if="parsedTx?.totalIncoming?.length"
-          :assets="parsedTx.totalIncoming"
-          type="positive"
-        >
-          {{ t("transaction.sign.totalInput") }}
+          {{ walletChange.title }}
         </TransactionEntry>
 
         <Separator :label="t('transaction.sign.details')" class="my-1" />
 
         <TransactionEntry
-          v-for="(output, index) in parsedTx.sending"
+          v-for="({ output, receiving }, index) in outputCards"
           :key="index"
           :assets="output.assets"
-          :type="output.isBabelSwap ? 'swap' : output.isReceiving ? 'positive' : 'negative'"
+          :type="receiving ? 'equal' : getOutputType(output)"
+          :swap-index="output.swapIndex"
+          :data-contract-flow="output.contractFlow"
+          :data-receiving="receiving || undefined"
+          class="shadow-none"
         >
           <p>
-            {{ getOutputTitle(output) }}
+            {{ receiving ? t("transaction.sign.arrivingAtYourAddress") : getOutputTitle(output) }}
             <span
               v-if="ownIndexOf(output) !== undefined"
               data-address-index
@@ -321,14 +375,30 @@ const { r$ } = useRegle(
           </template>
         </TransactionEntry>
 
-        <TransactionEntry v-if="parsedTx?.fee" :assets="parsedTx.fee.assets" type="negative">
-          {{ t("transaction.sign.networkFee") }}
+        <TransactionEntry
+          v-if="summary.serviceFee.length"
+          data-service-fee
+          :assets="summary.serviceFee"
+          type="negative"
+          class="shadow-none"
+        >
+          {{ t("transaction.sign.serviceFee") }}
           <template #subheader>
-            <CollapsibleAddress
-              :address="parsedTx.fee.receiver"
-              :script-hash="parsedTx.fee.scriptHash"
-            />
+            <p>
+              <AddressText data-output-address :address="summary.serviceFeeAddress" />
+              <CopyButton :content="summary.serviceFeeAddress" class="ml-1.5 size-2.5" />
+            </p>
           </template>
+        </TransactionEntry>
+
+        <TransactionEntry
+          v-if="summary.feeAssets.length"
+          data-network-fee
+          :assets="summary.feeAssets"
+          type="negative"
+          class="shadow-none"
+        >
+          {{ t("transaction.sign.networkFee") }}
         </TransactionEntry>
 
         <JsonViewer v-if="app.settings.devMode" :data="props.transaction" />
@@ -337,7 +407,7 @@ const { r$ } = useRegle(
   </ScrollArea>
 
   <ActionFooter>
-    <div v-if="parsedTx?.burning" class="flex items-center gap-2">
+    <div v-if="summary?.burning" class="flex items-center gap-2">
       <Checkbox id="burn" v-model="hasBurnAgreement" />
       <label
         for="burn"

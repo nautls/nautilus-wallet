@@ -231,6 +231,9 @@ test.describe("name services", () => {
     await expect(bob).toContainText(RECIPIENT_ADDRESS);
     await expect(bob).toContainText("bob.erg (resolved by Test Names");
     await expect(outputs.locator("[data-unverified-name]")).toHaveCount(1);
+    // the payment to an own address is shown by its index, not by name
+    await expect(reviewDrawer(page).getByText("Moving to your address")).toBeVisible();
+    await expect(reviewDrawer(page)).not.toContainText("me.erg");
     await expectWarningOffAddress(bob, bob.locator("[data-output-address]"));
 
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
