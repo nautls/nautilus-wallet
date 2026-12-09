@@ -146,14 +146,12 @@ defineExpose({ resolve });
       @keydown.enter="onEnter"
       @blur="commit"
     >
-      <template v-if="isResolving || $slots.actions" #end>
+      <template v-if="isResolving" #end>
         <Loader2Icon
-          v-if="isResolving"
           data-resolving-name
           class="pointer-events-none size-4 shrink-0 animate-spin opacity-50"
           aria-hidden="true"
         />
-        <slot name="actions" />
       </template>
     </LabeledInput>
     <span role="status" class="sr-only">{{ isResolving ? t("nameService.resolving") : "" }}</span>

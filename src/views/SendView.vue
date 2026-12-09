@@ -473,33 +473,37 @@ function isFeeAsset(tokenId: string): boolean {
           </Button>
         </div>
 
-        <AddressInput
-          v-else
-          :id="`recipient-${addressIndexOf(recipient)}`"
-          :ref="(el) => setAddressInput(recipient.id, el)"
-          v-model="recipient.address"
-          v-model:resolution="recipient.resolution"
-          :label="
-            addressRecipients.length > 1
-              ? t('transaction.send.recipientN', { n: addressIndexOf(recipient) + 1 })
-              : t('transaction.send.recipient')
-          "
-          :readonly="submitting"
-        >
-          <template v-if="recipients.length > 1" #actions>
+        <template v-else>
+          <div v-if="recipients.length > 1" class="flex h-5 items-center justify-between">
+            <Label>{{
+              addressRecipients.length > 1
+                ? t("transaction.send.recipientN", { n: addressIndexOf(recipient) + 1 })
+                : t("transaction.send.recipient")
+            }}</Label>
             <Button
               type="button"
               variant="ghost"
               size="icon-xs"
-              class="text-muted-foreground hover:text-foreground -me-1.5"
+              class="text-muted-foreground hover:text-foreground -mr-1"
               :data-remove-recipient="addressIndexOf(recipient)"
               :aria-label="t('transaction.send.removeRecipient')"
               @click="removeRecipient(recipient.id)"
             >
               <XIcon />
             </Button>
-          </template>
-        </AddressInput>
+          </div>
+
+          <AddressInput
+            :id="`recipient-${addressIndexOf(recipient)}`"
+            :ref="(el) => setAddressInput(recipient.id, el)"
+            v-model="recipient.address"
+            v-model:resolution="recipient.resolution"
+            :label="
+              recipients.length > 1 ? t('address.label.address') : t('transaction.send.recipient')
+            "
+            :readonly="submitting"
+          />
+        </template>
 
         <FormField v-if="!recipient.burn || recipient.assets.length">
           <div class="grid gap-4">
