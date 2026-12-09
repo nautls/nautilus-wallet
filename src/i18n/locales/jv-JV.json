@@ -568,7 +568,6 @@
     "disabledDesc": "Layanan punika sampun ewah lan mboten saged dipunginakaken malih.",
     "resolving": "Nembe madosi alamat kangge nama…",
     "resolvedBy": "Alamat dipunpanggihaken dening {service}",
-    "nameResolvedBy": "{name} (alamat dipunpanggihaken dening {service} {warning})",
     "unverified": "Asil pihak katiga ingkang dereng dipunverifikasi",
     "unverifiedDesc": "Nautilus mboten mriksa asil pihak katiga. Priksa manawi alamatipun sampun leres.",
     "enteredAs": "Panjenengan nglebetaken \"{entered}\", dipunwaos minangka \"{name}\"",

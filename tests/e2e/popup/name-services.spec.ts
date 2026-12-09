@@ -174,10 +174,9 @@ test.describe("name services", () => {
 
     const expectDisclosure = async (info: Locator, address: Locator) => {
       await expect(info).toContainText('You entered "NEMO.ERG", resolved as "nemo.erg"');
-      await expect(address).toHaveText(RECIPIENT_ADDRESS);
+      await expect(address).toContainText(RECIPIENT_ADDRESS);
       const [above, below] = await measure(address, info.getByText("You entered"));
       expect(above.top).toBeLessThan(below.top);
-      await expect(info).toContainText("Resolved by Test Names");
       await expectWarningOffAddress(info, address);
     };
     const recipient = page.locator('[data-recipient="0"]');
@@ -185,14 +184,22 @@ test.describe("name services", () => {
       recipient.locator("[data-name-resolution]"),
       recipient.locator("[data-resolved-address]")
     );
+    const serviceName = recipient.getByRole("button", { name: "Resolved by Test Names" });
+    await expect(serviceName).toHaveText("Test Names");
+    await serviceName.hover();
+    await expect(page.getByRole("tooltip")).toContainText("Resolved by Test Names");
+    await page.mouse.move(0, 0);
 
     await page.getByRole("button", { name: "Send", exact: true }).click();
     const drawer = reviewDrawer(page);
-    const output = drawer.locator("[data-output-recipient]");
-    await expectDisclosure(
-      output.locator("[data-name-resolution]"),
-      output.locator("[data-output-address]")
-    );
+    const output = drawer
+      .locator("[data-output]")
+      .filter({ has: page.locator("[data-output-names]") });
+    await expect(output.locator("[data-output-names]")).toHaveText("Sending to nemo.ergTest Names");
+    await output.getByRole("button", { name: "Resolved by Test Names" }).hover();
+    await expect(page.getByRole("tooltip")).toContainText("Resolved by Test Names");
+    await page.mouse.move(0, 0);
+    await expectDisclosure(output, output.locator("[data-output-address]"));
 
     await drawer.getByRole("textbox", { name: / password$/ }).fill(WALLET_A.password);
     await drawer.getByRole("button", { name: "Sign" }).click();
@@ -219,17 +226,18 @@ test.describe("name services", () => {
     await page.locator("#add-recipient").click();
     await page.locator("#recipient-1").fill("bob.erg");
     await page.locator('[data-recipient="1"]').getByPlaceholder("0").fill("1");
-    await expect(page.locator('[data-recipient="0"] [data-resolved-address]')).toHaveText(own);
+    await expect(page.locator('[data-recipient="0"] [data-resolved-address]')).toContainText(own);
     // the field already shows the name
     await expect(page.locator('[data-recipient="0"] [data-name-resolution]')).not.toContainText(
       "me.erg"
     );
     await page.getByRole("button", { name: "Send", exact: true }).click();
 
-    const outputs = reviewDrawer(page).locator("[data-output-recipient]");
+    const outputs = reviewDrawer(page).locator("[data-output]");
     const bob = outputs.filter({ hasText: "bob.erg" });
     await expect(bob).toContainText(RECIPIENT_ADDRESS);
-    await expect(bob).toContainText("bob.erg (resolved by Test Names");
+    await expect(bob.locator("[data-output-names]")).toContainText("Sending to bob.erg");
+    await expect(outputs.locator("[data-output-names]")).toHaveCount(1);
     await expect(outputs.locator("[data-unverified-name]")).toHaveCount(1);
     await expectWarningOffAddress(bob, bob.locator("[data-output-address]"));
 
@@ -256,7 +264,7 @@ test.describe("name services", () => {
     await expect(loader).toBeVisible();
     answer();
     await expect(loader).toHaveCount(0);
-    await expect(page.locator("[data-resolved-address]")).toHaveText(RECIPIENT_ADDRESS);
+    await expect(page.locator("[data-resolved-address]")).toContainText(RECIPIENT_ADDRESS);
     await expect(page.locator("[data-form-error]")).toHaveCount(0);
     await expect(field).toBeFocused();
     await expect(field).toBeInViewport({ ratio: 1 });
@@ -265,6 +273,21 @@ test.describe("name services", () => {
     await field.press("Enter");
     await expect(page.locator("[data-form-error]")).toHaveText("Enter an amount");
     expect(service.requested).toEqual(["bob.erg"]);
+  });
+
+  test("keeps the form in place while a name resolves on blur", async ({ popup, context }) => {
+    const { page } = popup;
+    const service = await mockService(context, SUFFIX_ORIGIN, "Test Names", { suffixes: [".erg"] });
+    await enableService(popup, SUFFIX_ORIGIN);
+    await popup.navigate("send");
+
+    let answer = () => {};
+    service.hold = new Promise((resolve) => (answer = resolve));
+    await page.locator("#recipient-0").fill("bob.erg");
+    await page.locator("#add-recipient").click();
+    await expect(page.locator("[data-resolving-name]")).toBeVisible();
+    await expect(page.locator("#recipient-1")).toBeFocused();
+    answer();
   });
 
   test("holds the recipient while sending waits for its name", async ({ popup, context }) => {
@@ -312,14 +335,14 @@ test.describe("name services", () => {
     await expect(page.locator("[data-form-error]")).toHaveText("Enter a registered name");
     await commit("bob.erg");
     const address = page.locator("[data-resolved-address]");
-    await expect(address).toHaveText(RECIPIENT_ADDRESS);
+    await expect(address).toContainText(RECIPIENT_ADDRESS);
 
     service.answers["bob.erg"] = { status: 503, json: { error: { code: "unavailable" } } };
     const late = page.waitForResponse((response) => response.status() === 503);
     answer();
     await (await late).finished();
     await page.waitForTimeout(200); // for the page to handle an answer that must change nothing
-    await expect(address).toHaveText(RECIPIENT_ADDRESS);
+    await expect(address).toContainText(RECIPIENT_ADDRESS);
     await expect(page.locator("[data-form-error]")).toHaveCount(0);
   });
 
@@ -350,7 +373,7 @@ test.describe("name services", () => {
 
     await send(RECIPIENT_ADDRESS);
     await expect(reviewDrawer(page)).toBeVisible();
-    await expect(reviewDrawer(page).locator("[data-name-resolution]")).toHaveCount(0);
+    await expect(reviewDrawer(page).locator("[data-output-names]")).toHaveCount(0);
     expect(suffix.requested.every((name) => name === "nobody.erg")).toBe(true);
     expect(prefix.requested).toEqual([]);
   });
@@ -385,7 +408,7 @@ test.describe("name services", () => {
     );
     await field.fill("bob.erg");
     await field.blur();
-    await expect(page.locator("[data-resolved-address]")).toHaveText(RECIPIENT_ADDRESS);
+    await expect(page.locator("[data-resolved-address]")).toContainText(RECIPIENT_ADDRESS);
     expect(service.requested).toEqual(["bob.erg"]);
     expect(service.manifestReads).toBe(manifestReads);
 

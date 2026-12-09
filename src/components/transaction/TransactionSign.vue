@@ -13,7 +13,12 @@ import { useI18n } from "vue-i18n";
 import { useAppStore } from "@/stores/appStore";
 import { useAssetsStore } from "@/stores/assetsStore";
 import { useWalletStore } from "@/stores/walletStore";
-import { AddressText, CollapsibleAddress, NameResolutionInfo } from "@/components/address";
+import {
+  AddressText,
+  CollapsibleAddress,
+  EnteredNameNotice,
+  NameServiceTrigger
+} from "@/components/address";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -77,7 +82,7 @@ const prompt = usePasswordPrompt(
 const activated = useActivationDelay(() => (props.loading ? undefined : props.transaction));
 const assets = useAssetsStore();
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
 
 const pwdInput = useTemplateRef("pwd-input");
 const ledgerDevice = useTemplateRef("ledger-device");
@@ -135,8 +140,20 @@ function getOutputTitle(output: OutputInterpreter): string {
   }
 }
 
+/** The names sent to, unless the address is the wallet's own, which says more about it. */
 function resolutionsOf(output: OutputInterpreter): NameResolution[] {
+  if (output.isReceiving || output.isBabelSwap) return [];
   return props.resolutions.filter((r) => r.address === output.receiver);
+}
+
+function namePartsOf(output: OutputInterpreter) {
+  const names = [...new Set(resolutionsOf(output).map((r) => r.name))];
+  return new Intl.ListFormat(locale.value, { type: "conjunction" }).formatToParts(names);
+}
+
+function servicesOf(output: OutputInterpreter): NameResolution["service"][] {
+  const services = resolutionsOf(output).map((r) => [r.service.origin, r.service] as const);
+  return [...new Map(services).values()];
 }
 
 function ownIndexOf(output: OutputInterpreter): number | undefined {
@@ -288,10 +305,37 @@ const { r$ } = useRegle(
         <TransactionEntry
           v-for="(output, index) in parsedTx.sending"
           :key="index"
+          data-output
           :assets="output.assets"
           :type="output.isBabelSwap ? 'swap' : output.isReceiving ? 'positive' : 'negative'"
         >
-          <p>
+          <p
+            v-if="resolutionsOf(output).length"
+            data-output-names
+            class="flex flex-wrap items-center gap-x-1.5 gap-y-1 wrap-anywhere"
+          >
+            <i18n-t
+              keypath="transaction.sign.sendingToName"
+              tag="span"
+              scope="global"
+              class="min-w-0"
+            >
+              <!-- names are isolated, as direction characters in them could reorder the title -->
+              <template #name
+                ><template v-for="(part, i) in namePartsOf(output)" :key="i"
+                  ><bdi v-if="part.type === 'element'">{{ part.value }}</bdi
+                  ><template v-else>{{ part.value }}</template></template
+                ></template
+              >
+            </i18n-t>
+            <NameServiceTrigger
+              v-for="service in servicesOf(output)"
+              :key="service.origin"
+              :service="service"
+              side="top"
+            />
+          </p>
+          <p v-else>
             {{ getOutputTitle(output) }}
             <span
               v-if="ownIndexOf(output) !== undefined"
@@ -312,7 +356,7 @@ const { r$ } = useRegle(
                 <AddressText data-output-address :address="output.receiver" />
                 <CopyButton :content="output.receiver" class="ml-1.5 size-2.5" />
               </p>
-              <NameResolutionInfo
+              <EnteredNameNotice
                 v-for="(resolution, i) in resolutionsOf(output)"
                 :key="i"
                 :resolution="resolution"

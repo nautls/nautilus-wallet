@@ -568,7 +568,6 @@
     "disabledDesc": "O serviço mudou e não pode mais ser usado.",
     "resolving": "Resolvendo nome…",
     "resolvedBy": "Resolvido por {service}",
-    "nameResolvedBy": "{name} (resolvido por {service} {warning})",
     "unverified": "Resultado de terceiros não verificado",
     "unverifiedDesc": "O Nautilus não verifica resultados de terceiros. Certifique-se de que o endereço está correto.",
     "enteredAs": "Você inseriu \"{entered}\", resolvido como \"{name}\"",

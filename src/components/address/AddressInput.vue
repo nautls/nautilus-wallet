@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, shallowRef } from "vue";
+import { computed, ref, shallowRef, useId } from "vue";
 import { Maybe } from "@regle/core";
 import { required, withMessage, withParams } from "@regle/rules";
 import { Loader2Icon } from "@lucide/vue";
@@ -15,7 +15,9 @@ import {
 import { log } from "@/common/logger";
 import { useNameServices } from "@/composables/useNameServices";
 import { useChildRegle } from "@/composables/useValidationScope";
-import NameResolutionInfo from "./NameResolutionInfo.vue";
+import EnteredNameNotice from "./EnteredNameNotice.vue";
+import FittedAddress from "./FittedAddress.vue";
+import NameServiceTrigger from "./NameServiceTrigger.vue";
 
 const props = defineProps<{ id: string; label: string; readonly?: boolean }>();
 
@@ -25,6 +27,7 @@ const resolution = defineModel<NameResolution>("resolution");
 
 const { t } = useI18n();
 const names = useNameServices();
+const footerId = useId();
 
 const resolutionError = ref<string>();
 const pending = shallowRef<{ name: string; done: Promise<void> }>();
@@ -139,6 +142,7 @@ defineExpose({ resolve });
       :id="props.id"
       v-model="input"
       :label="props.label"
+      :described-by="resolution ? footerId : undefined"
       type="text"
       spellcheck="false"
       :readonly="props.readonly"
@@ -153,11 +157,22 @@ defineExpose({ resolve });
           aria-hidden="true"
         />
       </template>
+      <!-- opens only once resolved: opening on blur would move what the pointer is clicking -->
+      <template v-if="resolution" #footer>
+        <div
+          :id="footerId"
+          data-name-resolution
+          class="text-muted-foreground flex flex-col gap-1 text-xs leading-4"
+        >
+          <div class="flex items-center gap-2">
+            <FittedAddress data-resolved-address :address="resolution.address" class="grow" />
+            <NameServiceTrigger :service="resolution.service" class="max-w-2/5 shrink-0" />
+          </div>
+
+          <EnteredNameNotice :resolution="resolution" />
+        </div>
+      </template>
     </LabeledInput>
     <span role="status" class="sr-only">{{ isResolving ? t("nameService.resolving") : "" }}</span>
-
-    <template v-if="resolution" #description>
-      <NameResolutionInfo :resolution="resolution" in-form />
-    </template>
   </FormField>
 </template>

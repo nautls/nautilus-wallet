@@ -568,7 +568,6 @@
     "disabledDesc": "该服务已变更，无法继续使用。",
     "resolving": "正在解析名称…",
     "resolvedBy": "由 {service} 解析",
-    "nameResolvedBy": "{name}（由 {service} 解析 {warning}）",
     "unverified": "未经验证的第三方结果",
     "unverifiedDesc": "Nautilus 不会检查第三方结果。请确保地址正确。",
     "enteredAs": "您输入了“{entered}”，已解析为“{name}”",

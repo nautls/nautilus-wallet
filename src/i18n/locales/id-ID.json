@@ -568,7 +568,6 @@
     "disabledDesc": "Layanan ini telah berubah dan tidak dapat digunakan lagi.",
     "resolving": "Mencari alamat untuk nama…",
     "resolvedBy": "Alamat ditemukan oleh {service}",
-    "nameResolvedBy": "{name} (alamat ditemukan oleh {service} {warning})",
     "unverified": "Hasil pihak ketiga yang belum diverifikasi",
     "unverifiedDesc": "Nautilus tidak memeriksa hasil pihak ketiga. Pastikan alamatnya benar.",
     "enteredAs": "Anda memasukkan \"{entered}\", dibaca sebagai \"{name}\"",

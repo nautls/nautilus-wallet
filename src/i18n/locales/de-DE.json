@@ -568,7 +568,6 @@
     "disabledDesc": "Der Dienst hat sich geändert und kann nicht mehr verwendet werden.",
     "resolving": "Name wird aufgelöst…",
     "resolvedBy": "Aufgelöst von {service}",
-    "nameResolvedBy": "{name} (aufgelöst von {service} {warning})",
     "unverified": "Ungeprüftes Ergebnis eines Drittanbieters",
     "unverifiedDesc": "Nautilus prüft Ergebnisse von Drittanbietern nicht. Stell sicher, dass die Adresse stimmt.",
     "enteredAs": "Du hast „{entered}“ eingegeben, aufgelöst als „{name}“",
