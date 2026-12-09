@@ -14,7 +14,7 @@ import { ErgoBoxCandidate } from "@/types/connector";
 import { AssetsMetadataMap } from "@/types/internal";
 import { addressFromErgoTree } from "../../addresses";
 import { ERGODEX_N2T_POOL_TREE } from "../../dex/ergoDex";
-import { TransactionInterpreter } from "./transactionInterpreter";
+import { TransactionSummary } from "./transactionSummary";
 
 const OWN_TREE = "0008cd" + "02".padEnd(66, "a");
 const OTHER_TREE = "0008cd" + "03".padEnd(66, "b");
@@ -66,7 +66,7 @@ function output(ergoTree: string, value: bigint, assets: Assets = {}): ErgoBoxCa
   } as ErgoBoxCandidate;
 }
 
-function interpret(
+function summarize(
   inputs: EIP12UnsignedInput[],
   outputs: ErgoBoxCandidate[],
   { fee = FEE, changeAfterFee = [] as ErgoBoxCandidate[] } = {}
@@ -77,15 +77,15 @@ function interpret(
     outputs: [...outputs, output(MAINNET_MINER_FEE_TREE, fee), ...changeAfterFee]
   } as unknown as EIP12UnsignedTransaction;
 
-  return new TransactionInterpreter(tx, [addressFromErgoTree(OWN_TREE)], METADATA);
+  return new TransactionSummary(tx, [addressFromErgoTree(OWN_TREE)], METADATA);
 }
 
 const amounts = (assets: { tokenId: string; amount: { toString(): string } }[]) =>
   Object.fromEntries(assets.map((a) => [a.tokenId, a.amount.toString()]));
 
-describe("TransactionInterpreter", () => {
+describe("TransactionSummary", () => {
   it("should show the whole box sent to an address", () => {
-    const tx = interpret(
+    const tx = summarize(
       [input(OWN_TREE, 10_000_000_000n, { [TOKEN_A]: 50n })],
       [
         output(OTHER_TREE, 1_000_000_000n, { [TOKEN_A]: 20n }),
@@ -99,7 +99,7 @@ describe("TransactionInterpreter", () => {
   });
 
   it("should show only what is added to a contract that is spent and recreated", () => {
-    const tx = interpret(
+    const tx = summarize(
       [
         input(CONTRACT_TREE, 5_000_000_000n, { [TOKEN_A]: 1_000_000n }),
         input(OWN_TREE, 2_000_000_000n, { [TOKEN_A]: 10n })
@@ -117,7 +117,7 @@ describe("TransactionInterpreter", () => {
   });
 
   it("should show what a contract releases", () => {
-    const tx = interpret(
+    const tx = summarize(
       [
         input(CONTRACT_TREE, 5_000_000_000n, { [TOKEN_A]: 1_000n }),
         input(OWN_TREE, 1_000_000_000n)
@@ -135,7 +135,7 @@ describe("TransactionInterpreter", () => {
   });
 
   it("should show a contract that gains and releases assets as a swap", () => {
-    const tx = interpret(
+    const tx = summarize(
       [
         input(CONTRACT_TREE, 5_000_000_000n, { [TOKEN_A]: 1_000n }),
         input(OWN_TREE, 3_000_000_000n, { [TOKEN_B]: 7n })
@@ -158,7 +158,7 @@ describe("TransactionInterpreter", () => {
   });
 
   it("should keep a contract whose balance is unchanged, without assets", () => {
-    const tx = interpret(
+    const tx = summarize(
       [
         input(CONTRACT_TREE, 5_000_000_000n, { [TOKEN_A]: 1_000n }),
         input(OWN_TREE, 1_000_000_000n)
@@ -174,7 +174,7 @@ describe("TransactionInterpreter", () => {
   });
 
   it("should net every box of the same contract together", () => {
-    const tx = interpret(
+    const tx = summarize(
       [
         input(CONTRACT_TREE, 1_000_000_000n, { [TOKEN_A]: 100n }),
         input(CONTRACT_TREE, 1_000_000_000n, { [TOKEN_B]: 100n }),
@@ -193,7 +193,7 @@ describe("TransactionInterpreter", () => {
   });
 
   it("should show the whole box sent to a contract that is not spent", () => {
-    const tx = interpret(
+    const tx = summarize(
       [input(OWN_TREE, 10_000_000_000n)],
       [output(CONTRACT_TREE, 1_000_000_000n), output(OWN_TREE, 8_998_900_000n)]
     );
@@ -204,7 +204,7 @@ describe("TransactionInterpreter", () => {
   });
 
   it("should show the whole box sent back to another wallet it spends from", () => {
-    const tx = interpret(
+    const tx = summarize(
       [input(OTHER_TREE, 3_000_000_000n), input(OWN_TREE, 1_000_000_000n)],
       [output(OTHER_TREE, 3_000_000_000n), output(OWN_TREE, 998_900_000n)]
     );
@@ -215,7 +215,7 @@ describe("TransactionInterpreter", () => {
   });
 
   it("should name a known contract it swaps with", () => {
-    const tx = interpret(
+    const tx = summarize(
       [
         input(ERGODEX_N2T_POOL_TREE, 5_000_000_000n, { [TOKEN_A]: 1_000n }),
         input(OWN_TREE, 2_000_000_000n)
@@ -232,7 +232,7 @@ describe("TransactionInterpreter", () => {
   });
 
   it("should take change that also holds what a contract releases as change", () => {
-    const tx = interpret(
+    const tx = summarize(
       [
         input(CONTRACT_TREE, 1_000_000_000n, { [TOKEN_B]: 1n }),
         input(OWN_TREE, 10_000_000_000n, { [TOKEN_A]: 1_000n, [TOKEN_B]: 1n })
@@ -254,7 +254,7 @@ describe("TransactionInterpreter", () => {
   });
 
   it("should show only the box a bought token lands in, not change with what was held", () => {
-    const tx = interpret(
+    const tx = summarize(
       [
         input(ERGODEX_N2T_POOL_TREE, 50_000_000_000n, { [TOKEN_A]: 100_000n }),
         input(OWN_TREE, 20_000_000_000n, { [TOKEN_A]: 5n })
@@ -275,7 +275,7 @@ describe("TransactionInterpreter", () => {
   });
 
   it("should not show change that holds nothing the wallet gains", () => {
-    const tx = interpret(
+    const tx = summarize(
       [input(OWN_TREE, 10_000_000_000n, { [TOKEN_A]: 50n })],
       [
         output(OTHER_TREE, 1_000_000_000n, { [TOKEN_A]: 20n }),
@@ -288,7 +288,7 @@ describe("TransactionInterpreter", () => {
   });
 
   it("should take change that holds ERG a contract pays out as change", () => {
-    const tx = interpret(
+    const tx = summarize(
       [input(CONTRACT_TREE, 5_000_000_000n), input(OWN_TREE, 1_000_000_000n, { [TOKEN_A]: 10n })],
       [output(CONTRACT_TREE, 3_000_000_000n, { [TOKEN_A]: 10n }), output(OWN_TREE, 2_998_900_000n)]
     );
@@ -299,7 +299,7 @@ describe("TransactionInterpreter", () => {
   });
 
   it("should show boxes moved between the wallet's own addresses", () => {
-    const tx = interpret(
+    const tx = summarize(
       [input(OWN_TREE, 1_000_000_000n), input(OWN_TREE, 2_000_000_000n)],
       [output(OWN_TREE, 2_998_900_000n)]
     );
@@ -309,7 +309,7 @@ describe("TransactionInterpreter", () => {
   });
 
   it("should list the tokens paid to Babel boxes as the fee", () => {
-    const tx = interpret(
+    const tx = summarize(
       [
         babelInput(5_000_000_000n, 250_000n),
         babelInput(5_000_000_000n, 250_000n),
@@ -327,7 +327,7 @@ describe("TransactionInterpreter", () => {
   });
 
   it("should show ERG put into a Babel box like any other contract", () => {
-    const tx = interpret(
+    const tx = summarize(
       [babelInput(5_000_000_000n, 1_000_000n), input(OWN_TREE, 3_000_000_000n, { [TOKEN_A]: 10n })],
       [output(BABEL_TREE, 7_000_000_000n, { [TOKEN_A]: 10n }), output(OWN_TREE, 998_900_000n)]
     );
@@ -340,7 +340,7 @@ describe("TransactionInterpreter", () => {
 
   it("should list what is paid to the service fee address along a contract as the service fee", () => {
     const serviceTree = ErgoAddress.decode(SERVICE_FEE_ADDRESS).ergoTree;
-    const tx = interpret(
+    const tx = summarize(
       [input(CONTRACT_TREE, 1_000_000_000n), input(OWN_TREE, 3_000_000_000n)],
       [
         output(CONTRACT_TREE, 2_000_000_000n),
@@ -356,7 +356,7 @@ describe("TransactionInterpreter", () => {
 
   it("should show a payment to the service fee address alone as to any other wallet", () => {
     const serviceTree = ErgoAddress.decode(SERVICE_FEE_ADDRESS).ergoTree;
-    const tx = interpret(
+    const tx = summarize(
       [input(OWN_TREE, 3_000_000_000n)],
       [output(serviceTree, 9_000_000n), output(OWN_TREE, 2_989_900_000n)]
     );
@@ -367,7 +367,7 @@ describe("TransactionInterpreter", () => {
 
   it("should not take a fee paid with Babel boxes as a contract for the service fee", () => {
     const serviceTree = ErgoAddress.decode(SERVICE_FEE_ADDRESS).ergoTree;
-    const tx = interpret(
+    const tx = summarize(
       [babelInput(5_000_000_000n, 110_000n), input(OWN_TREE, 1_000_000_000n, { [TOKEN_A]: 10n })],
       [
         output(serviceTree, 9_000_000n),
@@ -382,12 +382,12 @@ describe("TransactionInterpreter", () => {
   });
 
   it("should list no service fee when nothing is paid to it", () => {
-    const tx = interpret([input(OWN_TREE, 2_000_000_000n)], [output(OTHER_TREE, 1_998_900_000n)]);
+    const tx = summarize([input(OWN_TREE, 2_000_000_000n)], [output(OTHER_TREE, 1_998_900_000n)]);
     expect(tx.serviceFee).toEqual([]);
   });
 
   it("should list the fee box's ERG as the fee without Babel boxes", () => {
-    const tx = interpret(
+    const tx = summarize(
       [input(OWN_TREE, 2_000_000_000n)],
       [output(OTHER_TREE, 1_000_000_000n), output(OWN_TREE, 998_900_000n)]
     );
@@ -397,7 +397,7 @@ describe("TransactionInterpreter", () => {
 
   it("should mark a token minted into a contract as new", () => {
     const first = input(OWN_TREE, 2_000_000_000n);
-    const tx = interpret(
+    const tx = summarize(
       [first, input(CONTRACT_TREE, 1_000_000_000n)],
       [
         output(CONTRACT_TREE, 1_000_000_000n, { [first.boxId]: 1_000n }),
@@ -410,7 +410,7 @@ describe("TransactionInterpreter", () => {
   });
 
   it("should show only the change box bought ERG lands in, not one with leftover tokens", () => {
-    const tx = interpret(
+    const tx = summarize(
       [
         input(CONTRACT_TREE, 100_000_000_000n, { [TOKEN_A]: 1_000n }),
         input(OWN_TREE, 3_000_000_000n, { [TOKEN_A]: 100n })
@@ -428,7 +428,7 @@ describe("TransactionInterpreter", () => {
   });
 
   it("should not style a withdrawal to someone else as received", () => {
-    const tx = interpret(
+    const tx = summarize(
       [input(CONTRACT_TREE, 5_000_000_000n, { [TOKEN_A]: 500n }), input(OWN_TREE, 1_000_000_000n)],
       [
         output(CONTRACT_TREE, 5_000_000_000n),
@@ -443,7 +443,7 @@ describe("TransactionInterpreter", () => {
   });
 
   it("should style a withdrawal to the wallet as received", () => {
-    const tx = interpret(
+    const tx = summarize(
       [input(CONTRACT_TREE, 5_000_000_000n, { [TOKEN_A]: 500n }), input(OWN_TREE, 1_000_000_000n)],
       [output(CONTRACT_TREE, 5_000_000_000n), output(OWN_TREE, 998_900_000n, { [TOKEN_A]: 500n })]
     );
@@ -452,7 +452,7 @@ describe("TransactionInterpreter", () => {
   });
 
   it("should show a payment to an own address next to one to another wallet", () => {
-    const tx = interpret(
+    const tx = summarize(
       [input(OWN_TREE, 20_000_000_000n)],
       [output(OTHER_TREE, 10_000_000_000n), output(OWN_TREE, 5_000_000_000n)],
       { changeAfterFee: [output(OWN_TREE, 4_998_900_000n)] }
@@ -463,7 +463,7 @@ describe("TransactionInterpreter", () => {
   });
 
   it("should not show change as sent when sending to an own address with a Babel fee", () => {
-    const tx = interpret(
+    const tx = summarize(
       [babelInput(5_000_000_000n, 550_000n), input(OWN_TREE, 3_000_000_000n, { [TOKEN_A]: 10n })],
       [output(OWN_TREE, 1_000_000_000n), output(BABEL_TREE, 4_998_900_000n, { [TOKEN_A]: 2n })],
       { changeAfterFee: [output(OWN_TREE, 2_000_000_000n, { [TOKEN_A]: 8n })] }
@@ -475,7 +475,7 @@ describe("TransactionInterpreter", () => {
   });
 
   it("should list the ERG Babel boxes release on top of the fee as part of the fee swap", () => {
-    const tx = interpret(
+    const tx = summarize(
       [babelInput(5_000_000_000n, 1_000_000n), input(OWN_TREE, 3_000_000_000n, { [TOKEN_A]: 3n })],
       [
         output(OTHER_TREE, 3_000_000_000n, { [TOKEN_A]: 1n }),
@@ -489,7 +489,7 @@ describe("TransactionInterpreter", () => {
   });
 
   it("should show a Babel box that doesn't cover the fee as a swap", () => {
-    const tx = interpret(
+    const tx = summarize(
       [babelInput(5_000_000_000n, 1n), input(OWN_TREE, 3_000_000_000n, { [TOKEN_A]: 5_000n })],
       [
         output(OTHER_TREE, 1_000_000_000n),
@@ -504,7 +504,7 @@ describe("TransactionInterpreter", () => {
   });
 
   it("should show a Babel box paid more tokens than its price asks as a swap", () => {
-    const tx = interpret(
+    const tx = summarize(
       [
         babelInput(5_000_000_000n, 1_000_000n),
         input(OWN_TREE, 3_000_000_000n, { [TOKEN_A]: 5_000n })
@@ -521,7 +521,7 @@ describe("TransactionInterpreter", () => {
   });
 
   it("should show a Babel box taking a token other than its own as a swap", () => {
-    const tx = interpret(
+    const tx = summarize(
       [
         babelInput(5_000_000_000n, 550_000n),
         input(OWN_TREE, 3_000_000_000n, { [TOKEN_A]: 2n, [TOKEN_B]: 7n })

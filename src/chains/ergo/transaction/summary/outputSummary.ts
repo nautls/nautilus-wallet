@@ -30,7 +30,7 @@ export type ContractChange = {
 
 const network = MAINNET ? Network.Mainnet : Network.Testnet;
 
-export class OutputInterpreter {
+export class OutputSummary {
   private readonly _box!: ErgoBoxCandidate;
   private readonly _assets!: OutputAsset[];
   private readonly _metadata!: AssetsMetadataMap;

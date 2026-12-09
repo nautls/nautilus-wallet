@@ -27,7 +27,7 @@ import { Separator } from "@/components/ui/separator";
 import type { NameResolution } from "@/chains/ergo/services/nameService";
 import { submitTransaction } from "@/chains/ergo/services/hergmesService";
 import { signTransaction } from "@/chains/ergo/signing";
-import { OutputInterpreter, TransactionInterpreter } from "@/chains/ergo/transaction/interpreter";
+import { OutputSummary, TransactionSummary } from "@/chains/ergo/transaction/summary";
 import { log } from "@/common/logger";
 import { cn, extractErrorMessage } from "@/common/utils";
 import { InputSigners } from "@/types/connector";
@@ -101,10 +101,10 @@ const canSign = computed(
     !wallet.loading &&
     (props.walletId === undefined || wallet.id === props.walletId) &&
     !isReadonly.value && // Can't sign with read-only wallets
-    (!parsedTx.value?.burning || (parsedTx.value?.burning && hasBurnAgreement.value)) // Must agree to burn, if burning
+    (!summary.value?.burning || (summary.value?.burning && hasBurnAgreement.value)) // Must agree to burn, if burning
 );
 
-const parsedTx = computed((): TransactionInterpreter | undefined => {
+const summary = computed((): TransactionSummary | undefined => {
   if (
     props.loading ||
     wallet.loading ||
@@ -115,7 +115,7 @@ const parsedTx = computed((): TransactionInterpreter | undefined => {
     return;
   }
 
-  return new TransactionInterpreter(
+  return new TransactionSummary(
     props.transaction,
     wallet.addresses.map((a) => a.script),
     assets.metadata
@@ -123,8 +123,8 @@ const parsedTx = computed((): TransactionInterpreter | undefined => {
 });
 
 const walletChange = computed(() => {
-  const leaving = parsedTx.value?.totalLeaving ?? [];
-  const entering = parsedTx.value?.totalIncoming ?? [];
+  const leaving = summary.value?.totalLeaving ?? [];
+  const entering = summary.value?.totalIncoming ?? [];
   if (!leaving.length && !entering.length) return;
 
   if (leaving.length && entering.length) {
@@ -141,7 +141,7 @@ const walletChange = computed(() => {
     : { title: t("transaction.sign.totalInput"), type: "positive" as const, assets: entering };
 });
 
-function getOutputTitle(output: OutputInterpreter): string {
+function getOutputTitle(output: OutputSummary): string {
   if (output.knownContract) {
     const name = t(`transaction.sign.contracts.${output.knownContract}`);
     if (output.contractFlow === "swap") return t("transaction.sign.swappingWithNamed", { name });
@@ -170,7 +170,7 @@ function getOutputTitle(output: OutputInterpreter): string {
 }
 
 const outputCards = computed(() => {
-  const tx = parsedTx.value;
+  const tx = summary.value;
   if (!tx) return [];
 
   return [
@@ -179,27 +179,27 @@ const outputCards = computed(() => {
   ];
 });
 
-function getOutputType(output: OutputInterpreter): AssetSignIconVariants["variant"] {
+function getOutputType(output: OutputSummary): AssetSignIconVariants["variant"] {
   if (output.contractFlow === "withdrawal") return output.releasesToWallet ? "positive" : "equal";
   if (output.contractFlow === "update") return "equal";
   if (output.contractFlow === "swap") return "swap";
   return output.isReceiving ? "positive" : "negative";
 }
 
-function resolutionsOf(output: OutputInterpreter): NameResolution[] {
+function resolutionsOf(output: OutputSummary): NameResolution[] {
   return props.resolutions.filter((r) => r.address === output.receiver);
 }
 
-function ownIndexOf(output: OutputInterpreter): number | undefined {
+function ownIndexOf(output: OutputSummary): number | undefined {
   return wallet.addresses.find((a) => a.script === output.receiver)?.index;
 }
 
-function isP2S(output: OutputInterpreter): boolean {
+function isP2S(output: OutputSummary): boolean {
   return output.receiverAddressType === AddressType.P2S;
 }
 
 /** External recipients stay in full to be checked, as own addresses on Ledger, which shows them. */
-function isCollapsible(output: OutputInterpreter): boolean {
+function isCollapsible(output: OutputSummary): boolean {
   return isP2S(output) || (output.isReceiving && !isLedger.value);
 }
 
@@ -304,10 +304,10 @@ const { r$ } = useRegle(
         <TransactionEntry v-for="i in 4" :key="i" loading :assets="[]" />
       </template>
 
-      <template v-else-if="parsedTx">
+      <template v-else-if="summary">
         <TransactionEntry
-          v-if="parsedTx.burning"
-          :assets="parsedTx.burning"
+          v-if="summary.burning"
+          :assets="summary.burning"
           type="burn"
           variant="destructive"
         >
@@ -374,25 +374,25 @@ const { r$ } = useRegle(
         </TransactionEntry>
 
         <TransactionEntry
-          v-if="parsedTx.serviceFee.length"
+          v-if="summary.serviceFee.length"
           data-service-fee
-          :assets="parsedTx.serviceFee"
+          :assets="summary.serviceFee"
           type="negative"
           class="shadow-none"
         >
           {{ t("transaction.sign.serviceFee") }}
           <template #subheader>
             <p>
-              <AddressText data-output-address :address="parsedTx.serviceFeeAddress" />
-              <CopyButton :content="parsedTx.serviceFeeAddress" class="ml-1.5 size-2.5" />
+              <AddressText data-output-address :address="summary.serviceFeeAddress" />
+              <CopyButton :content="summary.serviceFeeAddress" class="ml-1.5 size-2.5" />
             </p>
           </template>
         </TransactionEntry>
 
         <TransactionEntry
-          v-if="parsedTx.feeAssets.length"
+          v-if="summary.feeAssets.length"
           data-network-fee
-          :assets="parsedTx.feeAssets"
+          :assets="summary.feeAssets"
           type="negative"
           class="shadow-none"
         >
@@ -405,7 +405,7 @@ const { r$ } = useRegle(
   </ScrollArea>
 
   <ActionFooter>
-    <div v-if="parsedTx?.burning" class="flex items-center gap-2">
+    <div v-if="summary?.burning" class="flex items-center gap-2">
       <Checkbox id="burn" v-model="hasBurnAgreement" />
       <label
         for="burn"

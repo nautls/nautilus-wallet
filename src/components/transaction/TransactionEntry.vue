@@ -10,7 +10,7 @@ import {
 } from "@/components/asset";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { OutputAsset } from "@/chains/ergo/transaction/interpreter/outputInterpreter";
+import { OutputAsset } from "@/chains/ergo/transaction/summary/outputSummary";
 import { cn, isErg } from "@/common/utils";
 import { useFormat } from "@/composables/useFormat";
 import { useProgrammaticDialog } from "@/composables/useProgrammaticDialog";

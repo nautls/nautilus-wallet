@@ -27,9 +27,9 @@ import { ErgoBoxCandidate, Token } from "@/types/connector";
 import { AssetsMetadataMap } from "@/types/internal";
 import { addressFromErgoTree } from "../../addresses";
 import { findMintedToken, MintedToken } from "./mintedToken";
-import { ContractChange, OutputAsset, OutputInterpreter } from "./outputInterpreter";
+import { ContractChange, OutputAsset, OutputSummary } from "./outputSummary";
 
-export class TransactionInterpreter {
+export class TransactionSummary {
   private _tx!: EIP12UnsignedTransaction;
 
   /** Outputs back to the wallet that only carry what it already held: never shown. */
@@ -97,7 +97,7 @@ export class TransactionInterpreter {
     this._serviceFee = mergeAssets(
       this._sendingBoxes
         .filter((box) => this._isServiceFee(box))
-        .flatMap((box) => this._interpret(box).assets)
+        .flatMap((box) => this._summarizeOutput(box).assets)
     );
     this._feeAssets = this._calcFeeAssets();
     this._calcBurningBalance();
@@ -119,23 +119,23 @@ export class TransactionInterpreter {
     return this._changeBoxes;
   }
 
-  public get receiving(): OutputInterpreter[] {
-    return this._receivingBoxes.map((box) => this._interpret(box));
+  public get receiving(): OutputSummary[] {
+    return this._receivingBoxes.map((box) => this._summarizeOutput(box));
   }
 
-  public get sending(): OutputInterpreter[] {
-    const outputs: OutputInterpreter[] = [];
-    const interpretedTrees = new Set<string>();
+  public get sending(): OutputSummary[] {
+    const outputs: OutputSummary[] = [];
+    const summarizedTrees = new Set<string>();
 
     for (const box of this._sendingBoxes) {
       if (this._isServiceFee(box) || this._babelFeeTrees.has(box.ergoTree)) continue;
 
       const change = this._contractChanges.get(box.ergoTree);
       if (!change) {
-        outputs.push(this._interpret(box));
-      } else if (!interpretedTrees.has(box.ergoTree)) {
-        interpretedTrees.add(box.ergoTree);
-        outputs.push(this._interpret(box, change));
+        outputs.push(this._summarizeOutput(box));
+      } else if (!summarizedTrees.has(box.ergoTree)) {
+        summarizedTrees.add(box.ergoTree);
+        outputs.push(this._summarizeOutput(box, change));
       }
     }
 
@@ -181,21 +181,15 @@ export class TransactionInterpreter {
     return this._totalLeaving;
   }
 
-  private _interpret(box: ErgoBoxCandidate, contractChange?: ContractChange): OutputInterpreter {
-    return new OutputInterpreter(
-      box,
-      this._metadata,
-      this._addresses,
-      this._minted,
-      contractChange
-    );
+  private _summarizeOutput(box: ErgoBoxCandidate, contractChange?: ContractChange): OutputSummary {
+    return new OutputSummary(box, this._metadata, this._addresses, this._minted, contractChange);
   }
 
   private _calcFeeAssets(): OutputAsset[] {
     const paid = [...this._babelFeeTrees].flatMap(
       (tree) => this._contractChanges.get(tree)?.gained ?? []
     );
-    if (isEmpty(paid)) return this._feeBox ? this._interpret(this._feeBox).assets : [];
+    if (isEmpty(paid)) return this._feeBox ? this._summarizeOutput(this._feeBox).assets : [];
 
     return mergeAssets(paid);
   }
