@@ -272,6 +272,19 @@ test.describe("send", () => {
     await expect(reviewDrawer(page)).toBeVisible();
   });
 
+  test("renumbers the recipients left after removing one", async ({ popup }) => {
+    const page = popup.page;
+    const otherAddress = await addressOf(WALLET_B, 0);
+    await fillSendForm(popup, RECIPIENT_ADDRESS);
+    await page.locator("#add-recipient").click();
+    await page.locator("#recipient-1").fill(otherAddress);
+
+    await recipientBox(page, 0).getByRole("button", { name: "Remove recipient" }).click();
+    await expect(page.locator("[data-recipient]")).toHaveCount(1);
+    await expect(page.locator("#recipient-0")).toHaveValue(otherAddress);
+    await expect(page.getByLabel("Recipient", { exact: true })).toHaveValue(otherAddress);
+  });
+
   test("fills the maximum available amount", async ({ popup }) => {
     const page = popup.page;
     const amount = page.getByPlaceholder("0").first();

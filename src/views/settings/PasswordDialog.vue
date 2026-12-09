@@ -18,8 +18,7 @@ import {
   DrawerTitle
 } from "@/components/ui/drawer";
 import { Form, FormField } from "@/components/ui/form";
-import { PasswordInput } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { LabeledPasswordInput } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
 import { MasterPasswordChangedError, PasswordError, SessionLockedError } from "@/common/errors";
 import { log } from "@/common/logger";
@@ -147,7 +146,7 @@ const { r$ } = useRegle(
 async function focusAfterError(input: typeof currentInput) {
   loading.value = false;
   await nextTick();
-  input.value?.input?.$el.focus();
+  input.value?.focus();
 }
 
 async function submit() {
@@ -171,7 +170,7 @@ async function submit() {
         title: t("settings.password.masterChangedMeanwhile"),
         description: props.action === "toMaster" ? texts.value.description : undefined
       };
-      if (asksMaster.value) nextTick(() => masterInput.value?.input?.$el.focus());
+      if (asksMaster.value) nextTick(() => masterInput.value?.focus());
       return;
     }
 
@@ -263,8 +262,8 @@ defineExpose({ open: () => setOpened(true), close: () => setOpened(false) });
 
       <Form class="flex flex-col gap-4" @submit="submit">
         <FormField :validation="r$.currentPassword">
-          <Label for="current-password">{{ texts.current }}</Label>
-          <PasswordInput
+          <LabeledPasswordInput
+            :label="texts.current"
             id="current-password"
             ref="current-input"
             v-model="currentPassword"
@@ -274,8 +273,8 @@ defineExpose({ open: () => setOpened(true), close: () => setOpened(false) });
         </FormField>
 
         <FormField v-if="asksMaster" :validation="r$.masterPassword">
-          <Label for="master-password">{{ t("wallet.masterPassword") }}</Label>
-          <PasswordInput
+          <LabeledPasswordInput
+            :label="t('wallet.masterPassword')"
             id="master-password"
             ref="master-input"
             v-model="masterPassword"

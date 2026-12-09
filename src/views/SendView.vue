@@ -479,31 +479,29 @@ function isFeeAsset(tokenId: string): boolean {
           :ref="(el) => setAddressInput(recipient.id, el)"
           v-model="recipient.address"
           v-model:resolution="recipient.resolution"
+          :label="
+            addressRecipients.length > 1
+              ? t('transaction.send.recipientN', { n: addressIndexOf(recipient) + 1 })
+              : t('transaction.send.recipient')
+          "
           :readonly="submitting"
         >
-          <div class="flex h-5 items-center justify-between">
-            <Label :for="`recipient-${addressIndexOf(recipient)}`">{{
-              addressRecipients.length > 1
-                ? t("transaction.send.recipientN", { n: addressIndexOf(recipient) + 1 })
-                : t("transaction.send.recipient")
-            }}</Label>
+          <template v-if="recipients.length > 1" #actions>
             <Button
-              v-if="recipients.length > 1"
               type="button"
               variant="ghost"
               size="icon-xs"
-              class="text-muted-foreground hover:text-foreground -mr-1"
+              class="text-muted-foreground hover:text-foreground -me-1.5"
               :data-remove-recipient="addressIndexOf(recipient)"
               :aria-label="t('transaction.send.removeRecipient')"
               @click="removeRecipient(recipient.id)"
             >
               <XIcon />
             </Button>
-          </div>
+          </template>
         </AddressInput>
 
         <FormField v-if="!recipient.burn || recipient.assets.length">
-          <Label v-if="!recipient.burn">{{ t("transaction.send.assets") }}</Label>
           <div class="grid gap-4">
             <AssetInput
               v-for="item in recipient.assets"

@@ -12,8 +12,8 @@ import {
   CommandItem,
   CommandList
 } from "@/components/ui/command";
-import { useFormField } from "@/components/ui/form/useFormField";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { InputBox, InputBoxTrigger } from "@/components/ui/input";
+import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   getRelayStatus,
@@ -28,11 +28,10 @@ import { cn } from "@/common/utils";
 type Probe = { status?: Status; latency?: number; done: boolean };
 
 const url = defineModel<string>({ required: true });
-defineProps<{ pending?: boolean; saved?: boolean }>();
+defineProps<{ label: string; pending?: boolean; saved?: boolean }>();
 
 const app = useAppStore();
 const { t } = useI18n();
-const field = useFormField();
 
 const open = ref(false);
 const search = ref("");
@@ -178,22 +177,23 @@ function removeHighlighted(event: KeyboardEvent) {
 
 <template>
   <Popover v-model:open="open">
-    <PopoverTrigger as-child>
-      <Button
-        id="relay-url"
-        variant="outline"
-        class="w-full"
-        :aria-invalid="field?.invalid.value || undefined"
-        :aria-describedby="field?.describedBy.value"
-      >
-        <span :class="cn('min-w-0 grow truncate text-left', !url && 'text-muted-foreground')">
-          {{ url || t("settings.global.selectRelay") }}
-        </span>
-        <Loader2Icon v-if="pending" class="size-4 shrink-0 animate-spin opacity-50" />
-        <CheckIcon v-else-if="saved" data-relay-saved class="text-success size-4 shrink-0" />
-        <ChevronsUpDownIcon v-else class="size-4 shrink-0 opacity-50" />
-      </Button>
-    </PopoverTrigger>
+    <PopoverAnchor as-child>
+      <InputBox :label="label" for="relay-url" class="cursor-pointer">
+        <PopoverTrigger as-child>
+          <InputBoxTrigger id="relay-url">
+            <span :class="cn('truncate', !url && 'text-muted-foreground')">
+              {{ url || t("settings.global.selectRelay") }}
+            </span>
+          </InputBoxTrigger>
+        </PopoverTrigger>
+
+        <template #end>
+          <Loader2Icon v-if="pending" data-relay-checking class="size-4 animate-spin opacity-50" />
+          <CheckIcon v-else-if="saved" data-relay-saved class="text-success size-4" />
+          <ChevronsUpDownIcon v-else class="size-4 opacity-50" />
+        </template>
+      </InputBox>
+    </PopoverAnchor>
 
     <PopoverContent class="w-(--reka-popover-trigger-width) p-0">
       <Command ignore-filter>

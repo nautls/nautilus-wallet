@@ -5,7 +5,7 @@ import { required, withMessage, withParams } from "@regle/rules";
 import { Loader2Icon } from "@lucide/vue";
 import { useI18n } from "vue-i18n";
 import { FormField } from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
+import { LabeledInput } from "@/components/ui/input";
 import { validateAddress } from "@/chains/ergo/addresses";
 import {
   NameResolution,
@@ -13,12 +13,11 @@ import {
   ResolutionErrorCode
 } from "@/chains/ergo/services/nameService";
 import { log } from "@/common/logger";
-import { cn } from "@/common/utils";
 import { useNameServices } from "@/composables/useNameServices";
 import { useChildRegle } from "@/composables/useValidationScope";
 import NameResolutionInfo from "./NameResolutionInfo.vue";
 
-const props = defineProps<{ id: string; readonly?: boolean }>();
+const props = defineProps<{ id: string; label: string; readonly?: boolean }>();
 
 /** The text entered: an address, or a name that `resolution` holds the address of. */
 const input = defineModel<string>({ required: true });
@@ -136,28 +135,28 @@ defineExpose({ resolve });
 
 <template>
   <FormField :validation="r$.input">
-    <slot />
-
-    <div class="relative">
-      <Input
-        :id="props.id"
-        v-model="input"
-        type="text"
-        spellcheck="false"
-        :readonly="props.readonly"
-        :class="cn('w-full', isResolving && 'pr-9')"
-        @update:model-value="clearResolution"
-        @keydown.enter="onEnter"
-        @blur="commit"
-      />
-      <Loader2Icon
-        v-if="isResolving"
-        data-resolving-name
-        class="pointer-events-none absolute inset-y-0 inset-e-3 my-auto size-4 animate-spin opacity-50"
-        aria-hidden="true"
-      />
-      <span role="status" class="sr-only">{{ isResolving ? t("nameService.resolving") : "" }}</span>
-    </div>
+    <LabeledInput
+      :id="props.id"
+      v-model="input"
+      :label="props.label"
+      type="text"
+      spellcheck="false"
+      :readonly="props.readonly"
+      @update:model-value="clearResolution"
+      @keydown.enter="onEnter"
+      @blur="commit"
+    >
+      <template v-if="isResolving || $slots.actions" #end>
+        <Loader2Icon
+          v-if="isResolving"
+          data-resolving-name
+          class="pointer-events-none size-4 shrink-0 animate-spin opacity-50"
+          aria-hidden="true"
+        />
+        <slot name="actions" />
+      </template>
+    </LabeledInput>
+    <span role="status" class="sr-only">{{ isResolving ? t("nameService.resolving") : "" }}</span>
 
     <template v-if="resolution" #description>
       <NameResolutionInfo :resolution="resolution" in-form />

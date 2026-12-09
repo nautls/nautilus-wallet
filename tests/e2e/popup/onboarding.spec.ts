@@ -313,7 +313,7 @@ test.describe("onboarding", () => {
       await expect(page.getByRole("button", { name: "Change password" })).toHaveCount(0);
       await page.getByRole("button", { name: "Back up" }).click();
       const drawer = page.getByRole("dialog");
-      await expect(drawer.getByText("Master password", { exact: true })).toBeVisible();
+      await expect(drawer.getByPlaceholder("Master password", { exact: true })).toBeVisible();
       await drawer.getByRole("button", { name: "Show recovery phrase" }).click();
       await expect(drawer.getByText("Enter your master password")).toBeVisible();
       await drawer.locator("#backup-password").fill(WALLET_B.password);
@@ -334,7 +334,9 @@ test.describe("onboarding", () => {
       await page.getByRole("tab", { name: "Wallet" }).click();
       await page.getByRole("button", { name: "Back up" }).click();
       const drawer = page.getByRole("dialog");
-      await expect(drawer.getByText(`"${WALLET_B.name}" password`, { exact: true })).toBeVisible();
+      await expect(
+        drawer.getByPlaceholder(`"${WALLET_B.name}" password`, { exact: true })
+      ).toBeVisible();
       await drawer.locator("#backup-password").fill(WALLET_B.password);
       await drawer.getByRole("button", { name: "Show recovery phrase" }).click();
       expect(await popup.readMnemonic()).toEqual(WALLET_B.mnemonic.split(" "));

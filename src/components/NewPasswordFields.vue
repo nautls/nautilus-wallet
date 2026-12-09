@@ -4,8 +4,7 @@ import { TriangleAlertIcon } from "@lucide/vue";
 import type { Score } from "@zxcvbn-ts/core";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { FormField } from "@/components/ui/form";
-import { PasswordInput } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { LabeledPasswordInput } from "@/components/ui/input";
 import PasswordStrength from "@/components/PasswordStrength.vue";
 import { loadScorer } from "@/composables/usePasswordStrength";
 
@@ -38,8 +37,8 @@ onMounted(loadScorer);
 
 <template>
   <FormField :validation="fields.rules.password">
-    <Label :disabled="disabled" :for="id">{{ label }}</Label>
-    <PasswordInput
+    <LabeledPasswordInput
+      :label="label"
       :id="id"
       v-model="fields.password"
       :disabled="disabled"
@@ -49,8 +48,8 @@ onMounted(loadScorer);
   </FormField>
 
   <FormField :validation="fields.rules.confirmPassword">
-    <Label :disabled="disabled" :for="`confirm-${id}`">{{ confirmLabel }}</Label>
-    <PasswordInput
+    <LabeledPasswordInput
+      :label="confirmLabel"
       :id="`confirm-${id}`"
       v-model="fields.confirmPassword"
       :disabled="disabled"
