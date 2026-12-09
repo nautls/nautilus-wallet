@@ -70,7 +70,7 @@ test.describe("transaction history", () => {
     await details.getByRole("button", { name: "Cancel transaction" }).click();
     await expect(details).toHaveCount(0);
     const drawer = page.getByRole("dialog").filter({ hasText: "Cancel transaction" });
-    await expect(drawer.getByText("Sending to your address").first()).toBeVisible();
+    await expect(drawer.getByText("Moving to your address").first()).toBeVisible();
     await expect(drawer.locator("[data-address-index]").first()).toHaveText("#0");
     const own = drawer.locator("[data-output-recipient]").first();
     await expect(own.locator("[data-output-address]")).toHaveAttribute("data-truncated");

@@ -228,7 +228,6 @@
       "burn": "Verbrennen"
     },
     "sign": {
-      "babelFeeSwap": "Babel-Fee-Tausch",
       "sendingToYourAddress": "Senden an deine Adresse",
       "sendingToContract": "Senden an Vertrag",
       "sendingToScriptHash": "Senden an Script-Hash",

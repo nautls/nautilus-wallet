@@ -228,7 +228,6 @@
       "burn": "销毁"
     },
     "sign": {
-      "babelFeeSwap": "Babel 费用交换",
       "sendingToYourAddress": "发送到您的地址",
       "sendingToContract": "发送到合约",
       "sendingToScriptHash": "发送到脚本哈希",
