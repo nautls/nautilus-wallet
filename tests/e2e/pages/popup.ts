@@ -2,11 +2,11 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import type { TestWallet } from "../fixtures/wallets";
 import { toast } from "./common";
 
-export type NavItem = "assets" | "history" | "receive" | "send" | "swap";
+export type NavItem = "home" | "activity" | "receive" | "send" | "swap";
 
 const NAV_PATHS: Record<NavItem, string> = {
-  assets: "#/",
-  history: "#/history",
+  home: "#/",
+  activity: "#/activity",
   receive: "#/receive",
   send: "#/send",
   swap: "#/swap"
@@ -43,7 +43,7 @@ export class Popup {
   async openWalletSwitcher() {
     await this.walletSwitcher.click({ position: { x: 80, y: 12 } });
     // reka-ui loads popover content lazily, and until it mounts, the page behind it stays in
-    // the accessibility tree: a role query can match the assets screen's buttons instead
+    // the accessibility tree: a role query can match the home screen's buttons instead
     await expect(this.page.locator("[data-slot=popover-content]")).toBeVisible();
   }
 
@@ -57,7 +57,7 @@ export class Popup {
 
   async navigate(item: NavItem) {
     if (item === "send" || item === "swap" || item === "receive") {
-      await this.navLink("assets").click();
+      await this.navLink("home").click();
     }
     await this.navLink(item).click();
     await expect(this.page).toHaveURL(new RegExp(`${escape(NAV_PATHS[item])}$`));
@@ -94,7 +94,7 @@ export class Popup {
     await expect(this.walletSwitcher).toContainText(name);
   }
 
-  /** Waits for the assets screen of the given wallet to be loaded and synced. */
+  /** Waits for the home screen of the given wallet to be loaded and synced. */
   async expectWalletLoaded(name: string) {
     await expect(this.page).toHaveURL(/#\/$/);
     await expect(this.walletSwitcher).toContainText(name);

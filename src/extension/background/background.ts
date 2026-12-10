@@ -8,6 +8,7 @@ import { hasValidBoxIds } from "@/chains/ergo/boxId";
 import { getHeight, submitTransaction } from "@/chains/ergo/services/hergmesService";
 import { browser } from "@/common/browser";
 import { log } from "@/common/logger";
+import { markFeaturesSeen, NEW_FEATURES } from "@/common/newFeatures";
 import { onSettingsChanged, syncPopupColorMode } from "./colorMode";
 import { type ConnectorWindow, createWindow } from "@/common/uiHelpers";
 import { ERG_TOKEN_ID } from "@/constants/ergo";
@@ -48,9 +49,10 @@ let keepAliveTimer: ReturnType<typeof setInterval> | undefined;
   ?.setAccessLevel?.({ accessLevel: "TRUSTED_CONTEXTS" })
   .catch((e) => log.error(e));
 
-browser?.runtime.onInstalled.addListener(() => {
+browser?.runtime.onInstalled.addListener(({ reason }) => {
   runMigrations().catch((e) => log.error(e));
   clearStaleMask().catch((e) => log.error(e));
+  if (reason === "install") markFeaturesSeen(NEW_FEATURES).catch((e) => log.error(e));
 });
 
 // `storage.session` doesn't outlive the browser or an extension update, so the unlock

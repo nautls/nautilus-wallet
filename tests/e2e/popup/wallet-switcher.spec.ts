@@ -27,7 +27,7 @@ test.describe("wallet switcher", () => {
     await expect(popup.walletSwitcher).toContainText(WALLET_A.name);
   });
 
-  test("returns to the assets screen after switching", async ({ popup }) => {
+  test("returns to the home screen after switching", async ({ popup }) => {
     await popup.navigate("receive");
     await popup.switchWallet(WALLET_A.name);
 

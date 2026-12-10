@@ -1,7 +1,7 @@
 import { expect, fundWallet, test } from "../fixtures/test";
 import { addressOf, TEST_NFT, TEST_TOKEN, WALLET_A, WALLET_B, xpubOf } from "../fixtures/wallets";
 
-test.describe("assets", () => {
+test.describe("home", () => {
   test.beforeEach(async ({ chain, popup }) => {
     await fundWallet(chain, WALLET_A);
     await popup.importWallet(WALLET_A);
@@ -27,6 +27,28 @@ test.describe("assets", () => {
     await expect(tokens.nth(1)).toContainText("TestToken");
     await expect(tokens.nth(1)).toContainText("1,000");
     await expect(tokens.nth(1)).toContainText(TEST_TOKEN.tokenId.slice(0, 7));
+  });
+
+  test("marks swap as new only to users who had it before swap shipped", async ({ popup }) => {
+    const page = popup.page;
+    const badge = popup.navLink("swap").locator("[data-new-badge]");
+    await expect(popup.navLink("swap")).toBeVisible();
+    await expect(badge).toHaveCount(0);
+
+    // as if updated from a version without swap, which never marked it as seen
+    await page.evaluate(() => chrome.storage.local.remove("seenFeatures"));
+    await page.reload();
+    await expect(badge).toHaveText("New");
+    await expect(popup.navLink("send").locator("[data-new-badge]")).toHaveCount(0);
+
+    await popup.navigate("swap");
+    await popup.navLink("home").click();
+    await expect(popup.navLink("swap")).toBeVisible();
+    await expect(badge).toHaveCount(0);
+
+    await page.reload();
+    await expect(popup.navLink("swap")).toBeVisible();
+    await expect(badge).toHaveCount(0);
   });
 
   test("shades the header while the page is scrolled", async ({ popup }) => {
@@ -57,11 +79,38 @@ test.describe("assets", () => {
     const tokens = page.getByRole("tabpanel").locator("[data-token-list] > *");
     await expect(tokens).toHaveCount(2);
 
-    await page.locator("svg.lucide-search").click();
-    await page.getByPlaceholder("Search").fill("test");
+    await page.locator("#asset-search-open").click();
+    await expect(page.locator("#asset-search")).toBeFocused();
+    await page.locator("#asset-search").fill("test");
 
     await expect(tokens).toHaveCount(1);
     await expect(tokens.first()).toContainText("TestToken");
+  });
+
+  test("filters assets by token ID", async ({ popup }) => {
+    const page = popup.page;
+    const tokens = page.getByRole("tabpanel").locator("[data-token-list] > *");
+
+    await page.locator("#asset-search-open").click();
+    await page.locator("#asset-search").fill(TEST_TOKEN.tokenId.slice(0, 8));
+
+    await expect(tokens).toHaveCount(1);
+    await expect(tokens.first()).toContainText("TestToken");
+  });
+
+  test("clears the search on escape", async ({ popup }) => {
+    const page = popup.page;
+    const tokens = page.getByRole("tabpanel").locator("[data-token-list] > *");
+
+    await page.locator("#asset-search-open").click();
+    await page.locator("#asset-search").fill("test");
+    await expect(tokens).toHaveCount(1);
+
+    await page.keyboard.press("Escape");
+
+    await expect(page.locator("#asset-search")).toHaveCount(0);
+    await expect(page.locator("#asset-search-open")).toBeFocused();
+    await expect(tokens).toHaveCount(2);
   });
 
   test("shows token details", async ({ popup }) => {
@@ -91,6 +140,41 @@ test.describe("assets", () => {
     await popup.toggleBalances();
     await expect(page.getByText("12.5", { exact: true })).toBeVisible();
   });
+});
+
+test("keeps the asset tabs in view while the list scrolls", async ({ chain, popup }) => {
+  const tokens = Array.from({ length: 12 }, (_, i) => ({
+    tokenId: (i + 1).toString(16).padStart(64, "0"),
+    name: `Token ${i + 1}`,
+    decimals: 0
+  }));
+  for (const token of tokens) chain.addToken(token);
+  chain.fund(await addressOf(WALLET_A, 0), {
+    nanoErgs: 1_000_000_000n,
+    tokens: tokens.map((t) => ({ tokenId: t.tokenId, amount: "1" }))
+  });
+  await popup.importWallet(WALLET_A);
+
+  const page = popup.page;
+  const header = page.locator("[data-app-header]");
+  const tabs = page.locator("[data-asset-tabs]");
+  await page.setViewportSize({ width: 360, height: 400 });
+  await expect(page.getByRole("tabpanel").locator("[data-token-list] > *")).toHaveCount(13);
+  await expect(tabs).not.toHaveAttribute("data-shadow");
+
+  await page.mouse.move(180, 300);
+  await page.mouse.wheel(0, 10_000);
+  await expect(tabs).toHaveAttribute("data-shadow");
+  await expect(header).toHaveAttribute("data-shadow");
+  await expect(tabs).toBeInViewport({ ratio: 1 });
+
+  // the bar casts the shadow once stuck, so the header doesn't stack its own on top
+  const headerShadowOpacity = () =>
+    header.evaluate((el) => getComputedStyle(el, "::after").opacity);
+  await expect.poll(headerShadowOpacity).toBe("0");
+
+  await page.mouse.wheel(0, -10_000);
+  await expect(tabs).not.toHaveAttribute("data-shadow");
 });
 
 test.describe("assets without a fiat rate", () => {
@@ -291,7 +375,7 @@ test.describe("pending balance", () => {
 });
 
 test.describe("assets alerts", () => {
-  test("warns about demurrage and links to the wallet optimizer", async ({ chain, popup }) => {
+  test("warns about demurrage and links to wallet health", async ({ chain, popup }) => {
     chain.fund(await addressOf(WALLET_A, 0), {
       nanoErgs: 1_000_000_000n,
       creationHeight: chain.height - 800_000 // older than 3 years
@@ -300,7 +384,7 @@ test.describe("assets alerts", () => {
 
     await expect(popup.page.getByText("You may soon incur demurrage")).toBeVisible();
     await popup.page.getByRole("button", { name: "Consolidate" }).click();
-    await expect(popup.page).toHaveURL(/#\/settings\/optimize$/);
+    await expect(popup.page).toHaveURL(/#\/settings\/health$/);
   });
 
   test("warns again after switching back to the wallet", async ({ chain, popup }) => {
@@ -367,7 +451,7 @@ test.describe("assets alerts", () => {
     expect(transforms).toEqual([]);
   });
 
-  test("warns a read-only wallet without offering to consolidate", async ({ chain, popup }) => {
+  test("lets a read-only wallet open wallet health without signing", async ({ chain, popup }) => {
     chain.fund(await addressOf(WALLET_A, 0), {
       nanoErgs: 1_000_000_000n,
       creationHeight: chain.height - 800_000
@@ -375,7 +459,9 @@ test.describe("assets alerts", () => {
     await popup.importReadOnlyWallet("Watcher", await xpubOf(WALLET_A));
 
     await expect(popup.page.getByText("You may soon incur demurrage")).toBeVisible();
-    await expect(popup.page.getByRole("button", { name: "Consolidate" })).toHaveCount(0);
+    await popup.page.getByRole("button", { name: "Consolidate" }).click();
+    await expect(popup.page).toHaveURL(/#\/settings\/health$/);
+    await expect(popup.page.locator("[data-tx-action]")).toBeDisabled();
   });
 
   test("warns about a fragmented wallet", async ({ chain, popup }) => {
@@ -385,7 +471,7 @@ test.describe("assets alerts", () => {
 
     await expect(popup.page.getByText("Your wallet is fragmented")).toBeVisible();
     await popup.page.getByRole("button", { name: "Optimize" }).click();
-    await expect(popup.page).toHaveURL(/#\/settings\/optimize$/);
+    await expect(popup.page).toHaveURL(/#\/settings\/health$/);
   });
 
   test("warns about fragmentation once the relay refuses the wallet's boxes", async ({
@@ -403,7 +489,7 @@ test.describe("assets alerts", () => {
       "data-health",
       "error"
     );
-    await popup.navigate("assets");
+    await popup.navigate("home");
 
     await expect(page.getByText("Your wallet is fragmented")).toBeVisible();
   });
@@ -423,7 +509,7 @@ test.describe("token blacklists", () => {
     // disabling the scam list shows the token again
     await popup.menu("Settings");
     await popup.page.locator("#scam-blacklist").click();
-    await popup.navigate("assets");
+    await popup.navigate("home");
     await expect(tokens).toHaveCount(2);
     await expect(tokens.nth(1)).toContainText("TestToken");
   });

@@ -52,8 +52,6 @@ const { open: openPasswordDialog } = useProgrammaticDialog(PasswordDialog, {
 const { open: openMnemonicBackupDialog } = useProgrammaticDialog(MnemonicBackupDialog);
 
 const isStandard = computed(() => wallet.type === "standard");
-// read-only wallets would reach the optimizer only to be refused at signing
-const canOptimize = computed(() => wallet.type !== "readonly");
 
 function switchPassword(kind: unknown) {
   if (kind === passwordKind.value) return;
@@ -186,17 +184,15 @@ const { r$ } = useRegle(
           }}</Button>
         </div>
 
-        <div v-if="canOptimize" class="col-span-2 grid grid-cols-subgrid items-start">
+        <div class="col-span-2 grid grid-cols-subgrid items-start">
           <Label class="flex flex-col items-start gap-1">
-            {{ t("walletOptimizer.title") }}
+            {{ t("walletHealth.title") }}
             <span class="text-muted-foreground text-xs font-normal hyphens-auto">
-              {{ t("walletOptimizer.summary") }}
+              {{ t("walletHealth.summary") }}
             </span>
           </Label>
           <Button id="optimize-wallet-button" variant="outline" class="w-full" as-child>
-            <router-link :to="{ name: 'wallet-optimization' }">{{
-              t("common.optimize")
-            }}</router-link>
+            <router-link :to="{ name: 'wallet-health' }">{{ t("common.optimize") }}</router-link>
           </Button>
         </div>
 

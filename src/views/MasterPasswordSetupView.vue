@@ -172,7 +172,7 @@ async function setUp() {
 
     toast({ title: t("settings.password.masterSetUp"), icon: "done" });
     if (window.history.state?.back) router.back();
-    else router.push({ name: "assets" });
+    else router.push({ name: "home" });
   } catch (e) {
     if (e instanceof PasswordError && e.walletIds) {
       for (const id of e.walletIds) checks[id] = "invalid";

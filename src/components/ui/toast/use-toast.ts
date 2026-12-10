@@ -8,7 +8,7 @@ const TOAST_REMOVE_DELAY = 1000000;
 export type StringOrVNode = string | VNode | (() => VNode);
 
 /** Destructive toasts show the `error` icon unless they set another. */
-export type ToastIcon = "sent" | "done" | "error";
+export type ToastIcon = "sent" | "done" | "error" | "heart";
 
 type ToasterToast = ToastProps & {
   id: string;

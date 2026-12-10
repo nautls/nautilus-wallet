@@ -14,6 +14,7 @@ import ActionFooter from "@/components/ActionFooter.vue";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { CopyButton } from "@/components/ui/copy-button";
 import { Form, FormField } from "@/components/ui/form";
 import { PasswordInput } from "@/components/ui/input";
 import { JsonViewer } from "@/components/ui/json-viewer";
@@ -51,6 +52,9 @@ let ergoMessage: ErgoMessage | undefined;
 
 const isReadonly = computed(() => wallet.type === "readonly");
 const isLedger = computed(() => wallet.type === "ledger");
+const addressIndex = computed(
+  () => wallet.addresses.find((a) => a.script === request.value?.data.address)?.index
+);
 
 const detachUnloadListener = useEventListener(window, "beforeunload", refuse);
 
@@ -185,10 +189,20 @@ function refuse() {
       <div class="flex flex-col gap-4 px-4 py-1">
         <Card v-if="request?.data.address">
           <CardHeader>
-            <CardTitle>{{ t("connector.signData.signingAddress") }}</CardTitle>
+            <CardTitle>
+              {{ t("connector.signData.signingAddress") }}
+              <span
+                v-if="addressIndex !== undefined"
+                data-address-index
+                class="text-muted-foreground font-normal tabular-nums"
+                >{{ t("address.label.index", { index: addressIndex }) }}</span
+              >
+            </CardTitle>
+            <CardDescription class="text-xs">
+              <AddressText data-signing-address :address="request.data.address" />
+              <CopyButton :content="request.data.address" class="ml-1.5 size-2.5" />
+            </CardDescription>
           </CardHeader>
-
-          <CardContent><AddressText :address="request.data.address" /></CardContent>
         </Card>
 
         <Card>

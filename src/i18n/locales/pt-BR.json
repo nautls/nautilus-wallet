@@ -93,12 +93,12 @@
       "noRelay": "Nenhum servidor relay está definido. Defina um nas {link}.",
       "outdated": "O relay usa a versão {version}, mas esta versão do Nautilus precisa da {required} ou mais recente. Alguns recursos podem não funcionar. Escolha outro relay nas {link}.",
       "tooManyBoxes": "Esta carteira tem caixas demais para o relay acompanhar. Consolide-as com a {link}.",
-      "optimizer": "Otimização de Carteira",
+      "walletHealth": "Otimização de Carteira",
       "settings": "configurações",
       "refused": "O relay não consegue acompanhar esta carteira. Os saldos podem estar desatualizados."
     },
     "nav": {
-      "history": "Histórico",
+      "activity": "Histórico",
       "receive": "Receber",
       "send": "Enviar"
     },
@@ -591,14 +591,14 @@
       "failed": "Tente novamente ou insira um endereço, pois {service} não resolveu este nome"
     }
   },
-  "walletOptimizer": {
+  "walletHealth": {
     "title": "Otimização de Carteira",
     "summary": "Acelere sua carteira e evite a sobrestadia consolidando UTxOs.",
     "description": "Use esta ferramenta para consolidar os seus UTxOs, aumentando o desempenho e evitando a taxa de {demurrage}.",
     "demurrage": "sobrestadia",
     "utxoCount": "Quantidade de UTxOs",
     "oldestUtxo": "UTxO mais antigo",
-    "walletHealth": "Saúde da carteira",
+    "status": "Saúde da carteira",
     "countLimit": "Saudável abaixo de {count}",
     "ageLimit": "Saudável abaixo de {count} ano | Saudável abaixo de {count} anos",
     "overYears": "Mais de {count} ano | Mais de {count} anos",

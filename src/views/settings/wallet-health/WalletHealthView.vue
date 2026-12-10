@@ -63,7 +63,7 @@ const oldestBox = computed(() => {
   const years = Math.floor(boxAge.value / BLOCKS_IN_A_YEAR);
   if (years < 1) return rd(Date.now() - boxAge.value * BLOCK_TIME_IN_MINUTES * 60_000);
   if (!utxoHealth.value.age && years <= healthyYears) {
-    return t("walletOptimizer.overYears", healthyYears);
+    return t("walletHealth.overYears", healthyYears);
   }
 
   return t("datetime.years", years);
@@ -145,7 +145,7 @@ async function createTransaction() {
 
 <template>
   <SubpageHeader
-    :title="t('walletOptimizer.title')"
+    :title="t('walletHealth.title')"
     :parent="{
       label: t('header.menu.settings'),
       to: { name: 'wallet-settings', query: { tab: 'wallet-settings' } }
@@ -155,7 +155,7 @@ async function createTransaction() {
     <div class="flex min-h-0 grow flex-col gap-4 overflow-y-auto p-4">
       <section
         class="flex items-start gap-3"
-        :aria-label="t('walletOptimizer.walletHealth')"
+        :aria-label="t('walletHealth.status')"
         aria-live="polite"
       >
         <Skeleton v-if="loading" class="size-10 shrink-0 rounded-full" />
@@ -174,7 +174,7 @@ async function createTransaction() {
           <Skeleton v-if="loading" class="mt-0.5 h-5 w-24" />
           <h2 v-else class="text-lg leading-tight font-semibold">{{ healthStatus }}</h2>
           <I18nT
-            keypath="walletOptimizer.description"
+            keypath="walletHealth.description"
             tag="p"
             class="text-muted-foreground text-xs"
             scope="global"
@@ -183,7 +183,7 @@ async function createTransaction() {
               <Link
                 external
                 href="https://ergoplatform.org/en/blog/2022-02-18-ergo-explainer-storage-rent/"
-                >{{ t("walletOptimizer.demurrage") }}</Link
+                >{{ t("walletHealth.demurrage") }}</Link
               >
             </template>
           </I18nT>
@@ -192,18 +192,18 @@ async function createTransaction() {
 
       <div class="flex flex-col gap-2">
         <DataPoint
-          :title="t('walletOptimizer.utxoCount')"
+          :title="t('walletHealth.utxoCount')"
           :loading="loading"
           :healthy="utxoHealth.count"
           :content="boxes.length.toString()"
-          :limit="t('walletOptimizer.countLimit', { count: HEALTHY_UTXO_COUNT })"
+          :limit="t('walletHealth.countLimit', { count: HEALTHY_UTXO_COUNT })"
         />
         <DataPoint
-          :title="t('walletOptimizer.oldestUtxo')"
+          :title="t('walletHealth.oldestUtxo')"
           :loading="loading"
           :healthy="utxoHealth.age"
           :content="oldestBox"
-          :limit="t('walletOptimizer.ageLimit', healthyYears)"
+          :limit="t('walletHealth.ageLimit', healthyYears)"
         />
       </div>
 
@@ -214,7 +214,7 @@ async function createTransaction() {
       >
         <TriangleAlertIcon />
         <AlertDescription>
-          {{ t("walletOptimizer.restFallback") }}
+          {{ t("walletHealth.restFallback") }}
         </AlertDescription>
       </Alert>
     </div>

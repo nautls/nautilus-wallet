@@ -34,6 +34,7 @@ import { SAFE_MAX_CHANGE_TOKEN_LIMIT } from "@/chains/ergo/transaction/builder";
 import { BigNumber, bn, dbn, undecimalize } from "@/common/bigNumber";
 import { isErg } from "@/common/utils";
 import { useFormat } from "@/composables";
+import { useNewFeature } from "@/composables/useNewFeature";
 import { useProgrammaticDialog } from "@/composables/useProgrammaticDialog";
 import { KNOWN_TOKEN_IDS, uniqueByName, useSwapSources } from "@/composables/useSwapSources";
 import { ERG_DECIMALS, ERG_TOKEN_ID, MIN_BOX_VALUE, SAFE_MIN_FEE_VALUE } from "@/constants/ergo";
@@ -60,6 +61,8 @@ const { t } = useI18n();
 const { open: openTransactionSignDialog } = useProgrammaticDialog(TransactionSignDialog);
 
 const { venues, listed, loading } = useSwapSources();
+
+useNewFeature("swap").markSeen();
 
 const fromTokenId = ref(ERG_TOKEN_ID);
 const toTokenId = ref<string>();

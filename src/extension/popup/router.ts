@@ -5,29 +5,29 @@ import {
   type RouteLocationNormalized,
   type RouteRecordRaw
 } from "vue-router";
-import AssetsView from "@/views/assets/AssetsView.vue";
+import HomeView from "@/views/home/HomeView.vue";
 
 const routes: Array<RouteRecordRaw> = [
   {
     path: "/",
     children: [
-      { path: "", name: "assets", component: AssetsView },
+      { path: "", name: "home", component: HomeView },
       {
         path: "send",
         name: "send-page",
-        meta: { slidesOver: "assets" },
+        meta: { slidesOver: "home" },
         component: () => import("@/views/SendView.vue")
       },
       {
         path: "swap",
         name: "swap-page",
-        meta: { slidesOver: "assets" },
+        meta: { slidesOver: "home" },
         component: () => import("@/views/SwapView.vue")
       },
       {
         path: "receive",
         name: "receive-page",
-        meta: { slidesOver: "assets" },
+        meta: { slidesOver: "home" },
         component: () => import("@/views/ReceiveView.vue")
       }
     ]
@@ -64,9 +64,9 @@ const routes: Array<RouteRecordRaw> = [
     meta: { fullPage: true }
   },
   {
-    path: "/history",
-    name: "tx-history",
-    component: () => import("@/views/TransactionHistoryView.vue")
+    path: "/activity",
+    name: "activity",
+    component: () => import("@/views/ActivityView.vue")
   },
   {
     path: "/about",
@@ -79,10 +79,10 @@ const routes: Array<RouteRecordRaw> = [
     component: () => import("@/views/settings/SettingsView.vue")
   },
   {
-    path: "/settings/optimize",
-    name: "wallet-optimization",
+    path: "/settings/health",
+    name: "wallet-health",
     meta: { slidesOver: "wallet-settings" },
-    component: () => import("@/views/settings/wallet-optimization/WalletOptimizationView.vue")
+    component: () => import("@/views/settings/wallet-health/WalletHealthView.vue")
   }
 ];
 

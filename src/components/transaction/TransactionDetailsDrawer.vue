@@ -3,7 +3,8 @@ import { computed } from "vue";
 import { ExternalLinkIcon } from "@lucide/vue";
 import { useI18n } from "vue-i18n";
 import { useAppStore } from "@/stores/appStore";
-import { AssetIcon } from "@/components/asset";
+import type { TokenFlag } from "@/stores/assetsStore";
+import { AssetIcon, TokenFlagBadge } from "@/components/asset";
 import HiddenAmount from "@/components/HiddenAmount.vue";
 import { Button } from "@/components/ui/button";
 import { CopyButton } from "@/components/ui/copy-button";
@@ -32,7 +33,7 @@ const TX_ID_LENGTH = 15;
 const props = defineProps<{
   tx: TransactionSummary;
   kind: ChangeKind;
-  changes: (AssetChange & AssetInfo)[];
+  changes: (AssetChange & AssetInfo & { flag?: TokenFlag })[];
   confirmations: number;
 }>();
 const emit = defineEmits<{ cancel: [] }>();
@@ -67,9 +68,15 @@ function focusContent(event: Event) {
   <Drawer v-model:open="opened">
     <DrawerContent data-tx-details @open-auto-focus="focusContent">
       <DrawerHeader>
-        <DrawerTitle>{{ t(`transaction.history.${kind}`) }}</DrawerTitle>
+        <DrawerTitle>{{
+          t(`transaction.history.${confirmations ? "" : "pending."}${kind}`)
+        }}</DrawerTitle>
         <DrawerDescription>
-          {{ tx.timestamp ? d(tx.timestamp, { dateStyle: "long", timeStyle: "short" }) : status }}
+          {{
+            tx.timestamp
+              ? d(tx.timestamp, { dateStyle: "long", timeStyle: "short" })
+              : t("transaction.history.unconfirmed")
+          }}
         </DrawerDescription>
       </DrawerHeader>
 
@@ -90,7 +97,10 @@ function focusContent(event: Event) {
               :type="asset.metadata?.type"
               aria-hidden="true"
             />
-            <span class="min-w-0 grow truncate">{{ format.asset.name(asset) }}</span>
+            <span class="flex min-w-0 grow items-center gap-1.5">
+              <span class="min-w-0 truncate">{{ format.asset.name(asset) }}</span>
+              <TokenFlagBadge v-if="asset.flag" :flag="asset.flag" focusable />
+            </span>
             <span class="flex shrink-0 flex-col items-end whitespace-nowrap tabular-nums">
               <HiddenAmount v-if="app.settings.hideBalances" />
               <template v-else>

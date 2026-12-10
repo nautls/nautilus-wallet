@@ -16,10 +16,11 @@ const mocks = vi.hoisted(() => ({
   getByScript: vi.fn(),
   getPlatformInfo: vi.fn(),
   setAccessLevel: vi.fn(async () => {}),
-  installedListeners: new Set<() => void>(),
+  installedListeners: new Set<(details: { reason: string }) => void>(),
   startupListeners: new Set<() => void>(),
   migrate: vi.fn(async () => {}),
   clearStaleMask: vi.fn(async () => {}),
+  markFeaturesSeen: vi.fn(async () => {}),
   hasValidBoxIds: vi.fn()
 }));
 
@@ -34,7 +35,9 @@ vi.mock("@/common/browser", () => ({
   browser: {
     runtime: {
       getPlatformInfo: mocks.getPlatformInfo,
-      onInstalled: { addListener: (fn: () => void) => mocks.installedListeners.add(fn) },
+      onInstalled: {
+        addListener: (fn: (details: { reason: string }) => void) => mocks.installedListeners.add(fn)
+      },
       onStartup: { addListener: (fn: () => void) => mocks.startupListeners.add(fn) }
     },
     storage: {
@@ -68,6 +71,10 @@ vi.mock("@/database/addressesDbService", () => ({
   addressesDbService: { getByScript: mocks.getByScript }
 }));
 vi.mock("@/database/migrations", () => ({ runMigrations: mocks.migrate }));
+vi.mock("@/common/newFeatures", () => ({
+  NEW_FEATURES: ["swap"],
+  markFeaturesSeen: mocks.markFeaturesSeen
+}));
 vi.mock("@/database/unlockSession", () => ({
   clearStaleMask: mocks.clearStaleMask,
   EXPIRY_ALARM: "unlockSession:expiry"
@@ -113,6 +120,7 @@ beforeEach(async () => {
   mocks.startupListeners.clear();
   mocks.migrate.mockReset().mockResolvedValue(undefined);
   mocks.clearStaleMask.mockReset().mockResolvedValue(undefined);
+  mocks.markFeaturesSeen.mockReset().mockResolvedValue(undefined);
   mocks.getByScript.mockReset().mockResolvedValue({ script: ADDRESS, walletId: WALLET_ID });
   mocks.hasValidBoxIds.mockReset().mockReturnValue(true);
 
@@ -629,8 +637,20 @@ describe("unlock session", () => {
     for (const listener of mocks.startupListeners) listener();
     expect(mocks.clearStaleMask).toHaveBeenCalledOnce();
 
-    for (const listener of mocks.installedListeners) listener();
+    for (const listener of mocks.installedListeners) listener({ reason: "update" });
     expect(mocks.clearStaleMask).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("new features", () => {
+  it("should mark every new feature as seen on a fresh install", () => {
+    for (const listener of mocks.installedListeners) listener({ reason: "install" });
+    expect(mocks.markFeaturesSeen).toHaveBeenCalledExactlyOnceWith(["swap"]);
+  });
+
+  it("should leave them new to users updating from an earlier version", () => {
+    for (const listener of mocks.installedListeners) listener({ reason: "update" });
+    expect(mocks.markFeaturesSeen).not.toHaveBeenCalled();
   });
 });
 
@@ -638,7 +658,7 @@ describe("wallet storage migration", () => {
   it("should migrate wallets when the extension is installed or updated", () => {
     expect(mocks.migrate).not.toHaveBeenCalled();
 
-    for (const listener of mocks.installedListeners) listener();
+    for (const listener of mocks.installedListeners) listener({ reason: "update" });
     expect(mocks.migrate).toHaveBeenCalledOnce();
   });
 
@@ -648,7 +668,7 @@ describe("wallet storage migration", () => {
     const error = new Error("IndexedDB unavailable");
     mocks.migrate.mockRejectedValueOnce(error);
 
-    for (const listener of mocks.installedListeners) listener();
+    for (const listener of mocks.installedListeners) listener({ reason: "update" });
     await flush();
     expect(logError).toHaveBeenCalledExactlyOnceWith(error);
   });

@@ -93,12 +93,12 @@
       "noRelay": "Tiada pelayan relay ditetapkan. Tetapkan satu dalam {link}.",
       "outdated": "Relay menjalankan versi {version}, tetapi versi Nautilus ini memerlukan {required} atau lebih baharu. Sesetengah ciri mungkin tidak berfungsi. Pilih relay lain dalam {link}.",
       "tooManyBoxes": "Dompet ini mempunyai terlalu banyak box untuk diikuti oleh relay. Gabungkannya dengan {link}.",
-      "optimizer": "Pengoptimum Dompet",
+      "walletHealth": "Pengoptimum Dompet",
       "settings": "tetapan",
       "refused": "Relay tidak dapat mengikuti dompet ini. Baki mungkin tidak terkini."
     },
     "nav": {
-      "history": "Sejarah",
+      "activity": "Sejarah",
       "receive": "Terima",
       "send": "Hantar"
     },
@@ -591,14 +591,14 @@
       "failed": "Cuba lagi atau masukkan alamat, kerana {service} tidak menemui alamat bagi nama ini"
     }
   },
-  "walletOptimizer": {
+  "walletHealth": {
     "title": "Pengoptimum Dompet",
     "summary": "Percepatkan dompet anda dan elakkan demurrage dengan menggabungkan UTxO.",
     "description": "Gunakan alat ini untuk menggabungkan UTxOs anda, meningkatkan prestasi dan mengelakkan bayaran {demurrage}.",
     "demurrage": "demurrage",
     "utxoCount": "Kiraan UTxO",
     "oldestUtxo": "UTxO tertua",
-    "walletHealth": "Kesihatan dompet",
+    "status": "Kesihatan dompet",
     "countLimit": "Sihat di bawah {count}",
     "ageLimit": "Sihat di bawah {count} tahun",
     "overYears": "Lebih {count} tahun",

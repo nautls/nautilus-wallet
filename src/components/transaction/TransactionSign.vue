@@ -38,6 +38,7 @@ import { cn, extractErrorMessage } from "@/common/utils";
 import { InputSigners } from "@/types/connector";
 import { useActivationDelay } from "@/composables/useActivationDelay";
 import { usePasswordPrompt } from "@/composables/usePasswordPrompt";
+import { DONATION_ADDRESS } from "@/constants/ergo";
 import ActionFooter from "../ActionFooter.vue";
 import { TransactionEntry } from ".";
 import LedgerDevice from "../LedgerDevice.vue";
@@ -165,6 +166,8 @@ function getOutputTitle(output: OutputSummary): string {
     return t("transaction.sign.updatingContract");
   } else if (output.isReceiving) {
     return t("transaction.sign.sendingToYourAddress");
+  } else if (output.receiver === DONATION_ADDRESS) {
+    return t("transaction.sign.donatingToNautilus");
   } else if (output.receiverAddressType === AddressType.P2S) {
     return t("transaction.sign.sendingToContract");
   } else if (output.receiverAddressType === AddressType.P2SH) {
@@ -359,7 +362,6 @@ const { r$ } = useRegle(
           :swap-index="output.swapIndex"
           :data-contract-flow="output.contractFlow"
           :data-receiving="receiving || undefined"
-          class="shadow-none"
         >
           <p
             v-if="resolutionsOf(output).length"
@@ -422,7 +424,6 @@ const { r$ } = useRegle(
           data-service-fee
           :assets="summary.serviceFee"
           type="negative"
-          class="shadow-none"
         >
           {{ t("transaction.sign.serviceFee") }}
           <template #subheader>
@@ -438,7 +439,6 @@ const { r$ } = useRegle(
           data-network-fee
           :assets="summary.feeAssets"
           type="negative"
-          class="shadow-none"
         >
           {{ t("transaction.sign.networkFee") }}
         </TransactionEntry>

@@ -93,12 +93,12 @@
       "noRelay": "Aucun serveur relais n'est défini. Définissez-en un dans les {link}.",
       "outdated": "Le relais utilise la version {version}, mais cette version de Nautilus nécessite la version {required} ou ultérieure. Certaines fonctionnalités peuvent ne pas fonctionner. Choisissez un autre relais dans les {link}.",
       "tooManyBoxes": "Ce portefeuille contient trop de boîtes pour que le relais puisse le suivre. Consolidez-les avec l'{link}.",
-      "optimizer": "Optimiseur de portefeuille",
+      "walletHealth": "Optimiseur de portefeuille",
       "settings": "paramètres",
       "refused": "Le relais ne peut pas suivre ce portefeuille. Les soldes peuvent ne pas être à jour."
     },
     "nav": {
-      "history": "Historique",
+      "activity": "Historique",
       "receive": "Recevoir",
       "send": "Envoyer"
     },
@@ -591,14 +591,14 @@
       "failed": "Réessayez ou saisissez une adresse, car {service} n'a pas résolu ce nom"
     }
   },
-  "walletOptimizer": {
+  "walletHealth": {
     "title": "Optimiseur de portefeuille",
     "summary": "Accélérez votre portefeuille et évitez la dépréciation en fusionnant vos UTxO.",
     "description": "Utilisez cet outil pour fusionner vos UTxO, améliorer les performances et éviter les frais de {demurrage}.",
     "demurrage": "dépréciation",
     "utxoCount": "Nombre d'UTxO",
     "oldestUtxo": "Le plus ancien UTxO",
-    "walletHealth": "Santé du portefeuille",
+    "status": "Santé du portefeuille",
     "countLimit": "Sain en dessous de {count}",
     "ageLimit": "Sain en dessous de {count} an | Sain en dessous de {count} ans",
     "overYears": "Plus de {count} an | Plus de {count} ans",

@@ -1,12 +1,6 @@
 <script setup lang="ts">
-import { computed, onScopeDispose, ref, watch } from "vue";
-import {
-  ArrowDownLeftIcon,
-  ArrowUpRightIcon,
-  ClockIcon,
-  SearchCheckIcon,
-  SearchIcon
-} from "@lucide/vue";
+import { computed, nextTick, onScopeDispose, ref, useTemplateRef, watch } from "vue";
+import { ArrowDownLeftIcon, ArrowUpRightIcon, ClockIcon, SearchIcon, XIcon } from "@lucide/vue";
 import { useI18n } from "vue-i18n";
 import { useRoute } from "vue-router";
 import { useAppStore } from "@/stores/appStore";
@@ -26,7 +20,9 @@ import { cn, isErg } from "@/common/utils";
 import { BalanceDirection, useBalanceChanges } from "@/composables/useBalanceChanges";
 import { useCollapseTransition } from "@/composables/useCollapseTransition";
 import { useFormat } from "@/composables/useFormat";
+import { useNewFeature } from "@/composables/useNewFeature";
 import { useProgrammaticDialog } from "@/composables/useProgrammaticDialog";
+import { TOP_SHADOW_LAYER } from "@/composables/useScrollEdges";
 import { ERG_TOKEN_ID } from "@/constants/ergo";
 import WalletAlerts from "./components/WalletAlerts.vue";
 
@@ -44,13 +40,19 @@ const animateLists = !route.meta.slidBack;
 const LOADER_DELAY_MS = 300;
 const BALANCE_DELTA_MS = 4000;
 
-const actions = computed(() =>
-  [
-    { id: "send", to: "/send", icon: ArrowUpRightIcon, label: t("header.nav.send"), signs: true },
-    { id: "swap", to: "/swap", icon: SwapIcon, label: t("header.nav.swap"), signs: true },
-    { id: "receive", to: "/receive", icon: ArrowDownLeftIcon, label: t("header.nav.receive") }
-  ].filter((action) => !action.signs || wallet.type !== "readonly")
-);
+const swap = useNewFeature("swap");
+
+const actions = computed(() => [
+  { id: "send", to: "/send", icon: ArrowUpRightIcon, label: t("header.nav.send") },
+  {
+    id: "swap",
+    to: "/swap",
+    icon: SwapIcon,
+    label: t("header.nav.swap"),
+    isNew: swap.isNew.value
+  },
+  { id: "receive", to: "/receive", icon: ArrowDownLeftIcon, label: t("header.nav.receive") }
+]);
 
 const filter = ref("");
 const currentTab = ref<"tokens" | "collectibles">("tokens");
@@ -67,9 +69,40 @@ const tokens = computed(() =>
   )
 );
 const collectibles = computed(() => filtered(wallet.artworkBalance));
-const normalizedFilter = computed(() =>
-  filter.value !== "" ? filter.value.trim().toLocaleLowerCase() : filter.value
-);
+const normalizedFilter = computed(() => filter.value.trim().toLocaleLowerCase());
+
+const searching = ref(false);
+const searchInput = useTemplateRef<{ $el: HTMLInputElement }>("searchInput");
+const searchButton = useTemplateRef<{ $el: HTMLButtonElement }>("searchButton");
+
+async function openSearch() {
+  searching.value = true;
+  await nextTick();
+  searchInput.value?.$el.focus();
+}
+
+async function closeSearch(restoreFocus = true) {
+  filter.value = "";
+  searching.value = false;
+  if (!restoreFocus) return;
+  await nextTick();
+  searchButton.value?.$el.focus();
+}
+
+function onSearchBlur() {
+  if (normalizedFilter.value === "") closeSearch(false);
+}
+
+// once stuck, the bar takes over the app header's shadow, which App.vue hides
+const tabsBar = useTemplateRef<HTMLElement>("tabsBar");
+const tabsStuck = ref(false);
+
+function onScroll(event: Event) {
+  if (!(event.target instanceof HTMLElement) || !tabsBar.value) return;
+  const top = event.target.getBoundingClientRect().top;
+  tabsStuck.value =
+    event.target.scrollTop > 0 && tabsBar.value.getBoundingClientRect().top <= top + 0.5;
+}
 
 // a wallet that has never synced has no balance to show yet, only a placeholder ERG row
 const balancePending = computed(
@@ -218,7 +251,7 @@ watch(
 watch(
   () => wallet.id,
   () => {
-    filter.value = "";
+    closeSearch(false);
     currentTab.value = "tokens";
     hideTotalChange();
   }
@@ -227,8 +260,9 @@ watch(
 function filtered(assets: AssetBalance[]): AssetBalance[] {
   if (normalizedFilter.value === "" || assets.length === 0) return assets;
 
-  return assets.filter((a) =>
-    a.metadata?.name?.toLocaleLowerCase().includes(normalizedFilter.value)
+  const term = normalizedFilter.value;
+  return assets.filter(
+    (a) => a.metadata?.name?.toLocaleLowerCase().includes(term) || a.tokenId.startsWith(term)
   );
 }
 
@@ -256,7 +290,7 @@ function openAssetInfoDialog(tokenId: string) {
 </script>
 
 <template>
-  <ScrollArea type="scroll">
+  <ScrollArea type="scroll" @scroll.capture.passive="onScroll">
     <div class="flex flex-col gap-4 p-4">
       <div class="flex flex-col items-center gap-1 pt-1 pb-4 text-center">
         <div class="max-w-full">
@@ -350,12 +384,18 @@ function openAssetInfoDialog(tokenId: string) {
           :id="`home-${action.id}`"
           :key="action.id"
           :to="action.to"
-          class="group text-muted-foreground hover:text-foreground focus-visible:ring-ring/60 flex w-16 flex-col items-center gap-1.5 rounded-md py-1 text-xs transition-colors outline-none focus-visible:ring-2"
+          class="group text-muted-foreground hover:text-foreground flex w-16 flex-col items-center gap-1.5 py-1 text-xs font-medium transition-colors outline-none"
         >
           <span
-            class="bg-secondary text-secondary-foreground group-hover:bg-accent flex size-11 items-center justify-center rounded-full transition-colors"
+            class="bg-secondary text-secondary-foreground group-focus-visible:ring-ring/50 relative flex size-11 items-center justify-center rounded-full transition-[background-color,box-shadow] duration-200 ease-out group-hover:bg-[color-mix(in_oklab,var(--secondary),var(--foreground)_5%)] group-focus-visible:ring-[3px]"
           >
             <component :is="action.icon" class="size-5 stroke-[1.75px]" aria-hidden="true" />
+            <span
+              v-if="action.isNew"
+              data-new-badge
+              class="bg-primary text-primary-foreground ring-background absolute -top-1 -right-3 rounded-full px-1.5 py-px text-[10px] leading-tight font-semibold ring-2"
+              >{{ t("asset.newFeature") }}</span
+            >
           </span>
           {{ action.label }}
         </router-link>
@@ -363,9 +403,19 @@ function openAssetInfoDialog(tokenId: string) {
 
       <WalletAlerts />
 
-      <Tabs v-model="currentTab" class="w-full" @update:model-value="() => (filter = '')">
-        <div class="flex flex-row">
-          <TabsList>
+      <Tabs v-model="currentTab" class="w-full">
+        <div
+          ref="tabsBar"
+          data-asset-tabs
+          :data-shadow="tabsStuck || undefined"
+          :class="
+            cn(
+              'bg-background sticky top-0 z-10 -mx-4 -my-2 flex flex-row items-center px-4 py-2',
+              TOP_SHADOW_LAYER
+            )
+          "
+        >
+          <TabsList :class="{ invisible: searching }" :inert="searching || undefined">
             <TabsTrigger value="tokens">{{ t("asset.tabs.tokens") }}</TabsTrigger>
             <TabsTrigger value="collectibles" :disabled="!containsArtwork">
               {{ t("asset.tabs.collectibles") }}
@@ -374,23 +424,51 @@ function openAssetInfoDialog(tokenId: string) {
 
           <div class="grow"></div>
 
-          <Popover>
-            <PopoverTrigger>
-              <Button variant="ghost" size="icon">
-                <SearchIcon v-if="normalizedFilter === ''" />
-                <SearchCheckIcon v-else />
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent side="left">
-              <Input
-                v-model="filter"
-                :placeholder="t('common.search')"
-                class="w-full"
-                clearable
-                clear-icon
-              />
-            </PopoverContent>
-          </Popover>
+          <Button
+            v-if="!searching"
+            id="asset-search-open"
+            ref="searchButton"
+            variant="ghost"
+            size="icon"
+            :aria-label="t('asset.search.open')"
+            @click="openSearch"
+          >
+            <SearchIcon />
+          </Button>
+          <div
+            v-else
+            class="animate-in fade-in-0 slide-in-from-right-4 absolute inset-x-4 inset-y-2 flex items-center duration-150"
+          >
+            <SearchIcon
+              class="text-muted-foreground pointer-events-none absolute left-3 size-4"
+              aria-hidden="true"
+            />
+            <Input
+              id="asset-search"
+              ref="searchInput"
+              v-model="filter"
+              type="search"
+              autocomplete="off"
+              spellcheck="false"
+              :aria-label="t('asset.search.label')"
+              :placeholder="t('asset.search.placeholder')"
+              class="pr-8 pl-9 [&::-webkit-search-cancel-button]:hidden"
+              @keydown.esc.prevent="closeSearch()"
+              @blur="onSearchBlur"
+            />
+            <Button
+              id="asset-search-close"
+              size="condensed"
+              variant="minimal"
+              type="button"
+              tabindex="-1"
+              class="text-muted-foreground absolute inset-y-0 end-0 flex h-full cursor-default items-center justify-center pr-3 pl-1 [&_svg]:size-4"
+              :aria-label="t('asset.search.close')"
+              @click="closeSearch()"
+            >
+              <XIcon />
+            </Button>
+          </div>
         </div>
 
         <TabsContent value="tokens">
@@ -529,7 +607,7 @@ function openAssetInfoDialog(tokenId: string) {
               <div
                 v-for="nft in collectibles"
                 :key="nft.tokenId"
-                class="bg-card text-card-foreground relative rounded-md border shadow-sm"
+                class="bg-card text-card-foreground relative rounded-md border"
               >
                 <AssetImageSandbox
                   :src="nft.metadata?.artworkUrl"

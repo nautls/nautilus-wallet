@@ -94,14 +94,14 @@
       "waiting": "The relay is busy and asked to try again later. Balances may be out of date.",
       "noRelay": "No relay server is set. Set one in {link}.",
       "outdated": "The relay runs version {version}, but this version of Nautilus needs {required} or later. Some features may not work. Choose another relay in {link}.",
-      "tooManyBoxes": "This wallet has too many boxes for the relay to follow. Consolidate them with the {link}.",
-      "optimizer": "Wallet optimizer",
+      "tooManyBoxes": "This wallet has too many boxes for the relay to follow. Consolidate them in {link}.",
+      "walletHealth": "Wallet health",
       "settings": "settings",
       "refused": "The relay can't follow this wallet. Balances may be out of date."
     },
     "nav": {
       "home": "Home",
-      "history": "Activity",
+      "activity": "Activity",
       "receive": "Receive",
       "send": "Send",
       "swap": "Swap"
@@ -124,6 +124,11 @@
   },
   "asset": {
     "actions": "Wallet actions",
+    "newFeature": "New",
+    "flagged": {
+      "scam": "Flagged as scam",
+      "nsfw": "Flagged as NSFW"
+    },
     "totalBalance": "Wallet balance",
     "totalBalanceNoRate": "Wallet balance in ERG, {currency} rate unavailable",
     "balanceHidden": "Balance hidden",
@@ -133,6 +138,12 @@
     "noConversionRate": "No conversion rate",
     "add": "Add asset",
     "noAssetsFound": "No assets found.",
+    "search": {
+      "open": "Search assets",
+      "label": "Search assets",
+      "placeholder": "Search by name or token ID",
+      "close": "Close search"
+    },
     "pending": {
       "includes": "Includes {amount} pending",
       "includesAsset": "Includes {amount} pending {asset}",
@@ -195,11 +206,19 @@
   "transaction": {
     "history": {
       "txState": "Pending | {count} confirmation | {count} confirmations",
+      "unconfirmed": "Unconfirmed",
       "received": "Received",
       "sent": "Sent",
       "swapped": "Swapped",
       "mixed": "Sent and received",
       "noChange": "No balance change",
+      "pending": {
+        "received": "Receiving",
+        "sent": "Sending",
+        "swapped": "Swapping",
+        "mixed": "Sending and receiving",
+        "noChange": "No balance change"
+      },
       "empty": "You have no transaction history yet.",
       "nextPage": "Load more transactions",
       "today": "Today",
@@ -255,6 +274,7 @@
       },
       "sendingToScriptHash": "Sending to hidden contract",
       "sendingToExternalAddress": "Sending to another wallet",
+      "donatingToNautilus": "Donating to Nautilus",
       "broadcastError": "Transaction broadcast failed",
       "newToken": "New token",
       "newTokenDesc": "This token will be minted in this transaction.",
@@ -273,6 +293,8 @@
       "reviewTxDesc": "Review the transaction before signing.",
       "buildError": "Transaction build failed",
       "success": "Transaction sent",
+      "donationThanks": "Thanks for supporting Nautilus",
+      "viewInActivity": "View in activity",
       "signError": "Transaction signing failed"
     }
   },
@@ -551,7 +573,8 @@
   "about": {
     "nautilusWallet": "Nautilus Wallet",
     "quote": "Built in secrecy, sourcing parts from unnamed sources. Roams the seas beyond the reach of land-based governments.",
-    "donation": "Support Nautilus Wallet development with a donation."
+    "donation": "Nautilus is free and open source. Donations help keep it sailing.",
+    "donate": "Donate"
   },
   "connector": {
     "notSecure": "Not secure",
@@ -651,14 +674,14 @@
       "failed": "Try again or enter an address, as {service} didn't resolve this name"
     }
   },
-  "walletOptimizer": {
-    "title": "Wallet optimizer",
-    "summary": "Speed up your wallet and avoid demurrage by merging UTxOs.",
+  "walletHealth": {
+    "title": "Wallet health",
+    "summary": "Check your UTxOs and merge them to speed up your wallet and avoid demurrage.",
     "description": "Use this tool to merge your UTxOs, boosting performance and avoiding {demurrage} fee.",
     "demurrage": "demurrage",
     "utxoCount": "UTxO count",
     "oldestUtxo": "Oldest UTxO",
-    "walletHealth": "Wallet health",
+    "status": "Health status",
     "countLimit": "Healthy under {count}",
     "ageLimit": "Healthy under {count} year | Healthy under {count} years",
     "overYears": "Over {count} year | Over {count} years",

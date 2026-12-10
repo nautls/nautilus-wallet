@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { SendIcon } from "@lucide/vue";
+import { HeartIcon } from "@lucide/vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import { useWalletStore } from "@/stores/walletStore";
@@ -8,8 +8,8 @@ import NautilusLogoGlow from "@/components/NautilusLogoGlow.vue";
 import { Button } from "@/components/ui/button";
 import { CopyButton } from "@/components/ui/copy-button";
 import { Link } from "@/components/ui/link";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useFormat } from "@/composables/useFormat";
+import { DONATION_ADDRESS } from "@/constants/ergo";
 import pkg from "../../package.json";
 
 const wallet = useWalletStore();
@@ -22,18 +22,17 @@ const version = `v${pkg.version}-`;
 const gitHash = import.meta.env.GIT_COMMIT_HASH;
 const shortGitHash = gitHash.slice(0, 7);
 const commitUrl = `https://github.com/capt-nemo429/nautilus-wallet/commit/${gitHash}`;
-const donationAddress = "9iPgSVU3yrRnTxtJC6hYA7bS5mMqZtjeJHrT3fNdLV7JZVpY5By";
-const shortDonationAddress = format.string.shorten(donationAddress, 15);
+const shortDonationAddress = format.string.shorten(DONATION_ADDRESS, 15);
 const readonly = computed(() => wallet.type === "readonly");
 
 function goDonate() {
-  router.push({ name: "send-page", query: { recipient: donationAddress } });
+  router.push({ name: "send-page", query: { recipient: DONATION_ADDRESS } });
 }
 </script>
 
 <template>
   <div class="flex grow flex-col gap-5 p-4">
-    <NautilusLogoGlow class="mx-auto shrink-0" />
+    <NautilusLogoGlow class="z-20 mx-auto shrink-0" />
     <div class="text-center">
       <h1 v-once class="m-auto text-2xl">
         <!-- eslint-disable-next-line @intlify/vue-i18n/no-raw-text -->
@@ -57,33 +56,26 @@ function goDonate() {
         {{ t("about.donation") }}
       </p>
 
-      <div data-donation-address>
+      <Button
+        v-if="!readonly"
+        id="donate"
+        variant="outline"
+        class="text-muted-foreground mt-3 mb-1"
+        @click="goDonate()"
+      >
+        <HeartIcon class="text-brass" />
+        {{ t("about.donate") }}
+      </Button>
+
+      <div v-else data-donation-address>
         <CopyButton
-          v-if="readonly"
-          :content="donationAddress"
-          variant="secondary"
+          :content="DONATION_ADDRESS"
+          variant="ghost"
           size="sm"
-          class="gap-1.5 pr-2 pl-3 font-mono text-xs font-normal [&_svg]:size-3.5"
+          class="text-muted-foreground gap-1.5 pr-2 pl-3 font-mono text-xs font-normal [&_svg]:size-3.5"
         >
           {{ shortDonationAddress }}
         </CopyButton>
-        <TooltipProvider v-else :delay-duration="100">
-          <Tooltip>
-            <TooltipTrigger as-child>
-              <Button
-                id="donate"
-                variant="ghost"
-                size="sm"
-                :aria-label="`${t('common.send')} ${donationAddress}`"
-                @click="goDonate()"
-              >
-                {{ shortDonationAddress }}
-                <SendIcon />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>{{ t("common.send") }}</TooltipContent>
-          </Tooltip>
-        </TooltipProvider>
       </div>
     </div>
 

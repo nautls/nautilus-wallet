@@ -52,7 +52,7 @@ useResizeObserver(content, () => {
 </script>
 
 <template>
-  <div :class="cn('json-viewer bg-secondary relative rounded-xl p-4 shadow-sm', props.class)">
+  <div :class="cn('json-viewer bg-secondary relative rounded-xl p-4', props.class)">
     <div ref="container" :class="cn('relative', { 'max-h-40 overflow-hidden': !expanded })">
       <!-- eslint-disable-next-line vue/no-v-html -- highlight.js escapes all token content -->
       <pre ref="content"><code v-html="html" /></pre>

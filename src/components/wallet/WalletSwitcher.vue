@@ -69,7 +69,7 @@ const relayText = computed((): RelayText | undefined => {
         case "too_many_boxes":
           return {
             key: "header.relay.tooManyBoxes",
-            link: { label: t("header.relay.optimizer"), route: "wallet-optimization" }
+            link: { label: t("header.relay.walletHealth"), route: "wallet-health" }
           };
         default:
           return { key: "header.relay.refused" };
@@ -119,7 +119,7 @@ async function loadWallet(walletId: number) {
   setLoading(walletId);
 
   await wallet.load(walletId);
-  goTo("assets");
+  goTo("home");
 
   setLoading(false);
   closePopover();

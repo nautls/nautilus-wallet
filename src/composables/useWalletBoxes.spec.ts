@@ -4,14 +4,14 @@ import { useTxReady, useWalletBoxes } from "./useWalletBoxes";
 
 const mocks = vi.hoisted(() => ({
   store: { follow: vi.fn(), status: "loading" },
-  wallet: { id: 1 }
+  wallet: { id: 1, type: "standard" }
 }));
 vi.mock("@/stores/boxesStore", () => ({ useBoxesStore: () => mocks.store }));
 vi.mock("@/stores/walletStore", () => ({ useWalletStore: () => mocks.wallet }));
 
 beforeEach(() => {
   mocks.store = reactive({ follow: vi.fn(), status: "loading" });
-  mocks.wallet = reactive({ id: 1 });
+  mocks.wallet = reactive({ id: 1, type: "standard" });
 });
 
 describe("useWalletBoxes", () => {
@@ -38,5 +38,11 @@ describe("useTxReady", () => {
     mocks.store.status = "error";
     expect(effectScope().run(() => useTxReady())!.value).toBe(false);
     expect(effectScope().run(() => useTxReady(true))!.value).toBe(true);
+  });
+
+  it("is never ready for a read-only wallet", () => {
+    mocks.store.status = "ready";
+    mocks.wallet.type = "readonly";
+    expect(effectScope().run(() => useTxReady())!.value).toBe(false);
   });
 });

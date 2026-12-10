@@ -10,7 +10,7 @@ const { t } = useI18n();
 const props = defineProps<{ title: string; parent?: { label: string; to: RouteLocationRaw } }>();
 
 const parent = computed(
-  () => props.parent ?? { label: t("header.nav.home"), to: { name: "assets" } }
+  () => props.parent ?? { label: t("header.nav.home"), to: { name: "home" } }
 );
 </script>
 

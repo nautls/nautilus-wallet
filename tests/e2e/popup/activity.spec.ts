@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, fundWallet, test } from "../fixtures/test";
-import { addressOf, RECIPIENT_ADDRESS, WALLET_A, WALLET_B } from "../fixtures/wallets";
+import { addressOf, RECIPIENT_ADDRESS, TEST_TOKEN, WALLET_A, WALLET_B } from "../fixtures/wallets";
 
 /** Opens a listed tx's details, and returns their drawer. */
 async function openDetails(page: Page, txId: string) {
@@ -10,11 +10,11 @@ async function openDetails(page: Page, txId: string) {
   return details;
 }
 
-test.describe("transaction history", () => {
+test.describe("activity", () => {
   test("lists confirmed transactions", async ({ chain, popup }) => {
     await fundWallet(chain, WALLET_A);
     await popup.importWallet(WALLET_A);
-    await popup.navigate("history");
+    await popup.navigate("activity");
 
     const page = popup.page;
     const rows = page.locator("[data-tx-id]");
@@ -39,9 +39,31 @@ test.describe("transaction history", () => {
     await expect(details).toHaveCount(0);
   });
 
+  test.describe("with blacklisted tokens", () => {
+    test.use({ serviceOptions: { blacklist: { nsfw: [], scam: [TEST_TOKEN.tokenId] } } });
+
+    test("flags the transactions that delivered them", async ({ chain, popup }) => {
+      await fundWallet(chain, WALLET_A);
+      await popup.importWallet(WALLET_A);
+      await popup.navigate("activity");
+
+      const page = popup.page;
+      const rows = page.locator("[data-tx-id]");
+      const flagged = rows.filter({ has: page.locator('[data-token-flag="scam"]') });
+      await expect(flagged).toHaveCount(1);
+      await expect(rows.filter({ hasText: "2.5" }).locator("[data-token-flag]")).toHaveCount(0);
+
+      const details = await openDetails(page, (await flagged.getAttribute("data-tx-id"))!);
+      const flag = details.locator('[data-tx-asset] [data-token-flag="scam"]');
+      await expect(flag).toHaveCount(1);
+      await flag.focus();
+      await expect(page.getByRole("tooltip")).toHaveText("Flagged as scam");
+    });
+  });
+
   test("shows an empty state", async ({ popup }) => {
     await popup.importWallet(WALLET_B);
-    await popup.navigate("history");
+    await popup.navigate("activity");
 
     await expect(popup.page.getByText("You have no transaction history yet.")).toBeVisible();
   });
@@ -58,14 +80,20 @@ test.describe("transaction history", () => {
     await page.getByRole("button", { name: "Send", exact: true }).click();
     await page.getByRole("textbox", { name: / password$/ }).fill(WALLET_A.password);
     await page.getByRole("button", { name: "Sign" }).click();
-    await expect(popup.toast("Transaction sent")).toBeVisible();
+    const sentToast = popup.toast("Transaction sent");
+    await expect(sentToast).toBeVisible();
     const [sent] = chain.submitted;
 
-    await popup.navigate("history");
-    await expect(page.locator(`[data-tx-id="${sent.id}"]`)).toContainText("Pending");
+    // the toast leads to the tx's details in activity
+    await sentToast.locator("[data-view-activity]").click();
+    const details = page.locator("[data-tx-details]");
+    await expect(details.locator(`[data-tx-full-id="${sent.id}"]`)).toBeVisible();
+    await expect(details.getByRole("heading", { name: "Sending" })).toBeVisible();
+    const row = page.locator(`[data-tx-id="${sent.id}"]`);
+    await expect(row).toContainText("Unconfirmed");
+    await expect(row).toContainText("Sending");
 
     // replace-by-fee cancellation
-    const details = await openDetails(page, sent.id);
     await expect(details.locator("[data-tx-fee]")).toHaveText("0.0011 ERG");
     await details.getByRole("button", { name: "Cancel transaction" }).click();
     await expect(details).toHaveCount(0);
@@ -95,7 +123,7 @@ test.describe("transaction history", () => {
   }) => {
     await fundWallet(chain, WALLET_A);
     await popup.importWallet(WALLET_A);
-    await popup.navigate("history");
+    await popup.navigate("activity");
     const page = popup.page;
     const rows = page.locator("[data-tx-id]");
     await expect(rows).toHaveCount(2);
@@ -108,7 +136,7 @@ test.describe("transaction history", () => {
     // shown as the history follows the addresses, without leaving the page
     const card = page.locator(`[data-tx-id="${tx.transactionId}"]`);
     await expect(card).toHaveCount(1);
-    await expect(card.getByText("Pending")).toBeVisible();
+    await expect(card.getByText("Unconfirmed")).toBeVisible();
     await expect(card.getByText("3", { exact: true })).toBeVisible();
     await expect(rows).toHaveCount(3);
     const details = await openDetails(page, tx.transactionId);
@@ -128,7 +156,7 @@ test.describe("transaction history", () => {
     }
 
     await popup.importWallet(WALLET_A);
-    await popup.navigate("history");
+    await popup.navigate("activity");
     const page = popup.page;
     const cards = page.locator("[data-tx-id]");
     const more = page.locator("#history-more");
@@ -175,7 +203,7 @@ test.describe("transaction history", () => {
     const [first, second] = chain.submitted;
     expect(second.inputs.some((i) => first.outputs.some((o) => o.boxId === i.boxId))).toBe(true);
 
-    await popup.navigate("history");
+    await popup.navigate("activity");
     const drawer = page.getByRole("dialog").filter({ hasText: "Cancel transaction" });
 
     // the dependent tx sits right above the one it spends from
@@ -211,7 +239,7 @@ test.describe("transaction history", () => {
     await fundWallet(chain, WALLET_A);
     await popup.importWallet(WALLET_A);
     const page = popup.page;
-    await popup.navigate("history");
+    await popup.navigate("activity");
     await expect(page.locator("[data-tx-id]")).toHaveCount(2);
 
     // spends the second address's 2.5 ERG and pays the first 3 ERG: the wallet gains 0.5
@@ -244,7 +272,7 @@ test.describe("transaction history", () => {
     await fundWallet(chain, WALLET_A);
     await popup.importWallet(WALLET_A);
     const page = popup.page;
-    await popup.navigate("history");
+    await popup.navigate("activity");
     const cards = page.locator("[data-tx-id]");
     await expect(cards).toHaveCount(2);
 

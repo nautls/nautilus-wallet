@@ -93,12 +93,12 @@
       "noRelay": "Dereng wonten server relay ingkang dipuntetepaken. Tetepaken ing {link}.",
       "outdated": "Relay ngagem versi {version}, nanging versi Nautilus punika mbetahaken {required} utawi ingkang langkung enggal. Sawetawis fitur saged mboten lumampah. Pilih relay sanès ing {link}.",
       "tooManyBoxes": "Dompet punika gadhah box kathah sanget ngantos relay mboten saged ngetut. Konsolidasi kanthi {link}.",
-      "optimizer": "Optimalisasi Dompet",
+      "walletHealth": "Optimalisasi Dompet",
       "settings": "setelan",
       "refused": "Relay mboten saged ngetut dompet punika. Saldo saged mboten paling anyar."
     },
     "nav": {
-      "history": "Riwayat",
+      "activity": "Riwayat",
       "receive": "Tampa",
       "send": "Kirimke"
     },
@@ -591,14 +591,14 @@
       "failed": "Cobi malih utawi lebetaken alamat, amargi {service} mboten manggihaken alamat kangge nama punika"
     }
   },
-  "walletOptimizer": {
+  "walletHealth": {
     "title": "Optimalisasi Dompet",
     "summary": "Damel dompet panjenengan langkung cepet lan ngindhari demurrage kanthi nggabungaken UTxO.",
     "description": "Gunakaken piranti punika kangge nggabungaken UTxO panjenengan, ningkataken kinerja lan ngindhari biaya {demurrage}.",
     "demurrage": "demurrage",
     "utxoCount": "Cacahipun UTxO",
     "oldestUtxo": "UTxO paling sepuh",
-    "walletHealth": "Kesehatan dompet",
+    "status": "Kesehatan dompet",
     "countLimit": "Sehat ing sangandhapipun {count}",
     "ageLimit": "Sehat ing sangandhapipun {count} taun",
     "overYears": "Langkung saking {count} taun",

@@ -59,6 +59,8 @@ const PRICE_RATES_SERIALIZER = {
     })
 };
 
+export type TokenFlag = keyof ErgoTokenBlacklist;
+
 const BLACKLIST_UPDATE_INTERVAL = 10 * 60 * 1000;
 const BLACKLIST_DEFAULTS = {
   lastUpdated: 0,
@@ -250,6 +252,17 @@ export const useAssetsStore = defineStore("assets", () => {
     scam: privateState.blacklist.scam ?? []
   }));
 
+  const flagged = computed(() => ({
+    scam: new Set(blacklists.value.scam),
+    nsfw: new Set(blacklists.value.nsfw)
+  }));
+
+  /** The published blacklist that flags a token, scam first, whether or not it's enabled. */
+  function flagOf(tokenId: string): TokenFlag | undefined {
+    if (flagged.value.scam.has(tokenId)) return "scam";
+    if (flagged.value.nsfw.has(tokenId)) return "nsfw";
+  }
+
   const ergPrice = computed(() => privateState.prices.ergFiat);
 
   function ergRate(tokenId: string): number {
@@ -384,6 +397,7 @@ export const useAssetsStore = defineStore("assets", () => {
   return {
     blacklist,
     blacklists,
+    flagOf,
     metadata,
     unavailable,
     ergPrice,

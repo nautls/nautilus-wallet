@@ -32,7 +32,7 @@ test.describe("receive", () => {
   test("goes back to the home screen", async ({ popup }) => {
     const page = popup.page;
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Receive");
-    await expect(popup.navLink("assets")).toHaveAttribute("aria-current", "page");
+    await expect(popup.navLink("home")).toHaveAttribute("aria-current", "page");
 
     await page.getByRole("link", { name: "Back to Home" }).click();
     await expect(popup.navLink("receive")).toBeVisible();
@@ -276,7 +276,7 @@ test.describe("receive", () => {
 
   test("hides the balances of addresses", async ({ popup }) => {
     const page = popup.page;
-    await popup.navigate("assets");
+    await popup.navigate("home");
     await popup.toggleBalances();
     await popup.navigate("receive");
 
