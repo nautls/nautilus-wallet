@@ -9,6 +9,7 @@ import {
 } from "@lucide/vue";
 import { useIntervalFn } from "@vueuse/core";
 import { useI18n } from "vue-i18n";
+import { useRoute, useRouter } from "vue-router";
 import { useAppStore } from "@/stores/appStore";
 import { useAssetsStore } from "@/stores/assetsStore";
 import { useChainStore } from "@/stores/chainStore";
@@ -51,6 +52,8 @@ const chain = useChainStore();
 const app = useAppStore();
 const { items, loading, available, failed, end, more, retry, chainedOn } = useTxHistory();
 const { t, d } = useI18n();
+const route = useRoute();
+const router = useRouter();
 
 const now = ref(Date.now());
 useIntervalFn(() => (now.value = Date.now()), 60_000);
@@ -99,6 +102,21 @@ watch(rows, (rows) => {
   if (current) details.value = current;
   else detailsOpen.value = false;
 });
+
+// a just-sent tx is listed only once the relay's mempool has it
+watch(
+  [() => route.query.tx, rows],
+  ([txId, rows]) => {
+    if (typeof txId !== "string") return;
+
+    const linked = rows.find((x) => x.tx.transactionId === txId);
+    if (!linked) return;
+
+    openDetails(linked);
+    router.replace({ query: { ...route.query, tx: undefined } });
+  },
+  { immediate: true }
+);
 
 watch(
   items,

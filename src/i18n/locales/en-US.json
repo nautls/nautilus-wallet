@@ -287,6 +287,7 @@
       "reviewTxDesc": "Review the transaction before signing.",
       "buildError": "Transaction build failed",
       "success": "Transaction sent",
+      "viewInActivity": "View in activity",
       "signError": "Transaction signing failed"
     }
   },

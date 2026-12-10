@@ -58,17 +58,20 @@ test.describe("activity", () => {
     await page.getByRole("button", { name: "Send", exact: true }).click();
     await page.getByRole("textbox", { name: / password$/ }).fill(WALLET_A.password);
     await page.getByRole("button", { name: "Sign" }).click();
-    await expect(popup.toast("Transaction sent")).toBeVisible();
+    const sentToast = popup.toast("Transaction sent");
+    await expect(sentToast).toBeVisible();
     const [sent] = chain.submitted;
 
-    await popup.navigate("activity");
+    // the toast leads to the tx's details in activity
+    await sentToast.locator("[data-view-activity]").click();
+    const details = page.locator("[data-tx-details]");
+    await expect(details.locator(`[data-tx-full-id="${sent.id}"]`)).toBeVisible();
+    await expect(details.getByRole("heading", { name: "Sending" })).toBeVisible();
     const row = page.locator(`[data-tx-id="${sent.id}"]`);
     await expect(row).toContainText("Unconfirmed");
     await expect(row).toContainText("Sending");
 
     // replace-by-fee cancellation
-    const details = await openDetails(page, sent.id);
-    await expect(details.getByRole("heading", { name: "Sending" })).toBeVisible();
     await expect(details.locator("[data-tx-fee]")).toHaveText("0.0011 ERG");
     await details.getByRole("button", { name: "Cancel transaction" }).click();
     await expect(details).toHaveCount(0);

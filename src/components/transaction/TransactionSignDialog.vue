@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { h, ref, watch } from "vue";
 import { EIP12UnsignedTransaction, SignedInput, SignedTransaction } from "@fleet-sdk/common";
-import { ExternalLinkIcon, TriangleAlertIcon } from "@lucide/vue";
+import { HistoryIcon, TriangleAlertIcon } from "@lucide/vue";
 import { useI18n } from "vue-i18n";
-import { useAppStore } from "@/stores/appStore";
+import { useRouter } from "vue-router";
 import {
   Drawer,
   DrawerContent,
@@ -40,7 +40,7 @@ const SUCCESS_TOAST_MS = 3000;
 const props = defineProps<Props>();
 const emit = defineEmits<Emits>();
 
-const app = useAppStore();
+const router = useRouter();
 
 const { toast, dismiss } = useToast();
 const { t } = useI18n();
@@ -88,11 +88,6 @@ async function buildTransaction() {
   }
 }
 
-function openExplorer(txId: string) {
-  const url = new URL(`/transactions/${txId}`, app.settings.explorerUrl).toString();
-  window.open(url, "_blank");
-}
-
 async function onSuccess(signed: SignedTransaction | SignedInput[]) {
   if (Array.isArray(signed)) return;
 
@@ -103,11 +98,13 @@ async function onSuccess(signed: SignedTransaction | SignedInput[]) {
     action: h(
       ToastAction,
       {
-        onClick: () => openExplorer(signed.id),
-        altText: t("common.openInExplorer"),
+        "data-view-activity": "",
+        onClick: () => router.push({ name: "activity", query: { tx: signed.id } }),
+        altText: t("transaction.sign.viewInActivity"),
+        "aria-label": t("transaction.sign.viewInActivity"),
         class: "size-9 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0"
       },
-      { default: () => h(ExternalLinkIcon) }
+      { default: () => h(HistoryIcon) }
     )
   });
 
