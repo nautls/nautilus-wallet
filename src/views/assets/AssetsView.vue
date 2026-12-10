@@ -1,12 +1,6 @@
 <script setup lang="ts">
-import { computed, onScopeDispose, ref, watch } from "vue";
-import {
-  ArrowDownLeftIcon,
-  ArrowUpRightIcon,
-  ClockIcon,
-  SearchCheckIcon,
-  SearchIcon
-} from "@lucide/vue";
+import { computed, nextTick, onScopeDispose, ref, useTemplateRef, watch } from "vue";
+import { ArrowDownLeftIcon, ArrowUpRightIcon, ClockIcon, SearchIcon, XIcon } from "@lucide/vue";
 import { useI18n } from "vue-i18n";
 import { useRoute } from "vue-router";
 import { useAppStore } from "@/stores/appStore";
@@ -67,9 +61,29 @@ const tokens = computed(() =>
   )
 );
 const collectibles = computed(() => filtered(wallet.artworkBalance));
-const normalizedFilter = computed(() =>
-  filter.value !== "" ? filter.value.trim().toLocaleLowerCase() : filter.value
-);
+const normalizedFilter = computed(() => filter.value.trim().toLocaleLowerCase());
+
+const searching = ref(false);
+const searchInput = useTemplateRef<{ $el: HTMLInputElement }>("searchInput");
+const searchButton = useTemplateRef<{ $el: HTMLButtonElement }>("searchButton");
+
+async function openSearch() {
+  searching.value = true;
+  await nextTick();
+  searchInput.value?.$el.focus();
+}
+
+async function closeSearch(restoreFocus = true) {
+  filter.value = "";
+  searching.value = false;
+  if (!restoreFocus) return;
+  await nextTick();
+  searchButton.value?.$el.focus();
+}
+
+function onSearchBlur() {
+  if (normalizedFilter.value === "") closeSearch(false);
+}
 
 // a wallet that has never synced has no balance to show yet, only a placeholder ERG row
 const balancePending = computed(
@@ -218,7 +232,7 @@ watch(
 watch(
   () => wallet.id,
   () => {
-    filter.value = "";
+    closeSearch(false);
     currentTab.value = "tokens";
     hideTotalChange();
   }
@@ -227,8 +241,9 @@ watch(
 function filtered(assets: AssetBalance[]): AssetBalance[] {
   if (normalizedFilter.value === "" || assets.length === 0) return assets;
 
-  return assets.filter((a) =>
-    a.metadata?.name?.toLocaleLowerCase().includes(normalizedFilter.value)
+  const term = normalizedFilter.value;
+  return assets.filter(
+    (a) => a.metadata?.name?.toLocaleLowerCase().includes(term) || a.tokenId.startsWith(term)
   );
 }
 
@@ -363,9 +378,9 @@ function openAssetInfoDialog(tokenId: string) {
 
       <WalletAlerts />
 
-      <Tabs v-model="currentTab" class="w-full" @update:model-value="() => (filter = '')">
-        <div class="flex flex-row">
-          <TabsList>
+      <Tabs v-model="currentTab" class="w-full">
+        <div class="relative flex flex-row items-center">
+          <TabsList :class="{ invisible: searching }" :inert="searching || undefined">
             <TabsTrigger value="tokens">{{ t("asset.tabs.tokens") }}</TabsTrigger>
             <TabsTrigger value="collectibles" :disabled="!containsArtwork">
               {{ t("asset.tabs.collectibles") }}
@@ -374,23 +389,51 @@ function openAssetInfoDialog(tokenId: string) {
 
           <div class="grow"></div>
 
-          <Popover>
-            <PopoverTrigger>
-              <Button variant="ghost" size="icon">
-                <SearchIcon v-if="normalizedFilter === ''" />
-                <SearchCheckIcon v-else />
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent side="left">
-              <Input
-                v-model="filter"
-                :placeholder="t('common.search')"
-                class="w-full"
-                clearable
-                clear-icon
-              />
-            </PopoverContent>
-          </Popover>
+          <Button
+            v-if="!searching"
+            id="asset-search-open"
+            ref="searchButton"
+            variant="ghost"
+            size="icon"
+            :aria-label="t('asset.search.open')"
+            @click="openSearch"
+          >
+            <SearchIcon />
+          </Button>
+          <div
+            v-else
+            class="animate-in fade-in-0 slide-in-from-right-4 absolute inset-0 flex items-center duration-150"
+          >
+            <SearchIcon
+              class="text-muted-foreground pointer-events-none absolute left-3 size-4"
+              aria-hidden="true"
+            />
+            <Input
+              id="asset-search"
+              ref="searchInput"
+              v-model="filter"
+              type="search"
+              autocomplete="off"
+              spellcheck="false"
+              :aria-label="t('asset.search.label')"
+              :placeholder="t('asset.search.placeholder')"
+              class="pr-8 pl-9 [&::-webkit-search-cancel-button]:hidden"
+              @keydown.esc.prevent="closeSearch()"
+              @blur="onSearchBlur"
+            />
+            <Button
+              id="asset-search-close"
+              size="condensed"
+              variant="minimal"
+              type="button"
+              tabindex="-1"
+              class="text-muted-foreground absolute inset-y-0 end-0 flex h-full cursor-default items-center justify-center pr-3 pl-1 [&_svg]:size-4"
+              :aria-label="t('asset.search.close')"
+              @click="closeSearch()"
+            >
+              <XIcon />
+            </Button>
+          </div>
         </div>
 
         <TabsContent value="tokens">

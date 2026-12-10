@@ -133,6 +133,12 @@
     "noConversionRate": "No conversion rate",
     "add": "Add asset",
     "noAssetsFound": "No assets found.",
+    "search": {
+      "open": "Search assets",
+      "label": "Search assets",
+      "placeholder": "Search by name or token ID",
+      "close": "Close search"
+    },
     "pending": {
       "includes": "Includes {amount} pending",
       "includesAsset": "Includes {amount} pending {asset}",

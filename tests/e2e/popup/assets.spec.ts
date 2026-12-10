@@ -57,11 +57,38 @@ test.describe("assets", () => {
     const tokens = page.getByRole("tabpanel").locator("[data-token-list] > *");
     await expect(tokens).toHaveCount(2);
 
-    await page.locator("svg.lucide-search").click();
-    await page.getByPlaceholder("Search").fill("test");
+    await page.locator("#asset-search-open").click();
+    await expect(page.locator("#asset-search")).toBeFocused();
+    await page.locator("#asset-search").fill("test");
 
     await expect(tokens).toHaveCount(1);
     await expect(tokens.first()).toContainText("TestToken");
+  });
+
+  test("filters assets by token ID", async ({ popup }) => {
+    const page = popup.page;
+    const tokens = page.getByRole("tabpanel").locator("[data-token-list] > *");
+
+    await page.locator("#asset-search-open").click();
+    await page.locator("#asset-search").fill(TEST_TOKEN.tokenId.slice(0, 8));
+
+    await expect(tokens).toHaveCount(1);
+    await expect(tokens.first()).toContainText("TestToken");
+  });
+
+  test("clears the search on escape", async ({ popup }) => {
+    const page = popup.page;
+    const tokens = page.getByRole("tabpanel").locator("[data-token-list] > *");
+
+    await page.locator("#asset-search-open").click();
+    await page.locator("#asset-search").fill("test");
+    await expect(tokens).toHaveCount(1);
+
+    await page.keyboard.press("Escape");
+
+    await expect(page.locator("#asset-search")).toHaveCount(0);
+    await expect(page.locator("#asset-search-open")).toBeFocused();
+    await expect(tokens).toHaveCount(2);
   });
 
   test("shows token details", async ({ popup }) => {

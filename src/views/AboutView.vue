@@ -33,7 +33,7 @@ function goDonate() {
 
 <template>
   <div class="flex grow flex-col gap-5 p-4">
-    <NautilusLogoGlow class="mx-auto shrink-0" />
+    <NautilusLogoGlow class="z-20 mx-auto shrink-0" />
     <div class="text-center">
       <h1 v-once class="m-auto text-2xl">
         <!-- eslint-disable-next-line @intlify/vue-i18n/no-raw-text -->
