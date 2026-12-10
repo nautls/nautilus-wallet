@@ -98,7 +98,7 @@
       "refused": "中继无法跟踪此钱包。余额可能不是最新的。"
     },
     "nav": {
-      "history": "历史",
+      "activity": "历史",
       "receive": "接收",
       "send": "发送"
     },

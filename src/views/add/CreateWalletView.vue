@@ -206,7 +206,7 @@ async function create(needsBackup: boolean) {
     });
 
     await wallet.load(walletId, { syncInBackground: false });
-    router.push({ name: "assets" });
+    router.push({ name: "home" });
   } catch (e) {
     if (e instanceof PasswordError) {
       await passwordForm.rejectPassword();

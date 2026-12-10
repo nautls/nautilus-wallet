@@ -121,7 +121,7 @@ test.describe("settings", () => {
       await expect(page.getByRole("button", { name: "eur" })).toBeVisible();
 
       // 12.5 ERG at 1.5 EUR
-      await popup.navigate("assets");
+      await popup.navigate("home");
       await expect(page.getByRole("heading", { name: /€\s?18\.75/ })).toBeVisible();
     });
 
@@ -903,7 +903,7 @@ test.describe("settings", () => {
         await resyncWallet(page);
         await expect(popup.toast("Wallet re-synced")).toBeVisible();
 
-        await popup.navigate("assets");
+        await popup.navigate("home");
         await expect(page.getByRole("heading", { name: /\$\s?25\.00/ })).toBeVisible();
         await expect(tokens).toHaveCount(2);
         await expect(tokens.nth(1)).toContainText("TestToken");
@@ -923,7 +923,7 @@ test.describe("settings", () => {
         await expect(popup.toast("Wallet re-synced")).toBeVisible();
 
         // 13.5 ERG at 2 USD
-        await popup.navigate("assets");
+        await popup.navigate("home");
         await expect(page.getByRole("heading", { name: /\$\s?27\.00/ })).toBeVisible();
 
         // the next unused address is derived
@@ -995,7 +995,7 @@ test.describe("settings", () => {
         await button.click();
         await expect(popup.toast("Wallet re-synced")).toBeVisible();
 
-        await popup.navigate("assets");
+        await popup.navigate("home");
         await expect(page.getByRole("heading", { name: /\$\s?25\.00/ })).toBeVisible();
       });
     });

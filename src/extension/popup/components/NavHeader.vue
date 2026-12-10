@@ -9,7 +9,7 @@ const { t } = useI18n();
 
 const navItems = computed(() => [
   { to: "/", icon: HouseIcon, label: t("header.nav.home") },
-  { to: "/history", icon: HistoryIcon, label: t("header.nav.history") }
+  { to: "/activity", icon: HistoryIcon, label: t("header.nav.activity") }
 ]);
 
 const activeIndex = computed(() =>

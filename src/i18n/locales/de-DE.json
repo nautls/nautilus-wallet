@@ -98,7 +98,7 @@
       "refused": "Das Relay kann dieser Wallet nicht folgen. Guthaben sind möglicherweise nicht aktuell."
     },
     "nav": {
-      "history": "Verlauf",
+      "activity": "Verlauf",
       "receive": "Empfangen",
       "send": "Senden"
     },

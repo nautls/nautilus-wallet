@@ -1,7 +1,7 @@
 import { expect, fundWallet, test } from "../fixtures/test";
 import { addressOf, TEST_NFT, TEST_TOKEN, WALLET_A, WALLET_B, xpubOf } from "../fixtures/wallets";
 
-test.describe("assets", () => {
+test.describe("home", () => {
   test.beforeEach(async ({ chain, popup }) => {
     await fundWallet(chain, WALLET_A);
     await popup.importWallet(WALLET_A);
@@ -432,7 +432,7 @@ test.describe("assets alerts", () => {
       "data-health",
       "error"
     );
-    await popup.navigate("assets");
+    await popup.navigate("home");
 
     await expect(page.getByText("Your wallet is fragmented")).toBeVisible();
   });
@@ -452,7 +452,7 @@ test.describe("token blacklists", () => {
     // disabling the scam list shows the token again
     await popup.menu("Settings");
     await popup.page.locator("#scam-blacklist").click();
-    await popup.navigate("assets");
+    await popup.navigate("home");
     await expect(tokens).toHaveCount(2);
     await expect(tokens.nth(1)).toContainText("TestToken");
   });

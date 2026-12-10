@@ -98,7 +98,7 @@
       "refused": "Relay tidak dapat mengikuti dompet ini. Saldo mungkin tidak terbaru."
     },
     "nav": {
-      "history": "Riwayat",
+      "activity": "Riwayat",
       "receive": "Terima",
       "send": "Kirim"
     },

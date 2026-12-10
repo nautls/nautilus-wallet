@@ -10,11 +10,11 @@ async function openDetails(page: Page, txId: string) {
   return details;
 }
 
-test.describe("transaction history", () => {
+test.describe("activity", () => {
   test("lists confirmed transactions", async ({ chain, popup }) => {
     await fundWallet(chain, WALLET_A);
     await popup.importWallet(WALLET_A);
-    await popup.navigate("history");
+    await popup.navigate("activity");
 
     const page = popup.page;
     const rows = page.locator("[data-tx-id]");
@@ -41,7 +41,7 @@ test.describe("transaction history", () => {
 
   test("shows an empty state", async ({ popup }) => {
     await popup.importWallet(WALLET_B);
-    await popup.navigate("history");
+    await popup.navigate("activity");
 
     await expect(popup.page.getByText("You have no transaction history yet.")).toBeVisible();
   });
@@ -61,7 +61,7 @@ test.describe("transaction history", () => {
     await expect(popup.toast("Transaction sent")).toBeVisible();
     const [sent] = chain.submitted;
 
-    await popup.navigate("history");
+    await popup.navigate("activity");
     await expect(page.locator(`[data-tx-id="${sent.id}"]`)).toContainText("Pending");
 
     // replace-by-fee cancellation
@@ -95,7 +95,7 @@ test.describe("transaction history", () => {
   }) => {
     await fundWallet(chain, WALLET_A);
     await popup.importWallet(WALLET_A);
-    await popup.navigate("history");
+    await popup.navigate("activity");
     const page = popup.page;
     const rows = page.locator("[data-tx-id]");
     await expect(rows).toHaveCount(2);
@@ -128,7 +128,7 @@ test.describe("transaction history", () => {
     }
 
     await popup.importWallet(WALLET_A);
-    await popup.navigate("history");
+    await popup.navigate("activity");
     const page = popup.page;
     const cards = page.locator("[data-tx-id]");
     const more = page.locator("#history-more");
@@ -175,7 +175,7 @@ test.describe("transaction history", () => {
     const [first, second] = chain.submitted;
     expect(second.inputs.some((i) => first.outputs.some((o) => o.boxId === i.boxId))).toBe(true);
 
-    await popup.navigate("history");
+    await popup.navigate("activity");
     const drawer = page.getByRole("dialog").filter({ hasText: "Cancel transaction" });
 
     // the dependent tx sits right above the one it spends from
@@ -211,7 +211,7 @@ test.describe("transaction history", () => {
     await fundWallet(chain, WALLET_A);
     await popup.importWallet(WALLET_A);
     const page = popup.page;
-    await popup.navigate("history");
+    await popup.navigate("activity");
     await expect(page.locator("[data-tx-id]")).toHaveCount(2);
 
     // spends the second address's 2.5 ERG and pays the first 3 ERG: the wallet gains 0.5
@@ -244,7 +244,7 @@ test.describe("transaction history", () => {
     await fundWallet(chain, WALLET_A);
     await popup.importWallet(WALLET_A);
     const page = popup.page;
-    await popup.navigate("history");
+    await popup.navigate("activity");
     const cards = page.locator("[data-tx-id]");
     await expect(cards).toHaveCount(2);
 

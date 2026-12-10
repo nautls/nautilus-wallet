@@ -119,7 +119,7 @@ async function loadWallet(walletId: number) {
   setLoading(walletId);
 
   await wallet.load(walletId);
-  goTo("assets");
+  goTo("home");
 
   setLoading(false);
   closePopover();

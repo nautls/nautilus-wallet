@@ -192,7 +192,7 @@ export const useWalletStore = defineStore("wallet", () => {
       const wallet = appStore.wallets[0];
       if (wallet) {
         load(wallet.id);
-        router.push({ name: "assets" });
+        router.push({ name: "home" });
       } else {
         appStore.settings.lastOpenedWalletId = 0;
         router.push({ name: "add-wallet" });

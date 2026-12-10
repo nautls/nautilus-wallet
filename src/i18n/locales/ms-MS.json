@@ -98,7 +98,7 @@
       "refused": "Relay tidak dapat mengikuti dompet ini. Baki mungkin tidak terkini."
     },
     "nav": {
-      "history": "Sejarah",
+      "activity": "Sejarah",
       "receive": "Terima",
       "send": "Hantar"
     },

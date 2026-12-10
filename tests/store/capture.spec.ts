@@ -209,7 +209,7 @@ for (const scheme of ["dark", "light"] as const) {
       await popup.walletSwitcher.click({ force: true });
       await expect(page.getByRole("option")).toHaveCount(0);
 
-      await popup.navigate("history");
+      await popup.navigate("activity");
       await shot(page, `${scheme}-history`);
 
       await popup.navigate("receive");

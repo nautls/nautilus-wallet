@@ -101,7 +101,7 @@
     },
     "nav": {
       "home": "Home",
-      "history": "Activity",
+      "activity": "Activity",
       "receive": "Receive",
       "send": "Send",
       "swap": "Swap"
