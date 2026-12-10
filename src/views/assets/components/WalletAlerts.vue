@@ -39,7 +39,7 @@ const backupAlertVariant = computed(() =>
   !isUsed.value ? "default" : isRecent.value ? "destructive-outline" : "destructive"
 );
 
-const goToOptimizer = () => router.push({ name: "wallet-optimization" });
+const goToWalletHealth = () => router.push({ name: "wallet-health" });
 
 watch(
   [() => wallet.id, () => wallet.loading, () => wallet.syncing, () => wallet.synced],
@@ -123,7 +123,7 @@ function openUrl(url: string) {
       <Button size="sm" variant="ghost" @click="() => openUrl(STORAGE_RENT_URL)"
         >{{ t("common.learnMore") }}<ExternalLinkIcon
       /></Button>
-      <Button size="sm" @click="goToOptimizer">{{ t("common.consolidate") }}</Button>
+      <Button size="sm" @click="goToWalletHealth">{{ t("common.consolidate") }}</Button>
     </div>
   </Alert>
 
@@ -135,7 +135,7 @@ function openUrl(url: string) {
     </AlertDescription>
 
     <div class="col-start-2 mt-3 flex flex-wrap justify-end gap-2">
-      <Button size="sm" @click="goToOptimizer">{{ t("common.optimize") }}</Button>
+      <Button size="sm" @click="goToWalletHealth">{{ t("common.optimize") }}</Button>
     </div>
   </Alert>
 </template>

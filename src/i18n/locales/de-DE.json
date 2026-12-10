@@ -93,7 +93,7 @@
       "noRelay": "Es ist kein Relay-Server festgelegt. Leg einen in den {link} fest.",
       "outdated": "Das Relay verwendet Version {version}, diese Version von Nautilus benötigt aber {required} oder neuer. Einige Funktionen funktionieren möglicherweise nicht. Wähle in den {link} ein anderes Relay.",
       "tooManyBoxes": "Diese Wallet hat zu viele Boxen, als dass das Relay ihr folgen könnte. Konsolidiere sie mit dem {link}.",
-      "optimizer": "Wallet-Optimierer",
+      "walletHealth": "Wallet-Optimierer",
       "settings": "Einstellungen",
       "refused": "Das Relay kann dieser Wallet nicht folgen. Guthaben sind möglicherweise nicht aktuell."
     },
@@ -591,14 +591,14 @@
       "failed": "Versuche es erneut oder gib eine Adresse ein, da {service} diesen Namen nicht aufgelöst hat"
     }
   },
-  "walletOptimizer": {
+  "walletHealth": {
     "title": "Wallet-Optimierer",
     "summary": "Beschleunige deine Wallet und vermeide Demurrage, indem du UTxOs zusammenführst.",
     "description": "Nutze dieses Tool, um deine UTxOs zusammenzuführen, die Leistung zu steigern und die {demurrage}-Gebühr zu vermeiden.",
     "demurrage": "Demurrage",
     "utxoCount": "UTxO-Anzahl",
     "oldestUtxo": "Ältester UTxO",
-    "walletHealth": "Wallet-Gesundheit",
+    "status": "Wallet-Gesundheit",
     "countLimit": "Gesund unter {count}",
     "ageLimit": "Gesund unter {count} Jahr | Gesund unter {count} Jahren",
     "overYears": "Über {count} Jahr | Über {count} Jahre",

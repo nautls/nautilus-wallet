@@ -186,15 +186,13 @@ const { r$ } = useRegle(
 
         <div class="col-span-2 grid grid-cols-subgrid items-start">
           <Label class="flex flex-col items-start gap-1">
-            {{ t("walletOptimizer.title") }}
+            {{ t("walletHealth.title") }}
             <span class="text-muted-foreground text-xs font-normal hyphens-auto">
-              {{ t("walletOptimizer.summary") }}
+              {{ t("walletHealth.summary") }}
             </span>
           </Label>
           <Button id="optimize-wallet-button" variant="outline" class="w-full" as-child>
-            <router-link :to="{ name: 'wallet-optimization' }">{{
-              t("common.optimize")
-            }}</router-link>
+            <router-link :to="{ name: 'wallet-health' }">{{ t("common.optimize") }}</router-link>
           </Button>
         </div>
 

@@ -79,10 +79,10 @@ const routes: Array<RouteRecordRaw> = [
     component: () => import("@/views/settings/SettingsView.vue")
   },
   {
-    path: "/settings/optimize",
-    name: "wallet-optimization",
+    path: "/settings/health",
+    name: "wallet-health",
     meta: { slidesOver: "wallet-settings" },
-    component: () => import("@/views/settings/wallet-optimization/WalletOptimizationView.vue")
+    component: () => import("@/views/settings/wallet-health/WalletHealthView.vue")
   }
 ];
 

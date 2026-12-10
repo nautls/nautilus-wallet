@@ -839,7 +839,7 @@ test.describe("settings", () => {
       });
     });
 
-    test.describe("wallet optimizer", () => {
+    test.describe("wallet health", () => {
       test.beforeEach(async ({ popup }) => {
         await popup.goto("/settings");
         await popup.page.getByRole("tab", { name: "Wallet" }).click();
@@ -848,7 +848,7 @@ test.describe("settings", () => {
 
       test("shows wallet health metrics", async ({ popup }) => {
         const page = popup.page;
-        await expect(page).toHaveURL(/#\/settings\/optimize$/);
+        await expect(page).toHaveURL(/#\/settings\/health$/);
 
         await expect(page.getByText("UTxO count")).toBeVisible();
         await expect(page.getByText("Oldest UTxO")).toBeVisible();

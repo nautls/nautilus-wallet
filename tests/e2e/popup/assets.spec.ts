@@ -318,7 +318,7 @@ test.describe("pending balance", () => {
 });
 
 test.describe("assets alerts", () => {
-  test("warns about demurrage and links to the wallet optimizer", async ({ chain, popup }) => {
+  test("warns about demurrage and links to wallet health", async ({ chain, popup }) => {
     chain.fund(await addressOf(WALLET_A, 0), {
       nanoErgs: 1_000_000_000n,
       creationHeight: chain.height - 800_000 // older than 3 years
@@ -327,7 +327,7 @@ test.describe("assets alerts", () => {
 
     await expect(popup.page.getByText("You may soon incur demurrage")).toBeVisible();
     await popup.page.getByRole("button", { name: "Consolidate" }).click();
-    await expect(popup.page).toHaveURL(/#\/settings\/optimize$/);
+    await expect(popup.page).toHaveURL(/#\/settings\/health$/);
   });
 
   test("warns again after switching back to the wallet", async ({ chain, popup }) => {
@@ -394,7 +394,7 @@ test.describe("assets alerts", () => {
     expect(transforms).toEqual([]);
   });
 
-  test("lets a read-only wallet open the optimizer without signing", async ({ chain, popup }) => {
+  test("lets a read-only wallet open wallet health without signing", async ({ chain, popup }) => {
     chain.fund(await addressOf(WALLET_A, 0), {
       nanoErgs: 1_000_000_000n,
       creationHeight: chain.height - 800_000
@@ -403,7 +403,7 @@ test.describe("assets alerts", () => {
 
     await expect(popup.page.getByText("You may soon incur demurrage")).toBeVisible();
     await popup.page.getByRole("button", { name: "Consolidate" }).click();
-    await expect(popup.page).toHaveURL(/#\/settings\/optimize$/);
+    await expect(popup.page).toHaveURL(/#\/settings\/health$/);
     await expect(popup.page.locator("[data-tx-action]")).toBeDisabled();
   });
 
@@ -414,7 +414,7 @@ test.describe("assets alerts", () => {
 
     await expect(popup.page.getByText("Your wallet is fragmented")).toBeVisible();
     await popup.page.getByRole("button", { name: "Optimize" }).click();
-    await expect(popup.page).toHaveURL(/#\/settings\/optimize$/);
+    await expect(popup.page).toHaveURL(/#\/settings\/health$/);
   });
 
   test("warns about fragmentation once the relay refuses the wallet's boxes", async ({
