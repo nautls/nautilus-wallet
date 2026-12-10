@@ -1,6 +1,7 @@
 {
   "common": {
     "cancel": "Cancel",
+    "undo": "Undo",
     "backTo": "Back to {page}",
     "search": "Search",
     "copy": "Copy",
@@ -217,6 +218,7 @@
       "recipientN": "Recipient {n}",
       "addRecipient": "Add recipient",
       "removeRecipient": "Remove recipient",
+      "recipientRemoved": "{name} removed",
       "assets": "Assets",
       "addAllAssets": "Add all assets",
       "addAllAssetsDesc": "Add all assets to the sending list.",
@@ -226,14 +228,14 @@
       "adjustFee": "Adjust fee",
       "emptyAddressError": "Enter a recipient address",
       "noSelectedAssetsError": "Select at least one asset",
-      "burnRow": "Tokens to burn",
+      "burnRow": "Token burn",
       "scamTokens": "Add all scam tokens",
       "scamTokensDesc": "You don't hold any blacklisted scam tokens. | Add the blacklisted scam token you hold. | Add the {count} blacklisted scam tokens you hold.",
       "nsfwTokens": "Add all NSFW tokens",
       "nsfwTokensDesc": "You don't hold any blacklisted NSFW tokens. | Add the blacklisted NSFW token you hold. | Add the {count} blacklisted NSFW tokens you hold.",
       "noSelectedTokensToBurnError": "Select at least one token to burn",
       "burn": "Burn",
-      "removeBurnRow": "Remove tokens to burn"
+      "removeBurnRow": "Remove token burn"
     },
     "sign": {
       "sendingToYourAddress": "Moving to your address",

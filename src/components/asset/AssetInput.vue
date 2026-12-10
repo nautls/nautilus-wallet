@@ -65,6 +65,8 @@ let fiatPrecision = MIN_FIAT_PRECISION;
 const emit = defineEmits(["remove", "update:modelValue"]);
 
 const inputEl = useTemplateRef("value-input");
+
+defineExpose({ focus: () => inputEl.value?.focus() });
 const inputId = useId();
 const maskOpt = reactive<MaskOptions>({ numeralDecimalScale: basePrecision });
 
@@ -83,6 +85,7 @@ const isHovered = ref(false);
 const isDenom = ref(false);
 
 onMounted(() => {
+  if (props.modelValue) return syncFromModel(props.modelValue);
   if (props.asset.metadata?.decimals || !props.asset.balance.eq(1)) return;
   internalValue.value = props.asset.balance;
 });
@@ -201,15 +204,17 @@ watch(internalValue, (newVal) => {
 
 watch(
   () => props.modelValue,
-  (newVal) => {
-    if (!newVal) {
-      if (internalValue.value) internalValue.value = null;
-      return;
-    }
-    if (baseValue.value.eq(newVal)) return;
-    internalValue.value = convert(newVal, "auto");
-  }
+  (newVal) => syncFromModel(newVal)
 );
+
+function syncFromModel(value?: BigNumber) {
+  if (!value) {
+    if (internalValue.value) internalValue.value = null;
+    return;
+  }
+  if (baseValue.value.eq(value)) return;
+  internalValue.value = convert(value, "auto");
+}
 
 function toggleDenominating() {
   const currentValue = internalValue.value;

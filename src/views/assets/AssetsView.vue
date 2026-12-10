@@ -7,7 +7,6 @@ import {
   SearchCheckIcon,
   SearchIcon
 } from "@lucide/vue";
-import { useMediaQuery } from "@vueuse/core";
 import { useI18n } from "vue-i18n";
 import { useRoute } from "vue-router";
 import { useAppStore } from "@/stores/appStore";
@@ -25,6 +24,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { BigNumber, bn } from "@/common/bigNumber";
 import { cn, isErg } from "@/common/utils";
 import { BalanceDirection, useBalanceChanges } from "@/composables/useBalanceChanges";
+import { useCollapseTransition } from "@/composables/useCollapseTransition";
 import { useFormat } from "@/composables/useFormat";
 import { useProgrammaticDialog } from "@/composables/useProgrammaticDialog";
 import { ERG_TOKEN_ID } from "@/constants/ergo";
@@ -43,11 +43,6 @@ const animateLists = !route.meta.slidBack;
 
 const LOADER_DELAY_MS = 300;
 const BALANCE_DELTA_MS = 4000;
-const ROW_ENTER: KeyframeAnimationOptions = {
-  duration: 220,
-  easing: "cubic-bezier(0.16, 1, 0.3, 1)"
-};
-const ROW_LEAVE: KeyframeAnimationOptions = { duration: 280, easing: "ease-in-out" };
 
 const actions = computed(() =>
   [
@@ -159,66 +154,17 @@ function hideTotalChange() {
 
 onScopeDispose(() => clearTimeout(totalDeltaTimer));
 
-const reducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
-
-function rowFrames(row: HTMLElement) {
-  const style = getComputedStyle(row);
-  return {
-    open: {
-      height: `${row.offsetHeight}px`,
-      paddingTop: style.paddingTop,
-      paddingBottom: style.paddingBottom
-    },
-    closed: { height: "0px", paddingTop: "0px", paddingBottom: "0px" }
-  };
-}
-
-function animateRow(
-  row: HTMLElement,
-  keyframes: Keyframe[],
-  options: KeyframeAnimationOptions,
-  done: () => void
-) {
-  row.style.overflow = "hidden";
-  const animation = row.animate(keyframes, options);
-  animation.onfinish = animation.oncancel = () => {
-    row.style.overflow = "";
-    done();
-  };
-}
+const collapse = useCollapseTransition();
 
 // rows also come and go when filtering or switching wallets, which must stay instant
 function onRowEnter(el: Element, done: () => void) {
-  const row = el as HTMLElement;
-  if (reducedMotion.value || !balanceChanges.isNew(row.dataset.tokenId!)) return done();
-
-  const { open, closed } = rowFrames(row);
-  animateRow(
-    row,
-    [
-      { ...closed, opacity: 0 },
-      { ...open, opacity: 1 }
-    ],
-    ROW_ENTER,
-    done
-  );
+  if (!balanceChanges.isNew((el as HTMLElement).dataset.tokenId!)) return done();
+  collapse.enter(el, done);
 }
 
 function onRowLeave(el: Element, done: () => void) {
-  const row = el as HTMLElement;
-  if (reducedMotion.value || !balanceChanges.isRemoved(row.dataset.tokenId!)) return done();
-
-  const { open, closed } = rowFrames(row);
-  animateRow(
-    row,
-    [
-      { ...open, opacity: 1 },
-      { ...open, opacity: 0, offset: 0.4 },
-      { ...closed, opacity: 0 }
-    ],
-    ROW_LEAVE,
-    done
-  );
+  if (!balanceChanges.isRemoved((el as HTMLElement).dataset.tokenId!)) return done();
+  collapse.leave(el, done);
 }
 
 // tokens without a rate aren't in the total, so neither is their pending part

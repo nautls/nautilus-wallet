@@ -26,6 +26,8 @@ async function addToken(page: Page, index: number) {
   await box.getByRole("combobox").filter({ hasText: "Add asset" }).click();
   await page.getByRole("option", { name: /TestToken/ }).click();
   await expect(box.getByText("TestToken", { exact: true })).toBeVisible();
+  // the added asset's amount is ready to type in
+  await expect(box.getByPlaceholder("0").last()).toBeFocused();
 }
 
 function reviewDrawer(page: Page) {
@@ -194,13 +196,36 @@ test.describe("send", () => {
     expect(payment?.assets).toHaveLength(0);
   });
 
+  test("restores a removed recipient", async ({ popup }) => {
+    const page = popup.page;
+    await fillSendForm(popup, RECIPIENT_ADDRESS, "1.5");
+    await page.locator("#add-recipient").click();
+
+    // a blank recipient goes without an undo
+    await recipientBox(page, 1).getByRole("button", { name: "Remove recipient" }).click();
+    await expect(page.locator("[data-recipient]")).toHaveCount(1);
+    await expect(page.locator("#undo-remove-recipient")).toHaveCount(0);
+
+    await page.locator("#add-recipient").click();
+    await recipientBox(page, 0).getByRole("button", { name: "Remove recipient" }).click();
+    await expect(popup.toast("Recipient 1 removed")).toBeVisible();
+    await expect(page.locator("[data-recipient]")).toHaveCount(1);
+
+    await page.locator("#undo-remove-recipient").click();
+    await expect(popup.toast("Recipient 1 removed")).toBeHidden();
+    await expect(page.locator("[data-recipient]")).toHaveCount(2);
+    await expect(page.locator("#recipient-0")).toHaveValue(RECIPIENT_ADDRESS);
+    await expect(recipientBox(page, 0).getByPlaceholder("0").first()).toHaveValue("1.5");
+  });
+
   test("sends to multiple recipients", async ({ popup, chain }) => {
     const page = popup.page;
     const secondRecipient = await addressOf(WALLET_B, 0);
     await fillSendForm(popup, RECIPIENT_ADDRESS, "1.5");
 
     await page.locator("#add-recipient").click();
-    await expect(page.locator("#recipient-1")).toBeFocused();
+    await expect(page.locator("#recipient-1")).toBeInViewport();
+    await expect(page.locator("#add-recipient")).toBeFocused();
     await page.locator("#recipient-1").fill(secondRecipient);
     await recipientBox(page, 1).getByPlaceholder("0").first().fill("2");
     await addToken(page, 1);
@@ -418,6 +443,22 @@ test.describe("send", () => {
       await expect(page.locator("#recipient-0")).toHaveValue("");
     });
 
+    test("swaps a lone burn row back for a recipient", async ({ popup }) => {
+      const page = popup.page;
+      await page.locator("#add-burn").click();
+      await assetPicker(page).click();
+      await page.getByRole("option", { name: /TestToken/ }).click();
+      await expect(burnRow(page).getByPlaceholder("0")).toBeFocused();
+
+      await page.locator("[data-remove-burn]").click();
+      await expect(burnRow(page)).toHaveCount(0);
+      await expect(page.locator("#recipient-0")).toBeVisible();
+
+      await page.locator("#undo-remove-recipient").click();
+      await expect(burnRow(page).getByText("TestToken", { exact: true })).toBeVisible();
+      await expect(page.locator("[data-recipient]")).toHaveCount(0);
+    });
+
     test("sends and burns in the same transaction", async ({ popup, chain }) => {
       const page = popup.page;
       await fillSendForm(popup, RECIPIENT_ADDRESS, "1.5");
@@ -430,7 +471,7 @@ test.describe("send", () => {
 
       // a new recipient goes before the burn row
       await page.locator("#add-recipient").click();
-      await expect(page.locator("#recipient-1")).toBeFocused();
+      await expect(page.locator("#recipient-1")).toBeVisible();
       await expect(page.locator("[data-recipient], [data-burn]").last()).toHaveAttribute(
         "data-burn"
       );

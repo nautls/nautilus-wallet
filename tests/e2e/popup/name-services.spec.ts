@@ -289,7 +289,7 @@ test.describe("name services", () => {
     await page.locator("#recipient-0").fill("bob.erg");
     await page.locator("#add-recipient").click();
     await expect(page.locator("[data-resolving-name]")).toBeVisible();
-    await expect(page.locator("#recipient-1")).toBeFocused();
+    await expect(page.locator("#recipient-1")).toBeVisible();
     answer();
   });
 

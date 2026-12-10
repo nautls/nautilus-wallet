@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import SubpageHeader from "@/components/SubpageHeader.vue";
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
+import { computed, h, nextTick, onMounted, onUnmounted, ref, useTemplateRef, watch } from "vue";
 import { isEmpty } from "@fleet-sdk/common";
 import { mergeRegles, useRegle } from "@regle/core";
 import { required, withMessage } from "@regle/rules";
@@ -26,11 +26,10 @@ import {
   TxActionButton
 } from "@/components/transaction";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { CommandItem, CommandSeparator } from "@/components/ui/command";
 import { Form, FormField } from "@/components/ui/form";
-import { Label } from "@/components/ui/label";
 import ScrollArea from "@/components/ui/scroll-area/ScrollArea.vue";
+import { ToastAction, useToast } from "@/components/ui/toast";
 import { validateAddress } from "@/chains/ergo/addresses";
 import type { NameResolution } from "@/chains/ergo/services/nameService";
 import {
@@ -42,6 +41,7 @@ import {
 import { BigNumber, bn, decimalize } from "@/common/bigNumber";
 import { isErg } from "@/common/utils";
 import { useTxReady } from "@/composables/useWalletBoxes";
+import { useCollapseTransition } from "@/composables/useCollapseTransition";
 import { useProgrammaticDialog } from "@/composables/useProgrammaticDialog";
 import { useCollectChildValidations } from "@/composables/useValidationScope";
 import { ERG_DECIMALS, ERG_TOKEN_ID, MIN_BOX_VALUE, SAFE_MIN_FEE_VALUE } from "@/constants/ergo";
@@ -50,6 +50,7 @@ import { FeeSettings } from "@/types/internal";
 type Recipient = TxRecipient & { id: number; resolution?: NameResolution };
 type AddressInputInstance = { resolve(): Promise<void> };
 type AssetSelectInstance = { close(): void; clearSearch(): void };
+type AssetInputInstance = { focus(): void };
 type BlacklistName = "scam" | "nsfw";
 
 const BLACKLISTS: BlacklistName[] = ["scam", "nsfw"];
@@ -66,15 +67,24 @@ const route = useRoute();
 const { t } = useI18n();
 const { open: openTransactionSignDialog } = useProgrammaticDialog(TransactionSignDialog);
 const txReady = useTxReady();
+const { toast } = useToast();
+const collapse = useCollapseTransition();
 
 const addressInputs = new Map<number, AddressInputInstance>();
 const assetSelectors = new Map<number, AssetSelectInstance>();
+const assetInputs = new Map<string, AssetInputInstance>();
 const recipients = ref<Recipient[]>([]);
 const fee = ref<FeeSettings>({ tokenId: ERG_TOKEN_ID, value: INITIAL_FEE_VAL });
 let nextRecipientId = 0;
 /** While set, recipients can't be edited, so the names being resolved are the ones sent to. */
 const submitting = ref(false);
 let unmounted = false;
+/** Off while the form fills in or resets, which the user didn't do row by row. */
+let animateRows = false;
+let dismissUndo: (() => void) | undefined;
+/** The restored row about to enter, which scrolls to its top instead of to the add buttons. */
+let restoredId: number | undefined;
+const actionsRow = useTemplateRef<HTMLElement>("actions");
 
 const { r$ } = useRegle(
   { recipients },
@@ -98,11 +108,16 @@ const { r$ } = useRegle(
 const { r$: children$ } = useCollectChildValidations();
 const form$ = mergeRegles({ r$, children$ });
 
-onUnmounted(() => (unmounted = true));
+onUnmounted(() => {
+  unmounted = true;
+  dismissUndo?.();
+});
 
-onMounted(() => {
+onMounted(async () => {
   const address = typeof route.query.recipient === "string" ? route.query.recipient : "";
   recipients.value.push(createRecipient(address));
+  await nextTick();
+  animateRows = true;
 });
 
 const selectedTotals = computed(() => {
@@ -204,33 +219,126 @@ function createRecipient(address = ""): Recipient {
   return recipient;
 }
 
-async function addRecipient() {
-  const recipient = createRecipient();
-  // the burn row stays last
-  const burnIndex = recipients.value.findIndex((r) => r.burn);
-  recipients.value.splice(burnIndex === -1 ? recipients.value.length : burnIndex, 0, recipient);
-
-  await nextTick();
-  document.getElementById(`recipient-${addressRecipients.value.length - 1}`)?.focus();
+function addRecipient() {
+  insertRecipient(createRecipient());
 }
 
-function addBurnRow() {
-  const burn: Recipient = { id: nextRecipientId++, address: "", assets: [], burn: true };
+/** Inserts at `at`, or last, but always before the burn row, which stays last. */
+function insertRecipient(recipient: Recipient, at = Infinity) {
+  const burnIndex = recipients.value.findIndex((r) => r.burn);
+  const end = burnIndex === -1 ? recipients.value.length : burnIndex;
+  recipients.value.splice(Math.min(at, end), 0, recipient);
+}
+
+function addBurnRow(
+  burn: Recipient = { id: nextRecipientId++, address: "", assets: [], burn: true }
+) {
+  removePristineLoneRecipient();
+  recipients.value.push(burn);
+}
+
+/** A burn row takes the place of a lone recipient nothing was entered in. */
+function removePristineLoneRecipient() {
   const [only, ...others] = recipients.value;
-  if (only && isEmpty(others) && isPristine(only)) {
+  if (only && !only.burn && isEmpty(others) && isPristine(only)) {
     removeRecipient(only.id);
   }
-
-  recipients.value.push(burn);
 }
 
 function isPristine(recipient: Recipient): boolean {
   return !recipient.address && recipient.assets.every((a) => !a.amount || a.amount.isZero());
 }
 
+/** A lone recipient goes without, its address field being labeled as the recipient. */
+function hasHeader(recipient: Recipient): boolean {
+  return !!recipient.burn || recipients.value.length > 1;
+}
+
+function headerOf(recipient: Recipient): string {
+  if (recipient.burn) return t("transaction.send.burnRow");
+  return addressRecipients.value.length > 1
+    ? t("transaction.send.recipientN", { n: addressIndexOf(recipient) + 1 })
+    : t("transaction.send.recipient");
+}
+
 /** Position among the recipients with an address, which number them and their fields. */
 function addressIndexOf(recipient: Recipient): number {
   return addressRecipients.value.indexOf(recipient);
+}
+
+/** Removes a recipient from its header, with an undo when it held anything the user entered. */
+function discardRecipient(recipient: Recipient) {
+  const index = recipients.value.indexOf(recipient);
+  const label = headerOf(recipient);
+  removeRecipient(recipient.id);
+  // removing a lone burn row leaves a recipient to fill in
+  if (recipients.value.length === 0) recipients.value.push(createRecipient());
+
+  // a selected token counts even without an amount, unlike the ERG every recipient starts with
+  const entered = !isPristine(recipient) || recipient.assets.some((a) => !isErg(a.asset.tokenId));
+  if (!entered) return;
+
+  dismissUndo = toast({
+    title: t("transaction.send.recipientRemoved", { name: label }),
+    action: h(
+      ToastAction,
+      {
+        id: "undo-remove-recipient",
+        altText: t("common.undo"),
+        onClick: () => restoreRecipient(recipient, index)
+      },
+      () => t("common.undo")
+    )
+  }).dismiss;
+}
+
+function restoreRecipient(recipient: Recipient, index: number) {
+  if (unmounted || recipients.value.includes(recipient)) return;
+  // a new burn row may have been added meanwhile
+  if (recipient.burn && burnRow.value) return;
+
+  restoredId = recipient.id;
+  if (recipient.burn) addBurnRow(recipient);
+  else insertRecipient(recipient, index);
+}
+
+function onRowEnter(el: Element, done: () => void) {
+  const row = el as HTMLElement;
+  const id = Number(row.dataset.row);
+  const restored = id === restoredId;
+  if (restored) restoredId = undefined;
+  if (!animateRows) return done();
+
+  // a restored row comes to the top; the last row brings the add buttons below it along
+  const target = !restored && recipients.value.at(-1)?.id === id ? actionsRow.value : row;
+  const reveal = () =>
+    target?.scrollIntoView(
+      restored
+        ? { behavior: collapse.reducedMotion.value ? "auto" : "smooth", block: "start" }
+        : { block: "nearest" }
+    );
+
+  // the room to scroll into only exists as the row grows: a restored row's top stays put, so
+  // scrolling now and again at the end does; the buttons move with it, so they're followed
+  let growing = !restored;
+  const follow = () => {
+    if (!growing) return;
+    reveal();
+    requestAnimationFrame(follow);
+  };
+  if (restored) reveal();
+  else requestAnimationFrame(follow);
+
+  collapse.enter(el, () => {
+    growing = false;
+    done();
+    reveal();
+  });
+}
+
+function onRowLeave(el: Element, done: () => void) {
+  if (!animateRows) return done();
+  collapse.leave(el, done);
 }
 
 function removeRecipient(id: number) {
@@ -265,14 +373,12 @@ const blacklisted = computed(() => {
 });
 
 /** Adds every given token to the burn row, at their full available balances. */
-async function addBlacklisted(recipient: Recipient, added: AssetBalance[]) {
+function addBlacklisted(recipient: Recipient, added: AssetBalance[]) {
   const selector = assetSelectors.get(recipient.id);
   selector?.close();
   selector?.clearSearch();
   recipient.assets.push(...added.map((asset) => ({ asset })));
 
-  // amount inputs only pick model changes up once they are mounted
-  await nextTick();
   for (const item of recipient.assets) {
     if (added.some((asset) => asset.tokenId === item.asset.tokenId)) {
       const reserved = getReserveAmountFor(recipient, item.asset.tokenId);
@@ -350,10 +456,13 @@ async function sendTransaction() {
         fee: fee.value,
         walletType: wallet.type
       }),
-    onSuccess: () => {
+    onSuccess: async () => {
+      animateRows = false;
       assetSelectors.clear();
       recipients.value = [createRecipient()];
       form$.$reset();
+      await nextTick();
+      animateRows = true;
     }
   });
 }
@@ -378,16 +487,13 @@ function setErgAsSelected(recipient: Recipient): void {
   }
 }
 
-function add(recipient: Recipient, asset: AssetBalance) {
-  if (recipient.burn) {
-    recipient.assets.push({ asset });
-    return;
-  }
-
-  removeDisposableSelections(recipient);
+async function add(recipient: Recipient, asset: AssetBalance) {
+  if (!recipient.burn) removeDisposableSelections(recipient);
   recipient.assets.push({ asset });
+  if (!recipient.burn && isFeeInErg.value) setMinBoxValue(recipient);
 
-  if (isFeeInErg.value) setMinBoxValue(recipient);
+  await nextTick();
+  assetInputs.get(assetInputKey(recipient, asset.tokenId))?.focus();
 }
 
 function addAll(recipient: Recipient) {
@@ -429,14 +535,13 @@ function removeDisposableSelections(recipient: Recipient) {
   }
 }
 
-function setAddressInput(id: number, el: unknown) {
-  if (el) addressInputs.set(id, el as AddressInputInstance);
-  else addressInputs.delete(id);
+function assetInputKey(recipient: Recipient, tokenId: string): string {
+  return `${recipient.id}:${tokenId}`;
 }
 
-function setAssetSelector(id: number, el: unknown) {
-  if (el) assetSelectors.set(id, el as AssetSelectInstance);
-  else assetSelectors.delete(id);
+function setRef<K, T>(refs: Map<K, T>, key: K, el: unknown) {
+  if (el) refs.set(key, el as T);
+  else refs.delete(key);
 }
 
 function isFeeAsset(tokenId: string): boolean {
@@ -447,55 +552,48 @@ function isFeeAsset(tokenId: string): boolean {
 <template>
   <SubpageHeader :title="t('header.nav.send')" />
   <ScrollArea type="scroll" class="grow">
-    <Form class="space-y-4 p-4" @submit="sendTransaction">
-      <Card
-        v-for="(recipient, index) in recipients"
-        :key="recipient.id"
-        :data-recipient="recipient.burn ? undefined : addressIndexOf(recipient)"
-        :data-burn="recipient.burn ? '' : undefined"
-        class="px-4"
-      >
-        <div v-if="recipient.burn" class="flex h-5 items-center justify-between">
-          <Label class="gap-1.5"
-            ><FlameIcon class="size-4" />{{ t("transaction.send.burnRow") }}</Label
+    <Form class="flex flex-col px-4 pb-4" @submit="sendTransaction">
+      <TransitionGroup :css="false" @enter="onRowEnter" @leave="onRowLeave">
+        <section
+          v-for="(recipient, index) in recipients"
+          :key="recipient.id"
+          :data-row="recipient.id"
+          :data-recipient="recipient.burn ? undefined : addressIndexOf(recipient)"
+          :data-burn="recipient.burn ? '' : undefined"
+          class="mb-4 flex flex-col gap-4"
+          :class="{ 'pt-4': !hasHeader(recipient) }"
+        >
+          <div
+            v-if="hasHeader(recipient)"
+            class="text-muted-foreground -mb-2 flex items-center gap-2 pt-4 pb-1 text-xs font-medium"
           >
-          <Button
-            v-if="recipients.length > 1"
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            class="text-muted-foreground hover:text-foreground -mr-1"
-            data-remove-burn
-            :aria-label="t('transaction.send.removeBurnRow')"
-            @click="removeRecipient(recipient.id)"
-          >
-            <XIcon />
-          </Button>
-        </div>
-
-        <template v-else>
-          <div v-if="recipients.length > 1" class="flex h-5 items-center justify-between">
-            <Label>{{
-              addressRecipients.length > 1
-                ? t("transaction.send.recipientN", { n: addressIndexOf(recipient) + 1 })
-                : t("transaction.send.recipient")
-            }}</Label>
+            <h2 class="min-w-0 grow truncate">
+              <FlameIcon v-if="recipient.burn" class="mr-1 inline size-3.5 align-[-3px]" />
+              {{ headerOf(recipient) }}
+            </h2>
+            <!-- pulled into the text's line box, so it doesn't change the header's height -->
             <Button
               type="button"
               variant="ghost"
               size="icon-xs"
-              class="text-muted-foreground hover:text-foreground -mr-1"
-              :data-remove-recipient="addressIndexOf(recipient)"
-              :aria-label="t('transaction.send.removeRecipient')"
-              @click="removeRecipient(recipient.id)"
+              class="hover:text-foreground -my-1 -mr-1 shrink-0"
+              :data-remove-recipient="recipient.burn ? undefined : addressIndexOf(recipient)"
+              :data-remove-burn="recipient.burn ? '' : undefined"
+              :aria-label="
+                recipient.burn
+                  ? t('transaction.send.removeBurnRow')
+                  : t('transaction.send.removeRecipient')
+              "
+              @click="discardRecipient(recipient)"
             >
               <XIcon />
             </Button>
           </div>
 
           <AddressInput
+            v-if="!recipient.burn"
             :id="`recipient-${addressIndexOf(recipient)}`"
-            :ref="(el) => setAddressInput(recipient.id, el)"
+            :ref="(el) => setRef(addressInputs, recipient.id, el)"
             v-model="recipient.address"
             v-model:resolution="recipient.resolution"
             :label="
@@ -503,71 +601,72 @@ function isFeeAsset(tokenId: string): boolean {
             "
             :readonly="submitting"
           />
-        </template>
 
-        <FormField v-if="!recipient.burn || recipient.assets.length">
-          <div class="grid gap-4">
-            <AssetInput
-              v-for="item in recipient.assets"
-              :key="item.asset.tokenId"
-              v-model="item.amount"
-              :asset="item.asset"
-              :reserved-amount="getReserveAmountFor(recipient, item.asset.tokenId)"
-              :min-amount="isErg(item.asset.tokenId) ? MIN_BOX_VAL : undefined"
-              :disposable="!isErg(item.asset.tokenId) || !isFeeInErg"
-              @remove="removeAsset(recipient, item.asset.tokenId)"
-            />
-          </div>
-        </FormField>
+          <FormField v-if="!recipient.burn || recipient.assets.length">
+            <div class="grid gap-4">
+              <AssetInput
+                v-for="item in recipient.assets"
+                :key="item.asset.tokenId"
+                :ref="(el) => setRef(assetInputs, assetInputKey(recipient, item.asset.tokenId), el)"
+                v-model="item.amount"
+                :asset="item.asset"
+                :reserved-amount="getReserveAmountFor(recipient, item.asset.tokenId)"
+                :min-amount="isErg(item.asset.tokenId) ? MIN_BOX_VAL : undefined"
+                :disposable="!isErg(item.asset.tokenId) || !isFeeInErg"
+                @remove="removeAsset(recipient, item.asset.tokenId)"
+              />
+            </div>
+          </FormField>
 
-        <FormField :validation="r$.recipients.$each[index]?.assets">
-          <AssetSelect
-            :ref="(el) => setAssetSelector(recipient.id, el)"
-            :assets="availableFor(recipient)"
-            @select="(asset) => add(recipient, asset)"
-          >
-            <template v-if="recipient.burn" #commands>
-              <CommandSeparator v-if="availableFor(recipient).length" class="my-1" />
-              <CommandItem
-                v-for="entry in blacklisted"
-                :key="entry.list"
-                :value="t(`transaction.send.${entry.list}Tokens`)"
-                :disabled="entry.tokens.length === 0"
-                class="gap-2 py-2"
-                @select.prevent="addBlacklisted(recipient, entry.tokens)"
-              >
-                <component :is="BLACKLIST_ICONS[entry.list]" class="size-6 shrink-0" />
-                <div class="flex flex-col items-start justify-center text-xs font-bold">
-                  {{ t(`transaction.send.${entry.list}Tokens`) }}
-                  <div class="text-muted-foreground font-normal">
-                    {{
-                      t(
-                        `transaction.send.${entry.list}TokensDesc`,
-                        { count: entry.tokens.length },
-                        entry.tokens.length
-                      )
-                    }}
+          <FormField :validation="r$.recipients.$each[index]?.assets">
+            <AssetSelect
+              :ref="(el) => setRef(assetSelectors, recipient.id, el)"
+              :assets="availableFor(recipient)"
+              @select="(asset) => add(recipient, asset)"
+            >
+              <template v-if="recipient.burn" #commands>
+                <CommandSeparator v-if="availableFor(recipient).length" class="my-1" />
+                <CommandItem
+                  v-for="entry in blacklisted"
+                  :key="entry.list"
+                  :value="t(`transaction.send.${entry.list}Tokens`)"
+                  :disabled="entry.tokens.length === 0"
+                  class="gap-2 py-2"
+                  @select.prevent="addBlacklisted(recipient, entry.tokens)"
+                >
+                  <component :is="BLACKLIST_ICONS[entry.list]" class="size-6 shrink-0" />
+                  <div class="flex flex-col items-start justify-center text-xs font-bold">
+                    {{ t(`transaction.send.${entry.list}Tokens`) }}
+                    <div class="text-muted-foreground font-normal">
+                      {{
+                        t(
+                          `transaction.send.${entry.list}TokensDesc`,
+                          { count: entry.tokens.length },
+                          entry.tokens.length
+                        )
+                      }}
+                    </div>
                   </div>
-                </div>
-              </CommandItem>
-            </template>
-            <template v-else-if="availableFor(recipient).length" #commands>
-              <CommandSeparator class="my-1" />
-              <CommandItem value="Add all" class="gap-2 py-2" @select.prevent="addAll(recipient)">
-                <CheckCheckIcon class="size-6 shrink-0" />
-                <div class="flex flex-col items-start justify-center text-xs font-bold">
-                  {{ t("transaction.send.addAllAssets") }}
-                  <div class="text-muted-foreground font-normal">
-                    {{ t("transaction.send.addAllAssetsDesc") }}
+                </CommandItem>
+              </template>
+              <template v-else-if="availableFor(recipient).length" #commands>
+                <CommandSeparator class="my-1" />
+                <CommandItem value="Add all" class="gap-2 py-2" @select.prevent="addAll(recipient)">
+                  <CheckCheckIcon class="size-6 shrink-0" />
+                  <div class="flex flex-col items-start justify-center text-xs font-bold">
+                    {{ t("transaction.send.addAllAssets") }}
+                    <div class="text-muted-foreground font-normal">
+                      {{ t("transaction.send.addAllAssetsDesc") }}
+                    </div>
                   </div>
-                </div>
-              </CommandItem>
-            </template>
-          </AssetSelect>
-        </FormField>
-      </Card>
+                </CommandItem>
+              </template>
+            </AssetSelect>
+          </FormField>
+        </section>
+      </TransitionGroup>
 
-      <div class="flex gap-2">
+      <div ref="actions" class="mt-4 flex scroll-mb-4 gap-2">
         <Button
           id="add-recipient"
           type="button"
@@ -585,8 +684,8 @@ function isFeeAsset(tokenId: string): boolean {
           type="button"
           variant="dashed"
           size="lg"
-          class="shrink-0 rounded-lg"
-          @click="addBurnRow"
+          class="hover:border-destructive/40 hover:bg-destructive/10 hover:text-destructive dark:hover:bg-destructive/15 [&_svg]:text-destructive/70 shrink-0 rounded-lg"
+          @click="addBurnRow()"
         >
           <FlameIcon />
           {{ t("transaction.send.burn") }}
