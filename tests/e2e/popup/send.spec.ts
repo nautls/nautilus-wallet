@@ -182,7 +182,7 @@ test.describe("send", () => {
 
     // a removed asset no longer blocks sending
     await tokenAmount.hover();
-    await page.getByRole("button", { name: "Remove" }).click();
+    await page.locator("[data-remove-asset]").click();
     await expect(amounts).toHaveCount(1);
     await expect(maxAmountError).toHaveCount(0);
 

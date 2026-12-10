@@ -10,7 +10,7 @@ import {
   watch
 } from "vue";
 import { required, withMessage } from "@regle/rules";
-import { ArrowDownUpIcon, ArrowUpLeftIcon, TrashIcon } from "@lucide/vue";
+import { ArrowDownUpIcon, ArrowUpLeftIcon, XIcon } from "@lucide/vue";
 import { useI18n } from "vue-i18n";
 import { useAppStore } from "@/stores/appStore";
 import { useAssetsStore } from "@/stores/assetsStore";
@@ -81,7 +81,6 @@ const assets = useAssetsStore();
 const format = useFormat();
 const { t } = useI18n();
 
-const isHovered = ref(false);
 const isDenom = ref(false);
 
 onMounted(() => {
@@ -230,11 +229,6 @@ function toggleDenominating() {
     : convert(currentValue, isDenom.value ? "denom" : "base");
 }
 
-function setHover(val: boolean) {
-  if (val === isHovered.value) return;
-  isHovered.value = val;
-}
-
 function setMaxValue() {
   internalValue.value = available.value;
 }
@@ -252,28 +246,7 @@ function tokenRate(tokenId: string): number {
 
 <template>
   <FormField :validation="props.validate ? r$ : undefined">
-    <InputBox
-      :label="props.label"
-      :for="inputId"
-      :class="props.class"
-      @click.stop
-      @mouseover="setHover(true)"
-      @mouseout="setHover(false)"
-    >
-      <Button
-        v-if="disposable && !props.disabled"
-        v-show="isHovered"
-        type="button"
-        tabindex="-1"
-        size="icon"
-        variant="outline"
-        class="bg-background ring-input absolute -top-2 -right-2 size-6 cursor-pointer rounded-full border-0 ring-1"
-        :aria-label="t('common.remove')"
-        @click.prevent.stop="emit('remove')"
-      >
-        <TrashIcon class="m-auto size-4 p-0.5" />
-      </Button>
-
+    <InputBox :label="props.label" :for="inputId" :class="props.class" @click.stop>
       <div class="flex flex-row gap-2 text-sm">
         <input
           :id="inputId"
@@ -358,6 +331,17 @@ function tokenRate(tokenId: string): number {
           >
         </template>
       </div>
+
+      <button
+        v-if="disposable && !props.disabled"
+        type="button"
+        data-remove-asset
+        class="bg-background border-input text-muted-foreground hover:text-destructive hover:border-destructive/50 focus-visible:ring-ring/50 invisible absolute -top-2.5 -right-2.5 z-10 flex size-5 cursor-pointer items-center justify-center rounded-full border opacity-0 shadow-xs transition-[opacity,visibility,color,border-color] outline-none group-focus-within/input-box:visible group-focus-within/input-box:opacity-100 group-hover/input-box:visible group-hover/input-box:opacity-100 focus-visible:ring-3 motion-reduce:transition-none pointer-coarse:visible pointer-coarse:opacity-100"
+        :aria-label="t('common.remove')"
+        @click.prevent.stop="emit('remove')"
+      >
+        <XIcon class="size-3" stroke-width="2.5" />
+      </button>
     </InputBox>
   </FormField>
 </template>
