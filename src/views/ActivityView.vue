@@ -149,9 +149,13 @@ function groupOf({ timestamp }: TransactionSummary): { key: string; label: strin
   };
 }
 
+function kindLabel({ tx, kind }: Row): string {
+  return t(`transaction.history.${tx.height === undefined ? "pending." : ""}${kind}`);
+}
+
 /** Only what the group's label leaves out. */
 function timeLabel({ timestamp }: TransactionSummary): string {
-  if (!timestamp) return t("transaction.history.txState", 0);
+  if (!timestamp) return t("transaction.history.unconfirmed");
 
   const date = new Date(timestamp);
   switch (datePeriod(date, new Date(today.value))) {
@@ -247,7 +251,7 @@ function cancelTransaction(tx: TransactionSummary) {
                   </span>
 
                   <span class="flex shrink-0 flex-col gap-0.5">
-                    <span>{{ t(`transaction.history.${item.kind}`) }}</span>
+                    <span>{{ kindLabel(item) }}</span>
                     <span
                       class="text-xs"
                       :class="

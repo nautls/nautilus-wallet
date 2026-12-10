@@ -67,9 +67,15 @@ function focusContent(event: Event) {
   <Drawer v-model:open="opened">
     <DrawerContent data-tx-details @open-auto-focus="focusContent">
       <DrawerHeader>
-        <DrawerTitle>{{ t(`transaction.history.${kind}`) }}</DrawerTitle>
+        <DrawerTitle>{{
+          t(`transaction.history.${confirmations ? "" : "pending."}${kind}`)
+        }}</DrawerTitle>
         <DrawerDescription>
-          {{ tx.timestamp ? d(tx.timestamp, { dateStyle: "long", timeStyle: "short" }) : status }}
+          {{
+            tx.timestamp
+              ? d(tx.timestamp, { dateStyle: "long", timeStyle: "short" })
+              : t("transaction.history.unconfirmed")
+          }}
         </DrawerDescription>
       </DrawerHeader>
 

@@ -62,10 +62,13 @@ test.describe("activity", () => {
     const [sent] = chain.submitted;
 
     await popup.navigate("activity");
-    await expect(page.locator(`[data-tx-id="${sent.id}"]`)).toContainText("Pending");
+    const row = page.locator(`[data-tx-id="${sent.id}"]`);
+    await expect(row).toContainText("Unconfirmed");
+    await expect(row).toContainText("Sending");
 
     // replace-by-fee cancellation
     const details = await openDetails(page, sent.id);
+    await expect(details.getByRole("heading", { name: "Sending" })).toBeVisible();
     await expect(details.locator("[data-tx-fee]")).toHaveText("0.0011 ERG");
     await details.getByRole("button", { name: "Cancel transaction" }).click();
     await expect(details).toHaveCount(0);
@@ -108,7 +111,7 @@ test.describe("activity", () => {
     // shown as the history follows the addresses, without leaving the page
     const card = page.locator(`[data-tx-id="${tx.transactionId}"]`);
     await expect(card).toHaveCount(1);
-    await expect(card.getByText("Pending")).toBeVisible();
+    await expect(card.getByText("Unconfirmed")).toBeVisible();
     await expect(card.getByText("3", { exact: true })).toBeVisible();
     await expect(rows).toHaveCount(3);
     const details = await openDetails(page, tx.transactionId);

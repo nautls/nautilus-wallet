@@ -201,11 +201,19 @@
   "transaction": {
     "history": {
       "txState": "Pending | {count} confirmation | {count} confirmations",
+      "unconfirmed": "Unconfirmed",
       "received": "Received",
       "sent": "Sent",
       "swapped": "Swapped",
       "mixed": "Sent and received",
       "noChange": "No balance change",
+      "pending": {
+        "received": "Receiving",
+        "sent": "Sending",
+        "swapped": "Swapping",
+        "mixed": "Sending and receiving",
+        "noChange": "No balance change"
+      },
       "empty": "You have no transaction history yet.",
       "nextPage": "Load more transactions",
       "today": "Today",
