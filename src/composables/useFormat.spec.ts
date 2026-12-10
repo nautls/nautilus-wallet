@@ -5,7 +5,7 @@ import { useFormat } from "./useFormat";
 let locale = "en-US";
 vi.mock("@/i18n", () => ({ getLocale: () => locale }));
 
-const { number } = useFormat();
+const { number, asset } = useFormat();
 const NNBSP = " ";
 const NBSP = " ";
 
@@ -88,5 +88,36 @@ describe("currency formatting", () => {
     expect(inLocale("de-DE", () => number.currency(bn(1_250_000), "eur", 2))).toBe(
       `1,25${NBSP}Mio.${NBSP}€`
     );
+  });
+});
+
+describe("asset names", () => {
+  const named = (name: string) => asset.name({ tokenId: "a".repeat(64), metadata: { name } }, 40);
+
+  it("masks host names so they can't be followed", () => {
+    expect(named("GoToScamSite.com")).toBe("Go•••.com");
+    expect(named("Claim at https://www.free-erg.io now")).toBe("Claim at fr•••.io now");
+    expect(named("airdrop.ergo-rewards.net")).toBe("ai•••.net");
+    expect(named("x.com")).toBe("x•••.com");
+  });
+
+  it("leaves names that only look like hosts alone", () => {
+    for (const name of [
+      "SigUSD",
+      "v1.0",
+      "1.5x Long",
+      "e.g. Token",
+      "Dr. Who",
+      "Token.V2",
+      "nemo.erg"
+    ]) {
+      expect(named(name)).toBe(name);
+    }
+  });
+
+  it("redacts before shortening, so truncation can't keep the host", () => {
+    const name = asset.name({ tokenId: "b", metadata: { name: "Visit VeryLongScam.com" } }, 12);
+    expect(name).not.toMatch(/LongScam/);
+    expect(name.length).toBeLessThanOrEqual(12);
   });
 });

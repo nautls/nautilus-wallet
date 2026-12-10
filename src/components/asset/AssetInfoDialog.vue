@@ -177,11 +177,11 @@ defineExpose({ open: openDialog, close: closeDialog });
         />
 
         <DrawerTitle>
-          <div class="xs:m-auto w-fit max-w-[280px] truncate leading-tight">
-            {{ asset?.name ?? asset?.id }}
+          <div class="xs:m-auto w-fit max-w-70 truncate leading-tight">
+            {{ asset?.name ? format.asset.redactHosts(asset.name) : asset?.id }}
           </div>
         </DrawerTitle>
-        <DrawerDescription class="max-w-[360px]">
+        <DrawerDescription class="max-w-90">
           <ScrollArea v-if="description.title" type="hover">
             <div class="max-h-16" :class="{ 'break-all': !description.title?.includes(' ') }">
               {{ description.title }}

@@ -4,20 +4,13 @@ import { computed, h, nextTick, onMounted, onUnmounted, ref, useTemplateRef, wat
 import { isEmpty } from "@fleet-sdk/common";
 import { mergeRegles, useRegle } from "@regle/core";
 import { required, withMessage } from "@regle/rules";
-import {
-  CheckCheckIcon,
-  EyeOffIcon,
-  FlameIcon,
-  ShieldAlertIcon,
-  UserPlusIcon,
-  XIcon
-} from "@lucide/vue";
+import { CheckCheckIcon, FlameIcon, UserPlusIcon, XIcon } from "@lucide/vue";
 import { useI18n } from "vue-i18n";
 import { useRoute } from "vue-router";
 import { useAppStore } from "@/stores/appStore";
 import { useAssetsStore } from "@/stores/assetsStore";
 import { AssetBalance, useWalletStore } from "@/stores/walletStore";
-import { AssetInput, AssetSelect } from "@/components/asset";
+import { AssetInput, AssetSelect, TOKEN_FLAG_ICONS } from "@/components/asset";
 import ActionFooter from "@/components/ActionFooter.vue";
 import { AddressInput } from "@/components/address";
 import {
@@ -55,7 +48,6 @@ type AssetInputInstance = { focus(): void };
 type BlacklistName = "scam" | "nsfw";
 
 const BLACKLISTS: BlacklistName[] = ["scam", "nsfw"];
-const BLACKLIST_ICONS = { scam: ShieldAlertIcon, nsfw: EyeOffIcon };
 
 const INITIAL_FEE_VAL = decimalize(bn(SAFE_MIN_FEE_VALUE), ERG_DECIMALS);
 const MIN_BOX_VAL = decimalize(bn(MIN_BOX_VALUE), ERG_DECIMALS);
@@ -643,7 +635,7 @@ function isFeeAsset(tokenId: string): boolean {
                   class="gap-2 py-2"
                   @select.prevent="addBlacklisted(recipient, entry.tokens)"
                 >
-                  <component :is="BLACKLIST_ICONS[entry.list]" class="size-6 shrink-0" />
+                  <component :is="TOKEN_FLAG_ICONS[entry.list]" class="size-6 shrink-0" />
                   <div class="flex flex-col items-start justify-center text-xs font-bold">
                     {{ t(`transaction.send.${entry.list}Tokens`) }}
                     <div class="text-muted-foreground font-normal">

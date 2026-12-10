@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, fundWallet, test } from "../fixtures/test";
-import { addressOf, RECIPIENT_ADDRESS, WALLET_A, WALLET_B } from "../fixtures/wallets";
+import { addressOf, RECIPIENT_ADDRESS, TEST_TOKEN, WALLET_A, WALLET_B } from "../fixtures/wallets";
 
 /** Opens a listed tx's details, and returns their drawer. */
 async function openDetails(page: Page, txId: string) {
@@ -37,6 +37,28 @@ test.describe("activity", () => {
 
     await details.locator("[data-close-details]").click();
     await expect(details).toHaveCount(0);
+  });
+
+  test.describe("with blacklisted tokens", () => {
+    test.use({ serviceOptions: { blacklist: { nsfw: [], scam: [TEST_TOKEN.tokenId] } } });
+
+    test("flags the transactions that delivered them", async ({ chain, popup }) => {
+      await fundWallet(chain, WALLET_A);
+      await popup.importWallet(WALLET_A);
+      await popup.navigate("activity");
+
+      const page = popup.page;
+      const rows = page.locator("[data-tx-id]");
+      const flagged = rows.filter({ has: page.locator('[data-token-flag="scam"]') });
+      await expect(flagged).toHaveCount(1);
+      await expect(rows.filter({ hasText: "2.5" }).locator("[data-token-flag]")).toHaveCount(0);
+
+      const details = await openDetails(page, (await flagged.getAttribute("data-tx-id"))!);
+      const flag = details.locator('[data-tx-asset] [data-token-flag="scam"]');
+      await expect(flag).toHaveCount(1);
+      await flag.focus();
+      await expect(page.getByRole("tooltip")).toHaveText("Flagged as scam");
+    });
   });
 
   test("shows an empty state", async ({ popup }) => {

@@ -17,6 +17,17 @@ const NUMBER_PART_TYPES = new Set<Intl.NumberFormatPartTypes>([
   "fraction"
 ]);
 
+/**
+ * A host name inside free text, with an optional scheme and `www.`: scam tokens name themselves
+ * after the site they lure to. The TLD must be letters only, so versions like `v1.0` don't match.
+ */
+const HOST_PATTERN =
+  /(?<![\p{L}\p{N}-])(?:https?:\/\/)?(?:www\.)?((?:[\p{L}\p{N}-]+\.)+)(\p{L}{2,})(?![\p{L}\p{N}-])/giu;
+/** Ergo name-service suffixes, which no browser resolves, so name NFTs keep their names. */
+const UNRESOLVABLE_TLDS = new Set(["erg", "ergo"]);
+const HOST_KEPT_CHARS = 2;
+const REDACTED = "•••";
+
 const formatters = new Map<string, Intl.NumberFormat>();
 
 /** Reads the locale on every call so templates and computeds re-run when it changes. */
@@ -134,9 +145,16 @@ const STRING_FORMATTERS = {
 const ASSET_FORMATTERS = {
   name(val?: AssetInfo, maxLen = 20): string {
     if (!val) return "";
-    return STRING_FORMATTERS.shorten(
-      val.metadata?.name || val.tokenId,
-      val.metadata?.name ? maxLen : Math.floor(maxLen / 2)
+    if (!val.metadata?.name) return STRING_FORMATTERS.shorten(val.tokenId, Math.floor(maxLen / 2));
+    return STRING_FORMATTERS.shorten(ASSET_FORMATTERS.redactHosts(val.metadata.name), maxLen);
+  },
+  /** Masks host names so a token's name can't be read off, typed or clicked as a link. */
+  redactHosts(name: string): string {
+    if (!name.includes(".")) return name;
+    return name.replace(HOST_PATTERN, (host: string, labels: string, tld: string) =>
+      UNRESOLVABLE_TLDS.has(tld.toLowerCase())
+        ? host
+        : `${labels.slice(0, HOST_KEPT_CHARS).replace(".", "")}${REDACTED}.${tld}`
     );
   },
   id(tokenId: string, maxLen = 7): string {

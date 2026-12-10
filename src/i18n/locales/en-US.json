@@ -125,6 +125,10 @@
   "asset": {
     "actions": "Wallet actions",
     "newFeature": "New",
+    "flagged": {
+      "scam": "Flagged as scam",
+      "nsfw": "Flagged as NSFW"
+    },
     "totalBalance": "Wallet balance",
     "totalBalanceNoRate": "Wallet balance in ERG, {currency} rate unavailable",
     "balanceHidden": "Balance hidden",

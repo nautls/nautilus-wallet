@@ -13,7 +13,7 @@ import { useRoute, useRouter } from "vue-router";
 import { useAppStore } from "@/stores/appStore";
 import { useAssetsStore } from "@/stores/assetsStore";
 import { useChainStore } from "@/stores/chainStore";
-import { AssetIcon, AssetIconStack, SwapIcon } from "@/components/asset";
+import { AssetIcon, AssetIconStack, SwapIcon, TokenFlagBadge } from "@/components/asset";
 import HiddenAmount from "@/components/HiddenAmount.vue";
 import {
   SignedAmount,
@@ -135,6 +135,9 @@ function row(tx: TransactionSummary) {
   return {
     ...summary,
     tx,
+    othersFlag: summary.others.some((x) => x.flag === "scam")
+      ? "scam"
+      : summary.others.find((x) => x.flag)?.flag,
     changes: summary.main ? [summary.main, ...changes.filter((x) => x !== summary.main)] : changes
   };
 }
@@ -142,7 +145,8 @@ function row(tx: TransactionSummary) {
 function change(tokenId: string, rawAmount: bigint) {
   const metadata = assets.metadata.get(tokenId);
   const amount = dbn(rawAmount, metadata?.decimals);
-  return { tokenId, metadata, amount, value: amount.abs().times(assets.ergRate(tokenId)) };
+  const value = amount.abs().times(assets.ergRate(tokenId));
+  return { tokenId, metadata, amount, value, flag: assets.flagOf(tokenId) };
 }
 
 function confirmationsOf({ height }: TransactionSummary): number {
@@ -284,13 +288,16 @@ function cancelTransaction(tx: TransactionSummary) {
                   </span>
 
                   <span v-if="item.main" class="flex min-w-0 grow flex-col items-end gap-0.5">
-                    <span class="flex max-w-full gap-1">
+                    <span class="flex max-w-full items-center gap-1">
                       <HiddenAmount v-if="app.settings.hideBalances" />
                       <SignedAmount v-else :amount="item.main.amount" />
                       <span class="min-w-0 truncate">{{ format.asset.name(item.main) }}</span>
+                      <TokenFlagBadge v-if="item.main.flag" :flag="item.main.flag" />
                     </span>
 
-                    <span class="text-muted-foreground flex max-w-full gap-1 text-xs tabular-nums">
+                    <span
+                      class="text-muted-foreground flex max-w-full items-center gap-1 text-xs tabular-nums"
+                    >
                       <template v-if="item.others.length === 1">
                         <HiddenAmount v-if="app.settings.hideBalances" />
                         <SignedAmount v-else :amount="item.others[0].amount" />
@@ -306,6 +313,7 @@ function cancelTransaction(tx: TransactionSummary) {
                       <template v-else-if="hasValue(item.main) && !app.settings.hideBalances">
                         {{ formatValue(item.main.value) }}
                       </template>
+                      <TokenFlagBadge v-if="item.othersFlag" :flag="item.othersFlag" />
                     </span>
                   </span>
                 </button>
