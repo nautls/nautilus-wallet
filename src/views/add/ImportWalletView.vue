@@ -3,7 +3,14 @@ import { computed, onMounted, ref, watch } from "vue";
 import { english } from "@fleet-sdk/wallet/wordlists";
 import { useRegle } from "@regle/core";
 import { required, withMessage } from "@regle/rules";
-import { FingerprintIcon, KeyRoundIcon, Loader2Icon, LockKeyholeIcon } from "@lucide/vue";
+import { SelectTrigger as SelectTriggerPrimitive } from "reka-ui";
+import {
+  ChevronDownIcon,
+  FingerprintIcon,
+  KeyRoundIcon,
+  Loader2Icon,
+  LockKeyholeIcon
+} from "@lucide/vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import { useAppStore } from "@/stores/appStore";
@@ -12,7 +19,7 @@ import ActionFooter from "@/components/ActionFooter.vue";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Form, FormField } from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
+import { InputBox, InputBoxTrigger, LabeledInput } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -271,9 +278,9 @@ const current = computed(() => steps.value[step.value - 1].key);
         <Form class="flex flex-col gap-4" @paste="onPaste" @submit="next">
           <template v-if="current === 'info'">
             <FormField :validation="infoRules.walletName">
-              <Label for="wallet-name">{{ t("wallet.walletName") }}</Label>
-              <Input
+              <LabeledInput
                 id="wallet-name"
+                :label="t('wallet.walletName')"
                 v-model="walletName"
                 :disabled="loading"
                 maxlength="50"
@@ -283,11 +290,22 @@ const current = computed(() => steps.value[step.value - 1].key);
             </FormField>
 
             <FormField>
-              <Label for="wallet-type">{{ t("wallet.import.walletType") }}</Label>
               <Select v-model="walletType">
-                <SelectTrigger id="wallet-type">
-                  <SelectValue :placeholder="t('wallet.import.selectWalletType')" />
-                </SelectTrigger>
+                <InputBox
+                  :label="t('wallet.import.walletType')"
+                  for="wallet-type"
+                  class="cursor-pointer"
+                >
+                  <SelectTriggerPrimitive as-child>
+                    <InputBoxTrigger id="wallet-type">
+                      <SelectValue :placeholder="t('wallet.import.selectWalletType')" />
+                    </InputBoxTrigger>
+                  </SelectTriggerPrimitive>
+
+                  <template #end>
+                    <ChevronDownIcon class="size-4 opacity-50" />
+                  </template>
+                </InputBox>
                 <SelectContent>
                   <SelectGroup>
                     <SelectItem value="standard">{{ t("wallet.type.standard") }}</SelectItem>

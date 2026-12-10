@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { HTMLAttributes, InputHTMLAttributes, ref, useTemplateRef } from "vue";
-import { EyeIcon, EyeOffIcon } from "@lucide/vue";
-import { Button } from "../button";
 import { Input } from ".";
+import PasswordToggle from "./PasswordToggle.vue";
 
 defineOptions({ inheritAttrs: false });
 
@@ -27,17 +26,10 @@ defineExpose({ input });
       :type="showPassword ? 'text' : 'password'"
       class="pr-8"
     />
-    <Button
-      size="condensed"
-      variant="minimal"
-      type="button"
+    <PasswordToggle
+      v-model:visible="showPassword"
       :disabled="props.disabled"
-      tabindex="-1"
-      class="text-muted-foreground absolute inset-y-0 end-0 flex h-full cursor-default items-center justify-center pr-3 pl-1 [&_svg]:size-4"
-      @click="showPassword = !showPassword"
-    >
-      <EyeOffIcon v-if="showPassword" />
-      <EyeIcon v-else />
-    </Button>
+      class="absolute inset-y-0 end-0 flex h-full items-center justify-center pr-3 pl-1"
+    />
   </div>
 </template>

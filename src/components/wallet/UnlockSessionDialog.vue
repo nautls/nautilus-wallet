@@ -16,7 +16,6 @@ import {
 } from "@/components/ui/drawer";
 import { Form, FormField } from "@/components/ui/form";
 import { PasswordInput } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { PasswordError } from "@/common/errors";
 import { log } from "@/common/logger";
 import { extractErrorMessage } from "@/common/utils";
@@ -102,9 +101,9 @@ defineExpose({ open: () => setOpened(true), close: () => setOpened(false) });
 
       <Form @submit="unlock">
         <FormField :validation="r$.password">
-          <Label for="unlock-password">{{ t("wallet.masterPassword") }}</Label>
           <PasswordInput
             id="unlock-password"
+            :placeholder="t('wallet.masterPassword')"
             ref="pwd-input"
             v-model="password"
             :disabled="loading"

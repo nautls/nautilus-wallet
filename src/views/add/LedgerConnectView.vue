@@ -22,8 +22,7 @@ import ActionFooter from "@/components/ActionFooter.vue";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Form, FormField } from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { LabeledInput } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
 import HdKey from "@/chains/ergo/hdKey";
 import { StateCallback } from "@/chains/ergo/transaction/prover";
@@ -148,9 +147,9 @@ async function add() {
       <div class="flex flex-col gap-8 p-4 pt-8">
         <Form class="flex flex-col gap-4" @submit="add">
           <FormField :validation="r$.walletName">
-            <Label for="wallet-name">{{ t("wallet.walletName") }}</Label>
-            <Input
+            <LabeledInput
               id="wallet-name"
+              :label="t('wallet.walletName')"
               v-model="walletName"
               :disabled="loading"
               maxlength="50"

@@ -28,7 +28,7 @@ interface Props {
   swapIndex?: number;
   /** Show amounts with a sign: what leaves is negative, what enters is positive. */
   signed?: boolean;
-  /** Larger amounts, for the entry that sums up the transaction. */
+  /** Bolder amounts, for the entry that sums up the transaction. */
   prominent?: boolean;
   class?: HTMLAttributes["class"];
 }
@@ -136,7 +136,7 @@ function openMintingInfo(asset: OutputAsset) {
             <SignedAmount
               v-if="signed || type === 'swap'"
               class="text-right align-middle"
-              :class="{ 'text-base font-semibold': prominent }"
+              :class="{ 'font-medium': prominent }"
               :amount="isLeaving(index) ? asset.amount.negated() : asset.amount"
             />
             <div v-else class="text-right align-middle whitespace-nowrap tabular-nums">

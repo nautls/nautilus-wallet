@@ -54,7 +54,6 @@ const amount = useVModel(props, "amount", emits, { passive: true });
     :disabled="!selectedAsset || props.disabled"
     :asset="selectedAsset ?? EMPTY_ASSET"
     :fiat-toggle="props.fiatToggle"
-    class="gap-2 px-4 py-3"
   >
     <template #asset="{ asset, baseCurrencyName }">
       <AssetSelect v-model="selectedAsset" :assets="props.assets">

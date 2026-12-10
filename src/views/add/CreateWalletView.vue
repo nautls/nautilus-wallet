@@ -20,8 +20,7 @@ import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { CopyButton } from "@/components/ui/copy-button";
 import { Form, FormField } from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { LabeledInput } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/components/ui/toast";
 import { Mnemonic } from "@/components/wallet";
@@ -251,9 +250,9 @@ function newMnemonic() {
         <Form class="flex flex-col gap-4" @submit="next">
           <template v-if="current === 'info'">
             <FormField :validation="infoRules.walletName">
-              <Label for="wallet-name">{{ t("wallet.walletName") }}</Label>
-              <Input
+              <LabeledInput
                 id="wallet-name"
+                :label="t('wallet.walletName')"
                 v-model="walletName"
                 :disabled="loading"
                 maxlength="50"

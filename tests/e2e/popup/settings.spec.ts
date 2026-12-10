@@ -252,7 +252,7 @@ test.describe("settings", () => {
         await route.fallback();
       });
       await pickRelay(page, otherRelay);
-      await expect(page.locator("#relay-url .animate-spin")).toBeVisible();
+      await expect(page.locator("[data-relay-checking]")).toBeVisible();
       await expect(page.locator("#relay-url")).not.toHaveAttribute("aria-invalid", "true");
       await expect(page.locator("[data-relay-saved]")).toBeVisible();
     });
@@ -588,7 +588,9 @@ test.describe("settings", () => {
       await expect(drawer).toContainText("Recovery phrase backup");
 
       // requires the wallet's password, by name
-      await expect(drawer.getByText(`"${WALLET_A.name}" password`, { exact: true })).toBeVisible();
+      await expect(
+        drawer.getByPlaceholder(`"${WALLET_A.name}" password`, { exact: true })
+      ).toBeVisible();
       await drawer.getByRole("button", { name: "Show recovery phrase" }).click();
       await expect(drawer.getByText(`Enter the "${WALLET_A.name}" password`)).toBeVisible();
 
@@ -680,7 +682,7 @@ test.describe("settings", () => {
         // opened once before the move, so a reopened backup prompt must catch up
         await page.getByRole("button", { name: "Back up" }).click();
         await expect(
-          drawer.getByText(`"${WALLET_A.name}" password`, { exact: true })
+          drawer.getByPlaceholder(`"${WALLET_A.name}" password`, { exact: true })
         ).toBeVisible();
         await page.keyboard.press("Escape");
         await expect(drawer).toBeHidden();
@@ -734,7 +736,7 @@ test.describe("settings", () => {
 
         // prompts follow the move
         await page.getByRole("button", { name: "Back up" }).click();
-        await expect(drawer.getByText("Master password", { exact: true })).toBeVisible();
+        await expect(drawer.getByPlaceholder("Master password", { exact: true })).toBeVisible();
         await drawer.locator("#backup-password").fill(masterPassword);
         await drawer.getByRole("button", { name: "Show recovery phrase" }).click();
         expect(await popup.readMnemonic()).toEqual(WALLET_A.mnemonic.split(" "));

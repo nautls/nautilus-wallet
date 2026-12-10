@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { computed, ref, shallowRef } from "vue";
+import { computed, ref, shallowRef, useId } from "vue";
 import { Maybe } from "@regle/core";
 import { required, withMessage, withParams } from "@regle/rules";
 import { Loader2Icon } from "@lucide/vue";
 import { useI18n } from "vue-i18n";
 import { FormField } from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
+import { LabeledInput } from "@/components/ui/input";
 import { validateAddress } from "@/chains/ergo/addresses";
 import {
   NameResolution,
@@ -13,12 +13,13 @@ import {
   ResolutionErrorCode
 } from "@/chains/ergo/services/nameService";
 import { log } from "@/common/logger";
-import { cn } from "@/common/utils";
 import { useNameServices } from "@/composables/useNameServices";
 import { useChildRegle } from "@/composables/useValidationScope";
-import NameResolutionInfo from "./NameResolutionInfo.vue";
+import EnteredNameNotice from "./EnteredNameNotice.vue";
+import FittedAddress from "./FittedAddress.vue";
+import NameServiceTrigger from "./NameServiceTrigger.vue";
 
-const props = defineProps<{ id: string; readonly?: boolean }>();
+const props = defineProps<{ id: string; label: string; readonly?: boolean }>();
 
 /** The text entered: an address, or a name that `resolution` holds the address of. */
 const input = defineModel<string>({ required: true });
@@ -26,6 +27,7 @@ const resolution = defineModel<NameResolution>("resolution");
 
 const { t } = useI18n();
 const names = useNameServices();
+const footerId = useId();
 
 const resolutionError = ref<string>();
 const pending = shallowRef<{ name: string; done: Promise<void> }>();
@@ -136,31 +138,41 @@ defineExpose({ resolve });
 
 <template>
   <FormField :validation="r$.input">
-    <slot />
+    <LabeledInput
+      :id="props.id"
+      v-model="input"
+      :label="props.label"
+      :described-by="resolution ? footerId : undefined"
+      type="text"
+      spellcheck="false"
+      :readonly="props.readonly"
+      @update:model-value="clearResolution"
+      @keydown.enter="onEnter"
+      @blur="commit"
+    >
+      <template v-if="isResolving" #end>
+        <Loader2Icon
+          data-resolving-name
+          class="pointer-events-none size-4 shrink-0 animate-spin opacity-50"
+          aria-hidden="true"
+        />
+      </template>
+      <!-- opens only once resolved: opening on blur would move what the pointer is clicking -->
+      <template v-if="resolution" #footer>
+        <div
+          :id="footerId"
+          data-name-resolution
+          class="text-muted-foreground flex flex-col gap-1 text-xs leading-4"
+        >
+          <div class="flex items-center gap-2">
+            <FittedAddress data-resolved-address :address="resolution.address" class="grow" />
+            <NameServiceTrigger :service="resolution.service" class="max-w-2/5 shrink-0" />
+          </div>
 
-    <div class="relative">
-      <Input
-        :id="props.id"
-        v-model="input"
-        type="text"
-        spellcheck="false"
-        :readonly="props.readonly"
-        :class="cn('w-full', isResolving && 'pr-9')"
-        @update:model-value="clearResolution"
-        @keydown.enter="onEnter"
-        @blur="commit"
-      />
-      <Loader2Icon
-        v-if="isResolving"
-        data-resolving-name
-        class="pointer-events-none absolute inset-y-0 inset-e-3 my-auto size-4 animate-spin opacity-50"
-        aria-hidden="true"
-      />
-      <span role="status" class="sr-only">{{ isResolving ? t("nameService.resolving") : "" }}</span>
-    </div>
-
-    <template v-if="resolution" #description>
-      <NameResolutionInfo :resolution="resolution" in-form />
-    </template>
+          <EnteredNameNotice :resolution="resolution" />
+        </div>
+      </template>
+    </LabeledInput>
+    <span role="status" class="sr-only">{{ isResolving ? t("nameService.resolving") : "" }}</span>
   </FormField>
 </template>

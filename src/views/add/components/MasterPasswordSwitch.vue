@@ -2,7 +2,7 @@
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import { FormField } from "@/components/ui/form";
-import { PasswordInput } from "@/components/ui/input";
+import { LabeledPasswordInput } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { injectWalletPassword } from "./walletPassword";
@@ -29,12 +29,11 @@ const isDisabled = computed(() => props.disabled || form.verifying || !form.load
     </div>
 
     <FormField v-if="form.mode === 'unlock' && !form.usesSession" :validation="form.rules.password">
-      <Label :disabled="isDisabled" for="password">{{ t("wallet.masterPassword") }}</Label>
-      <PasswordInput
+      <LabeledPasswordInput
+        :label="t('wallet.masterPassword')"
         id="password"
         v-model="form.password"
         :disabled="isDisabled"
-        type="password"
         @blur="form.rules.password.$touch()"
       />
       <template #description>{{ t("wallet.masterPasswordUnlockDesc") }}</template>

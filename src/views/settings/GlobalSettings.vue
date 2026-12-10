@@ -26,7 +26,7 @@ import {
   CommandSeparator
 } from "@/components/ui/command";
 import { FormField } from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
+import { LabeledInput } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Switch } from "@/components/ui/switch";
@@ -409,8 +409,12 @@ const { r$ } = useRegle(
 
       <CardContent class="flex flex-col gap-4">
         <FormField :validation="r$.relayUrl">
-          <Label for="relay-url">{{ t("settings.global.relayServer") }}</Label>
-          <RelayPicker v-model="relayUrl" :pending="relayChecking" :saved="relaySaved" />
+          <RelayPicker
+            v-model="relayUrl"
+            :label="t('settings.global.relayServer')"
+            :pending="relayChecking"
+            :saved="relaySaved"
+          />
 
           <template v-if="relayStarting && !r$.relayUrl.$error" #description>
             <span id="relay-starting" class="text-warning flex items-start gap-1.5">
@@ -421,13 +425,19 @@ const { r$ } = useRegle(
         </FormField>
 
         <FormField :validation="r$.explorerUrl">
-          <Label for="explorer-url">{{ t("settings.global.explorerUrl") }}</Label>
-          <Input id="explorer-url" v-model="explorerUrl" />
+          <LabeledInput
+            id="explorer-url"
+            v-model="explorerUrl"
+            :label="t('settings.global.explorerUrl')"
+          />
         </FormField>
 
         <FormField :validation="r$.ipfsGateway">
-          <Label for="ipfs-gateway">{{ t("settings.global.ipfsGateway") }}</Label>
-          <Input id="ipfs-gateway" v-model="ipfsGateway" />
+          <LabeledInput
+            id="ipfs-gateway"
+            v-model="ipfsGateway"
+            :label="t('settings.global.ipfsGateway')"
+          />
         </FormField>
       </CardContent>
     </Card>

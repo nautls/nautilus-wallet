@@ -10,7 +10,7 @@ import {
   watch
 } from "vue";
 import { required, withMessage } from "@regle/rules";
-import { ArrowDownUpIcon, ArrowUpLeftIcon, TrashIcon } from "@lucide/vue";
+import { ArrowDownUpIcon, ArrowUpLeftIcon, XIcon } from "@lucide/vue";
 import { useI18n } from "vue-i18n";
 import { useAppStore } from "@/stores/appStore";
 import { useAssetsStore } from "@/stores/assetsStore";
@@ -19,6 +19,7 @@ import { AssetIcon } from "@/components/asset";
 import HiddenAmount from "@/components/HiddenAmount.vue";
 import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form";
+import { InputBox } from "@/components/ui/input";
 import { BigNumber, bn } from "@/common/bigNumber";
 import { cn } from "@/common/utils";
 import { useFormat } from "@/composables/useFormat";
@@ -64,6 +65,8 @@ let fiatPrecision = MIN_FIAT_PRECISION;
 const emit = defineEmits(["remove", "update:modelValue"]);
 
 const inputEl = useTemplateRef("value-input");
+
+defineExpose({ focus: () => inputEl.value?.focus() });
 const inputId = useId();
 const maskOpt = reactive<MaskOptions>({ numeralDecimalScale: basePrecision });
 
@@ -78,10 +81,10 @@ const assets = useAssetsStore();
 const format = useFormat();
 const { t } = useI18n();
 
-const isHovered = ref(false);
 const isDenom = ref(false);
 
 onMounted(() => {
+  if (props.modelValue) return syncFromModel(props.modelValue);
   if (props.asset.metadata?.decimals || !props.asset.balance.eq(1)) return;
   internalValue.value = props.asset.balance;
 });
@@ -200,15 +203,17 @@ watch(internalValue, (newVal) => {
 
 watch(
   () => props.modelValue,
-  (newVal) => {
-    if (!newVal) {
-      if (internalValue.value) internalValue.value = null;
-      return;
-    }
-    if (baseValue.value.eq(newVal)) return;
-    internalValue.value = convert(newVal, "auto");
-  }
+  (newVal) => syncFromModel(newVal)
 );
+
+function syncFromModel(value?: BigNumber) {
+  if (!value) {
+    if (internalValue.value) internalValue.value = null;
+    return;
+  }
+  if (baseValue.value.eq(value)) return;
+  internalValue.value = convert(value, "auto");
+}
 
 function toggleDenominating() {
   const currentValue = internalValue.value;
@@ -224,17 +229,8 @@ function toggleDenominating() {
     : convert(currentValue, isDenom.value ? "denom" : "base");
 }
 
-function setHover(val: boolean) {
-  if (val === isHovered.value) return;
-  isHovered.value = val;
-}
-
 function setMaxValue() {
   internalValue.value = available.value;
-}
-
-function setInputFocus() {
-  inputEl.value?.focus();
 }
 
 function priceFor(tokenId: string): BigNumber {
@@ -250,43 +246,7 @@ function tokenRate(tokenId: string): number {
 
 <template>
   <FormField :validation="props.validate ? r$ : undefined">
-    <div
-      :class="
-        cn(
-          'border-input dark:bg-input/30 relative flex w-full cursor-text flex-col gap-1 rounded-md border bg-transparent px-3 py-2 text-sm shadow-xs transition-[color,box-shadow] outline-none',
-          'has-[input:focus]:border-ring has-[input:focus]:ring-ring/50 has-[input:focus]:ring-3',
-          'has-aria-invalid:ring-destructive/20 dark:has-aria-invalid:ring-destructive/40 has-aria-invalid:border-destructive',
-          'has-aria-invalid:has-[input:focus]:ring-destructive/20 dark:has-aria-invalid:has-[input:focus]:ring-destructive/40 has-aria-invalid:has-[input:focus]:border-destructive',
-          props.disabled && 'border-input/50 cursor-not-allowed has-[input:focus]:ring-0',
-          props.class
-        )
-      "
-      @click.prevent.stop="setInputFocus()"
-      @mouseover="setHover(true)"
-      @mouseout="setHover(false)"
-    >
-      <Button
-        v-if="disposable && !props.disabled"
-        v-show="isHovered"
-        type="button"
-        tabindex="-1"
-        size="icon"
-        variant="outline"
-        class="bg-background ring-input absolute -top-2 -right-2 size-6 cursor-pointer rounded-full border-0 ring-1"
-        :aria-label="t('common.remove')"
-        @click.prevent.stop="emit('remove')"
-      >
-        <TrashIcon class="m-auto size-4 p-0.5" />
-      </Button>
-
-      <label
-        v-if="props.label"
-        :for="inputId"
-        class="text-muted-foreground cursor-text text-xs font-medium select-none"
-      >
-        {{ props.label }}
-      </label>
-
+    <InputBox :label="props.label" :for="inputId" :class="props.class" @click.stop>
       <div class="flex flex-row gap-2 text-sm">
         <input
           :id="inputId"
@@ -371,6 +331,17 @@ function tokenRate(tokenId: string): number {
           >
         </template>
       </div>
-    </div>
+
+      <button
+        v-if="disposable && !props.disabled"
+        type="button"
+        data-remove-asset
+        class="bg-background border-input text-muted-foreground hover:text-destructive hover:border-destructive/50 focus-visible:ring-ring/50 invisible absolute -top-2.5 -right-2.5 z-10 flex size-5 cursor-pointer items-center justify-center rounded-full border opacity-0 shadow-xs transition-[opacity,visibility,color,border-color] outline-none group-focus-within/input-box:visible group-focus-within/input-box:opacity-100 group-hover/input-box:visible group-hover/input-box:opacity-100 focus-visible:ring-3 motion-reduce:transition-none pointer-coarse:visible pointer-coarse:opacity-100"
+        :aria-label="t('common.remove')"
+        @click.prevent.stop="emit('remove')"
+      >
+        <XIcon class="size-3" stroke-width="2.5" />
+      </button>
+    </InputBox>
   </FormField>
 </template>

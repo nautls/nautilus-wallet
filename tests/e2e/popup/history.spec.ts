@@ -73,7 +73,7 @@ test.describe("transaction history", () => {
     await expect(drawer.getByText("Moving to your address").first()).toBeVisible();
     await expect(drawer.locator("[data-address-index]").first()).toHaveText("#0");
     const own = drawer.locator("[data-output-recipient]").first();
-    await expect(own.locator("[data-output-address]")).toHaveText(/^\w{16}…\w{16}$/);
+    await expect(own.locator("[data-output-address]")).toHaveAttribute("data-truncated");
     await own.getByRole("button", { name: "Address details" }).click();
     await expect(own.locator("[data-output-address]")).toHaveText(await addressOf(WALLET_A, 0));
     await expect(own.locator("[data-script-hash]")).toHaveCount(0);

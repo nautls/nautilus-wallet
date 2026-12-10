@@ -18,7 +18,6 @@ import {
 } from "@/components/ui/drawer";
 import { Form, FormField } from "@/components/ui/form";
 import { PasswordInput } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { useToast } from "@/components/ui/toast";
 import { PasswordError } from "@/common/errors";
 import { log } from "@/common/logger";
@@ -218,9 +217,9 @@ defineExpose({ open: () => setOpened(true), close: () => setOpened(false) });
       <Form class="flex flex-col gap-4" @submit="next">
         <template v-if="step === 1">
           <FormField :validation="passwordRules.password">
-            <Label for="backup-password">{{ passwordTexts.label(passwordKind) }}</Label>
             <PasswordInput
               id="backup-password"
+              :placeholder="passwordTexts.label(passwordKind)"
               ref="pwd-input"
               v-model="password"
               :disabled="loading"

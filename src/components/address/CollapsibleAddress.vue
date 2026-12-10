@@ -3,11 +3,8 @@ import { ref, useId } from "vue";
 import { ChevronDownIcon } from "@lucide/vue";
 import { useI18n } from "vue-i18n";
 import { CopyButton } from "@/components/ui/copy-button";
-import { useFormat } from "@/composables/useFormat";
 import AddressText from "./AddressText.vue";
-
-/** Fits one line of a transaction review card. */
-const SHORT_LENGTH = 33;
+import FittedAddress from "./FittedAddress.vue";
 
 defineProps<{
   address: string;
@@ -18,7 +15,6 @@ defineProps<{
 }>();
 
 const { t } = useI18n();
-const format = useFormat();
 const id = useId();
 const expanded = ref(false);
 </script>
@@ -26,13 +22,14 @@ const expanded = ref(false);
 <template>
   <div class="text-muted-foreground flex flex-col gap-2 text-xs">
     <div class="flex items-start gap-2">
-      <div class="min-w-0 grow">
-        <AddressText
-          :id="id"
-          data-output-address
-          :address="expanded ? address : format.string.shorten(address, SHORT_LENGTH)"
-        />
+      <div v-if="expanded" class="min-w-0 grow">
+        <AddressText :id="id" data-output-address :address="address" />
         <CopyButton :content="address" class="ml-1.5 size-2.5" />
+      </div>
+      <!-- the address fills what the copy button leaves, as it fits itself to its own width -->
+      <div v-else class="flex min-w-0 grow items-center gap-1.5">
+        <FittedAddress :id="id" data-output-address :address="address" class="min-w-0 grow" />
+        <CopyButton :content="address" class="size-2.5 shrink-0" />
       </div>
       <button
         type="button"
