@@ -474,7 +474,7 @@ test.describe("swap", () => {
     expect(BigInt(pool.value) - BigInt(tx.outputs[0].value)).toBe(received + NETWORK_FEE);
   });
 
-  test("is hidden for read-only wallets", async ({ popup }) => {
+  test("can't be signed by read-only wallets", async ({ popup }) => {
     const page = popup.page;
     await page.evaluate(async () => {
       const items = await chrome.storage.local.get<Record<string, object>>(null);
@@ -485,7 +485,7 @@ test.describe("swap", () => {
     });
     await page.reload();
 
-    await expect(popup.navLink("receive")).toBeVisible();
-    await expect(popup.navLink("swap")).toHaveCount(0);
+    await popup.navLink("swap").click();
+    await expect(popup.page.locator("#swap-submit")).toBeDisabled();
   });
 });

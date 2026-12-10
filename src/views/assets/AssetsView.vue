@@ -38,13 +38,11 @@ const animateLists = !route.meta.slidBack;
 const LOADER_DELAY_MS = 300;
 const BALANCE_DELTA_MS = 4000;
 
-const actions = computed(() =>
-  [
-    { id: "send", to: "/send", icon: ArrowUpRightIcon, label: t("header.nav.send"), signs: true },
-    { id: "swap", to: "/swap", icon: SwapIcon, label: t("header.nav.swap"), signs: true },
-    { id: "receive", to: "/receive", icon: ArrowDownLeftIcon, label: t("header.nav.receive") }
-  ].filter((action) => !action.signs || wallet.type !== "readonly")
-);
+const actions = computed(() => [
+  { id: "send", to: "/send", icon: ArrowUpRightIcon, label: t("header.nav.send") },
+  { id: "swap", to: "/swap", icon: SwapIcon, label: t("header.nav.swap") },
+  { id: "receive", to: "/receive", icon: ArrowDownLeftIcon, label: t("header.nav.receive") }
+]);
 
 const filter = ref("");
 const currentTab = ref<"tokens" | "collectibles">("tokens");

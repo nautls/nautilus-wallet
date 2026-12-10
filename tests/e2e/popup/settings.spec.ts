@@ -661,7 +661,7 @@ test.describe("settings", () => {
       await expect(page.getByRole("button", { name: "Export" })).toBeVisible();
       await expect(page.getByRole("button", { name: "Change" })).toHaveCount(0);
       await expect(page.getByRole("button", { name: "Back up" })).toHaveCount(0);
-      await expect(page.locator("#optimize-wallet-button")).toHaveCount(0);
+      await expect(page.locator("#optimize-wallet-button")).toBeVisible();
       await expect(page.getByRole("button", { name: "Re-sync", exact: true })).toBeVisible();
     });
 

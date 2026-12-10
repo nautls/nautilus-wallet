@@ -16,12 +16,15 @@ export function useWalletBoxes() {
 }
 
 /**
- * Whether a tx can be started now: the boxes are current, or, with `allowRestFallback`, the
- * relay refused them and the page reads them over REST.
+ * Whether a tx can be started now: the wallet can sign, and the boxes are current or, with
+ * `allowRestFallback`, the relay refused them and the page reads them over REST.
  */
 export function useTxReady(allowRestFallback: MaybeRefOrGetter<boolean> = false) {
   const boxes = useWalletBoxes();
+  const wallet = useWalletStore();
   return computed(
-    () => boxes.status === "ready" || (toValue(allowRestFallback) && boxes.status === "error")
+    () =>
+      wallet.type !== "readonly" &&
+      (boxes.status === "ready" || (toValue(allowRestFallback) && boxes.status === "error"))
   );
 }

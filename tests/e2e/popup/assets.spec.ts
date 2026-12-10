@@ -394,7 +394,7 @@ test.describe("assets alerts", () => {
     expect(transforms).toEqual([]);
   });
 
-  test("warns a read-only wallet without offering to consolidate", async ({ chain, popup }) => {
+  test("lets a read-only wallet open the optimizer without signing", async ({ chain, popup }) => {
     chain.fund(await addressOf(WALLET_A, 0), {
       nanoErgs: 1_000_000_000n,
       creationHeight: chain.height - 800_000
@@ -402,7 +402,9 @@ test.describe("assets alerts", () => {
     await popup.importReadOnlyWallet("Watcher", await xpubOf(WALLET_A));
 
     await expect(popup.page.getByText("You may soon incur demurrage")).toBeVisible();
-    await expect(popup.page.getByRole("button", { name: "Consolidate" })).toHaveCount(0);
+    await popup.page.getByRole("button", { name: "Consolidate" }).click();
+    await expect(popup.page).toHaveURL(/#\/settings\/optimize$/);
+    await expect(popup.page.locator("[data-tx-action]")).toBeDisabled();
   });
 
   test("warns about a fragmented wallet", async ({ chain, popup }) => {
