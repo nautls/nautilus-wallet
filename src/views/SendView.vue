@@ -43,6 +43,7 @@ import { isErg } from "@/common/utils";
 import { useTxReady } from "@/composables/useWalletBoxes";
 import { useCollapseTransition } from "@/composables/useCollapseTransition";
 import { useProgrammaticDialog } from "@/composables/useProgrammaticDialog";
+import { isDonation, useDonationCelebration } from "@/composables/useDonationCelebration";
 import { useCollectChildValidations } from "@/composables/useValidationScope";
 import { ERG_DECIMALS, ERG_TOKEN_ID, MIN_BOX_VALUE, SAFE_MIN_FEE_VALUE } from "@/constants/ergo";
 import { FeeSettings } from "@/types/internal";
@@ -65,6 +66,8 @@ const app = useAppStore();
 const route = useRoute();
 
 const { t } = useI18n();
+const celebration = useDonationCelebration();
+const DONATION_MOTTO = "Mobilis in mobili"; // the Nautilus's Latin motto in Verne's novel, the same in every language
 const { open: openTransactionSignDialog } = useProgrammaticDialog(TransactionSignDialog);
 const txReady = useTxReady();
 const { toast } = useToast();
@@ -448,8 +451,13 @@ async function sendTransaction() {
   }));
   if (!outputs.every((output) => output.burn || validateAddress(output.address))) return;
 
+  const donating = isDonation(outputs);
   openTransactionSignDialog({
     resolutions: addressRecipients.value.flatMap((r) => r.resolution ?? []),
+    successTitle: donating ? t("transaction.sign.donationThanks") : undefined,
+    successIcon: donating ? "heart" : undefined,
+    successDescription: donating ? DONATION_MOTTO : undefined,
+    hideActivityLink: donating,
     transactionBuilder: async () =>
       createP2PTransaction({
         recipients: outputs,
@@ -457,6 +465,7 @@ async function sendTransaction() {
         walletType: wallet.type
       }),
     onSuccess: async () => {
+      if (donating) celebration.play();
       animateRows = false;
       assetSelectors.clear();
       recipients.value = [createRecipient()];

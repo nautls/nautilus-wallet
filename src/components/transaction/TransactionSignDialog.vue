@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { h, ref, watch } from "vue";
 import { EIP12UnsignedTransaction, SignedInput, SignedTransaction } from "@fleet-sdk/common";
-import { HistoryIcon, TriangleAlertIcon } from "@lucide/vue";
+import { ArrowRightIcon, TriangleAlertIcon } from "@lucide/vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import {
@@ -11,7 +11,7 @@ import {
   DrawerHeader,
   DrawerTitle
 } from "@/components/ui/drawer";
-import { ToastAction, useToast } from "@/components/ui/toast";
+import { ToastAction, type ToastIcon, useToast } from "@/components/ui/toast";
 import type { NameResolution } from "@/chains/ergo/services/nameService";
 import { extractErrorMessage } from "@/common/utils";
 import { TOP_SHADOW_LAYER } from "@/composables/useScrollEdges";
@@ -27,6 +27,11 @@ interface Props {
   warning?: string;
   /** Names the recipients were resolved from, shown next to their addresses. */
   resolutions?: NameResolution[];
+  successTitle?: string;
+  successIcon?: ToastIcon;
+  successDescription?: string;
+  /** Leaves out the success toast's link to the transaction in activity. */
+  hideActivityLink?: boolean;
 }
 
 interface Emits {
@@ -35,7 +40,7 @@ interface Emits {
   (e: "refused"): void;
 }
 
-const SUCCESS_TOAST_MS = 3000;
+const SUCCESS_TOAST_MS = 5000;
 
 const props = defineProps<Props>();
 const emit = defineEmits<Emits>();
@@ -92,20 +97,23 @@ async function onSuccess(signed: SignedTransaction | SignedInput[]) {
   if (Array.isArray(signed)) return;
 
   toast({
-    title: t("transaction.sign.success"),
-    icon: "sent",
+    title: props.successTitle ?? t("transaction.sign.success"),
+    icon: props.successIcon ?? "sent",
+    description: props.successDescription,
     duration: SUCCESS_TOAST_MS,
-    action: h(
-      ToastAction,
-      {
-        "data-view-activity": "",
-        onClick: () => router.push({ name: "activity", query: { tx: signed.id } }),
-        altText: t("transaction.sign.viewInActivity"),
-        "aria-label": t("transaction.sign.viewInActivity"),
-        class: "size-9 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0"
-      },
-      { default: () => h(HistoryIcon) }
-    )
+    action: props.hideActivityLink
+      ? undefined
+      : h(
+          ToastAction,
+          {
+            "data-view-activity": "",
+            onClick: () => router.push({ name: "activity", query: { tx: signed.id } }),
+            altText: t("transaction.sign.viewInActivity"),
+            "aria-label": t("transaction.sign.viewInActivity"),
+            class: "size-9 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0"
+          },
+          { default: () => h(ArrowRightIcon) }
+        )
   });
 
   emit("success", signed.id);

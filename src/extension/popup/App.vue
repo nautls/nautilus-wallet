@@ -6,6 +6,7 @@ import { useAppStore } from "@/stores/appStore";
 import { Button } from "@/components/ui/button";
 import Toaster from "@/components/ui/toast/Toaster.vue";
 import { WalletSwitcher } from "@/components/wallet";
+import DonationCelebration from "@/components/DonationCelebration.vue";
 import { isPopup } from "@/common/browser";
 import AppMenu from "./components/AppMenu.vue";
 import NavHeader from "./components/NavHeader.vue";
@@ -67,6 +68,8 @@ watch(
     >
       <router-view />
     </div>
+
+    <DonationCelebration />
   </div>
 
   <Toaster />

@@ -270,6 +270,7 @@
       },
       "sendingToScriptHash": "Sending to hidden contract",
       "sendingToExternalAddress": "Sending to another wallet",
+      "donatingToNautilus": "Donating to Nautilus",
       "broadcastError": "Transaction broadcast failed",
       "newToken": "New token",
       "newTokenDesc": "This token will be minted in this transaction.",
@@ -288,6 +289,7 @@
       "reviewTxDesc": "Review the transaction before signing.",
       "buildError": "Transaction build failed",
       "success": "Transaction sent",
+      "donationThanks": "Thanks for supporting Nautilus",
       "viewInActivity": "View in activity",
       "signError": "Transaction signing failed"
     }
@@ -567,7 +569,8 @@
   "about": {
     "nautilusWallet": "Nautilus Wallet",
     "quote": "Built in secrecy, sourcing parts from unnamed sources. Roams the seas beyond the reach of land-based governments.",
-    "donation": "Support Nautilus Wallet development with a donation."
+    "donation": "Nautilus is free and open source. Donations help keep it sailing.",
+    "donate": "Donate"
   },
   "connector": {
     "notSecure": "Not secure",

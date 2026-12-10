@@ -28,10 +28,16 @@ test.describe("about", () => {
     await popup.importWallet(WALLET_A);
     await popup.menu("About Nautilus");
 
+    await expect(popup.page.locator("[data-donation-address]")).toHaveCount(0);
     await popup.page.locator("#donate").click();
 
     await expect(popup.page).toHaveURL(/#\/send\?recipient=/);
     await expect(popup.page.locator("#recipient-0")).toHaveValue(DONATION_ADDRESS);
+
+    await popup.page.getByPlaceholder("0").first().fill("1");
+    await popup.page.getByRole("button", { name: "Send", exact: true }).click();
+    const donation = popup.page.locator("[data-output]").first();
+    await expect(donation).toContainText("Donating to Nautilus");
   });
 
   test("read-only wallets get a copyable donation address", async ({ popup }) => {

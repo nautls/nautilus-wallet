@@ -14,6 +14,7 @@ export const MAINNET_MINER_FEE_TREE =
 export const P2PK_TREE_PREFIX = "0008cd";
 export const TOKEN_ID_LENGTH = 64;
 export const SERVICE_FEE_ADDRESS = "9g2FAxryPZ98qH6W5E3qyVYj2kyqgUE7HjfA1CdBT25FJWewpav";
+export const DONATION_ADDRESS = "9iPgSVU3yrRnTxtJC6hYA7bS5mMqZtjeJHrT3fNdLV7JZVpY5By";
 
 const MINUTES_IN_A_YEAR = 365 * 24 * 60;
 export const BLOCK_TIME_IN_MINUTES = 2;

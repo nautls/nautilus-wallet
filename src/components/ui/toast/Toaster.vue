@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { isVNode } from "vue";
 import { omit } from "es-toolkit";
-import { CircleAlertIcon, CircleCheckIcon, SendIcon } from "@lucide/vue";
+import { CircleAlertIcon, CircleCheckIcon, HeartIcon, SendIcon } from "@lucide/vue";
 import {
   Toast,
   ToastClose,
@@ -35,6 +35,12 @@ function iconOf(toast: { icon?: ToastIcon; variant?: string | null }): ToastIcon
           data-toast-icon="done"
           aria-hidden="true"
           class="text-success size-5 shrink-0"
+        />
+        <HeartIcon
+          v-else-if="iconOf(toast) === 'heart'"
+          data-toast-icon="heart"
+          aria-hidden="true"
+          class="fill-brass text-brass size-5 shrink-0"
         />
         <CircleAlertIcon
           v-else-if="iconOf(toast) === 'error'"
