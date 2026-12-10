@@ -120,6 +120,41 @@ test.describe("home", () => {
   });
 });
 
+test("keeps the asset tabs in view while the list scrolls", async ({ chain, popup }) => {
+  const tokens = Array.from({ length: 12 }, (_, i) => ({
+    tokenId: (i + 1).toString(16).padStart(64, "0"),
+    name: `Token ${i + 1}`,
+    decimals: 0
+  }));
+  for (const token of tokens) chain.addToken(token);
+  chain.fund(await addressOf(WALLET_A, 0), {
+    nanoErgs: 1_000_000_000n,
+    tokens: tokens.map((t) => ({ tokenId: t.tokenId, amount: "1" }))
+  });
+  await popup.importWallet(WALLET_A);
+
+  const page = popup.page;
+  const header = page.locator("[data-app-header]");
+  const tabs = page.locator("[data-asset-tabs]");
+  await page.setViewportSize({ width: 360, height: 400 });
+  await expect(page.getByRole("tabpanel").locator("[data-token-list] > *")).toHaveCount(13);
+  await expect(tabs).not.toHaveAttribute("data-shadow");
+
+  await page.mouse.move(180, 300);
+  await page.mouse.wheel(0, 10_000);
+  await expect(tabs).toHaveAttribute("data-shadow");
+  await expect(header).toHaveAttribute("data-shadow");
+  await expect(tabs).toBeInViewport({ ratio: 1 });
+
+  // the bar casts the shadow once stuck, so the header doesn't stack its own on top
+  const headerShadowOpacity = () =>
+    header.evaluate((el) => getComputedStyle(el, "::after").opacity);
+  await expect.poll(headerShadowOpacity).toBe("0");
+
+  await page.mouse.wheel(0, -10_000);
+  await expect(tabs).not.toHaveAttribute("data-shadow");
+});
+
 test.describe("assets without a fiat rate", () => {
   test.use({ serviceOptions: { failPrices: true } });
 

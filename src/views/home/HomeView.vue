@@ -21,6 +21,7 @@ import { BalanceDirection, useBalanceChanges } from "@/composables/useBalanceCha
 import { useCollapseTransition } from "@/composables/useCollapseTransition";
 import { useFormat } from "@/composables/useFormat";
 import { useProgrammaticDialog } from "@/composables/useProgrammaticDialog";
+import { TOP_SHADOW_LAYER } from "@/composables/useScrollEdges";
 import { ERG_TOKEN_ID } from "@/constants/ergo";
 import WalletAlerts from "./components/WalletAlerts.vue";
 
@@ -81,6 +82,17 @@ async function closeSearch(restoreFocus = true) {
 
 function onSearchBlur() {
   if (normalizedFilter.value === "") closeSearch(false);
+}
+
+// once stuck, the bar takes over the app header's shadow, which App.vue hides
+const tabsBar = useTemplateRef<HTMLElement>("tabsBar");
+const tabsStuck = ref(false);
+
+function onScroll(event: Event) {
+  if (!(event.target instanceof HTMLElement) || !tabsBar.value) return;
+  const top = event.target.getBoundingClientRect().top;
+  tabsStuck.value =
+    event.target.scrollTop > 0 && tabsBar.value.getBoundingClientRect().top <= top + 0.5;
 }
 
 // a wallet that has never synced has no balance to show yet, only a placeholder ERG row
@@ -269,7 +281,7 @@ function openAssetInfoDialog(tokenId: string) {
 </script>
 
 <template>
-  <ScrollArea type="scroll">
+  <ScrollArea type="scroll" @scroll.capture.passive="onScroll">
     <div class="flex flex-col gap-4 p-4">
       <div class="flex flex-col items-center gap-1 pt-1 pb-4 text-center">
         <div class="max-w-full">
@@ -377,7 +389,17 @@ function openAssetInfoDialog(tokenId: string) {
       <WalletAlerts />
 
       <Tabs v-model="currentTab" class="w-full">
-        <div class="relative flex flex-row items-center">
+        <div
+          ref="tabsBar"
+          data-asset-tabs
+          :data-shadow="tabsStuck || undefined"
+          :class="
+            cn(
+              'bg-background sticky top-0 z-10 -mx-4 -my-2 flex flex-row items-center px-4 py-2',
+              TOP_SHADOW_LAYER
+            )
+          "
+        >
           <TabsList :class="{ invisible: searching }" :inert="searching || undefined">
             <TabsTrigger value="tokens">{{ t("asset.tabs.tokens") }}</TabsTrigger>
             <TabsTrigger value="collectibles" :disabled="!containsArtwork">
@@ -400,7 +422,7 @@ function openAssetInfoDialog(tokenId: string) {
           </Button>
           <div
             v-else
-            class="animate-in fade-in-0 slide-in-from-right-4 absolute inset-0 flex items-center duration-150"
+            class="animate-in fade-in-0 slide-in-from-right-4 absolute inset-x-4 inset-y-2 flex items-center duration-150"
           >
             <SearchIcon
               class="text-muted-foreground pointer-events-none absolute left-3 size-4"
