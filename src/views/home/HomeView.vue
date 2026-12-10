@@ -607,7 +607,7 @@ function openAssetInfoDialog(tokenId: string) {
               <div
                 v-for="nft in collectibles"
                 :key="nft.tokenId"
-                class="bg-card text-card-foreground relative rounded-md border shadow-sm"
+                class="bg-card text-card-foreground relative rounded-md border"
               >
                 <AssetImageSandbox
                   :src="nft.metadata?.artworkUrl"
