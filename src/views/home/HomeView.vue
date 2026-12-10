@@ -20,6 +20,7 @@ import { cn, isErg } from "@/common/utils";
 import { BalanceDirection, useBalanceChanges } from "@/composables/useBalanceChanges";
 import { useCollapseTransition } from "@/composables/useCollapseTransition";
 import { useFormat } from "@/composables/useFormat";
+import { useNewFeature } from "@/composables/useNewFeature";
 import { useProgrammaticDialog } from "@/composables/useProgrammaticDialog";
 import { TOP_SHADOW_LAYER } from "@/composables/useScrollEdges";
 import { ERG_TOKEN_ID } from "@/constants/ergo";
@@ -39,9 +40,17 @@ const animateLists = !route.meta.slidBack;
 const LOADER_DELAY_MS = 300;
 const BALANCE_DELTA_MS = 4000;
 
+const swap = useNewFeature("swap");
+
 const actions = computed(() => [
   { id: "send", to: "/send", icon: ArrowUpRightIcon, label: t("header.nav.send") },
-  { id: "swap", to: "/swap", icon: SwapIcon, label: t("header.nav.swap") },
+  {
+    id: "swap",
+    to: "/swap",
+    icon: SwapIcon,
+    label: t("header.nav.swap"),
+    isNew: swap.isNew.value
+  },
   { id: "receive", to: "/receive", icon: ArrowDownLeftIcon, label: t("header.nav.receive") }
 ]);
 
@@ -375,12 +384,18 @@ function openAssetInfoDialog(tokenId: string) {
           :id="`home-${action.id}`"
           :key="action.id"
           :to="action.to"
-          class="group text-muted-foreground hover:text-foreground focus-visible:ring-ring/60 flex w-16 flex-col items-center gap-1.5 rounded-md py-1 text-xs transition-colors outline-none focus-visible:ring-2"
+          class="group text-muted-foreground hover:text-foreground flex w-16 flex-col items-center gap-1.5 py-1 text-xs font-medium transition-colors outline-none"
         >
           <span
-            class="bg-secondary text-secondary-foreground group-hover:bg-accent flex size-11 items-center justify-center rounded-full transition-colors"
+            class="bg-secondary text-secondary-foreground group-focus-visible:ring-ring/50 relative flex size-11 items-center justify-center rounded-full transition-[background-color,box-shadow] duration-200 ease-out group-hover:bg-[color-mix(in_oklab,var(--secondary),var(--foreground)_5%)] group-focus-visible:ring-[3px]"
           >
             <component :is="action.icon" class="size-5 stroke-[1.75px]" aria-hidden="true" />
+            <span
+              v-if="action.isNew"
+              data-new-badge
+              class="bg-primary text-primary-foreground ring-background absolute -top-1 -right-3 rounded-full px-1.5 py-px text-[10px] leading-tight font-semibold ring-2"
+              >{{ t("asset.newFeature") }}</span
+            >
           </span>
           {{ action.label }}
         </router-link>

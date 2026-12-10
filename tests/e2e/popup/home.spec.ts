@@ -29,6 +29,28 @@ test.describe("home", () => {
     await expect(tokens.nth(1)).toContainText(TEST_TOKEN.tokenId.slice(0, 7));
   });
 
+  test("marks swap as new only to users who had it before swap shipped", async ({ popup }) => {
+    const page = popup.page;
+    const badge = popup.navLink("swap").locator("[data-new-badge]");
+    await expect(popup.navLink("swap")).toBeVisible();
+    await expect(badge).toHaveCount(0);
+
+    // as if updated from a version without swap, which never marked it as seen
+    await page.evaluate(() => chrome.storage.local.remove("seenFeatures"));
+    await page.reload();
+    await expect(badge).toHaveText("New");
+    await expect(popup.navLink("send").locator("[data-new-badge]")).toHaveCount(0);
+
+    await popup.navigate("swap");
+    await popup.navLink("home").click();
+    await expect(popup.navLink("swap")).toBeVisible();
+    await expect(badge).toHaveCount(0);
+
+    await page.reload();
+    await expect(popup.navLink("swap")).toBeVisible();
+    await expect(badge).toHaveCount(0);
+  });
+
   test("shades the header while the page is scrolled", async ({ popup }) => {
     const page = popup.page;
     const header = page.locator("[data-app-header]");

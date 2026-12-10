@@ -124,6 +124,7 @@
   },
   "asset": {
     "actions": "Wallet actions",
+    "newFeature": "New",
     "totalBalance": "Wallet balance",
     "totalBalanceNoRate": "Wallet balance in ERG, {currency} rate unavailable",
     "balanceHidden": "Balance hidden",
