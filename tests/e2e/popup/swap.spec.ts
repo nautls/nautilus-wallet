@@ -302,9 +302,10 @@ test.describe("swap", () => {
     const page = popup.page;
     const picks = page.getByRole("group", { name: "Popular" }).getByRole("button");
 
-    // the deepest pool first, then the bank's coins
-    await expect(picks.first()).toHaveText("SigUSD");
-    await expect(picks).toHaveText(["SigUSD", "SigRSV"]);
+    // at the snapshot's 308% the bank mints SigRSV out of its reserves, deeper than the SigUSD
+    // pool; SigUSD it doesn't mint, so it ranks by its pool
+    await expect(picks.first()).toHaveText("SigRSV");
+    await expect(picks).toHaveText(["SigRSV", "SigUSD"]);
 
     await picks.filter({ hasText: "SigRSV" }).click();
     // once picked, the token shows in the field and the picks step aside
@@ -418,8 +419,8 @@ test.describe("swap", () => {
     await expect(page.getByRole("option", { name: /DeepToken/ })).toBeVisible();
     await expect(page.getByRole("option", { name: /TestToken/ })).toHaveCount(0);
     await expect(page.getByRole("option", { name: /ergold/ })).toHaveCount(0);
-    // deepest pool first: the SigmaUSD coins have none here
-    await expect(page.getByRole("option").first()).toContainText("DeepToken");
+    // deepest first: the bank mints SigRSV out of its reserves, but not SigUSD, which has no pool
+    await expect(page.getByRole("option")).toContainText(["SigRSV", "DeepToken", "SigUSD"]);
   });
 
   test("sells a held token through a pool too thin to buy from", async ({ popup, chain }) => {

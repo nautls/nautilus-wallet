@@ -1,5 +1,10 @@
 import { computed, type Ref, shallowRef, watch } from "vue";
-import { type AgeUSDBankBox, type OracleBox, SIGMA_USD_PARAMETERS } from "@fleet-sdk/ageusd-plugin";
+import {
+  type AgeUSDBankBox,
+  type CoinType,
+  type OracleBox,
+  SIGMA_USD_PARAMETERS
+} from "@fleet-sdk/ageusd-plugin";
 import type { Amount, Box } from "@fleet-sdk/common";
 import type { Key } from "@hergmes/sdk";
 import { useRelayStore } from "@/stores/relayStore";
@@ -21,7 +26,7 @@ import { sigmaUsdVenue } from "@/chains/ergo/swap/venues/sigmaUsd";
 import { canSignV3 } from "@/chains/ergo/transaction/blindSigning";
 import type { SwapVenue } from "@/chains/ergo/swap/venue";
 import { ERG_TOKEN_ID } from "@/constants/ergo";
-import { createBank } from "@/chains/ergo/sigmaUsd/quotes";
+import { bankAllows, createBank } from "@/chains/ergo/sigmaUsd/quotes";
 import { useRelayBox } from "@/composables/useRelayBox";
 import { assetIconMap } from "@/mappers/assetIconMap";
 
@@ -35,9 +40,10 @@ export const KNOWN_TOKEN_IDS: ReadonlySet<string> = new Set([ERG_TOKEN_ID, ...as
 export function useSwapSources(): {
   venues: Ref<SwapVenue[]>;
   /**
-   * Tokens to offer for swapping with ERG, each with the ERG its deepest confirmed pool holds:
-   * the SigmaUSD coins and hodlERG, which their banks can always fill, and tokens with a deep
-   * enough pool.
+   * Tokens to offer for swapping with ERG, each with the ERG behind it: the most of its deepest
+   * confirmed pool's and, while it mints the token, its bank's. The SigmaUSD coins and hodlERG are
+   * listed whenever their banks load, and other tokens with a deep enough pool. Empty until every
+   * source has loaded, so the list isn't reordered as each one comes in.
    */
   listed: Ref<Map<string, bigint>>;
   loading: Ref<boolean>;
@@ -54,18 +60,20 @@ export function useSwapSources(): {
     ...pools.flatMap((source) => source.venues.value).filter(signable),
     ...banks.flatMap((source) => source.venues.value)
   ]);
+  const loading = computed(() => [...pools, ...banks].some((source) => source.loading.value));
   const listed = computed(() => {
+    if (loading.value) return new Map<string, bigint>();
     const confirmed = pools
       .flatMap((source) => source.confirmedPools.value)
       .filter(({ venue }) => signable(venue))
       .map(({ pool }) => pool);
     const deepest = deepestPools(confirmed, MIN_POOL_NANOERGS);
-    return new Map([
-      ...banks.flatMap((source) => source.listed.value),
-      ...[...deepest].map(([id, pool]) => [id, pool.nanoErgs] as const)
-    ]);
+    const depths = new Map(banks.flatMap((source) => source.listed.value));
+    for (const [id, pool] of deepest) {
+      if (pool.nanoErgs > (depths.get(id) ?? 0n)) depths.set(id, pool.nanoErgs);
+    }
+    return depths;
   });
-  const loading = computed(() => [...pools, ...banks].some((source) => source.loading.value));
 
   return { venues, listed, loading };
 }
@@ -135,19 +143,20 @@ function useSigmaUsdBank() {
     SIGMA_USD_PARAMETERS.oracle.nftId,
     (view) => view.spendable[0]
   );
-  const venues = computed(() =>
-    bank.box.value && oracle.box.value
-      ? [sigmaUsdVenue(createBank(bank.box.value, oracle.box.value))]
-      : []
+  const sigmaUsd = computed(
+    () => bank.box.value && oracle.box.value && createBank(bank.box.value, oracle.box.value)
   );
-  // the bank fills any amount it allows, whatever its reserves
-  const listed = computed(() =>
-    venues.value.length
-      ? [SIGMA_USD_PARAMETERS.tokens.stableCoinId, SIGMA_USD_PARAMETERS.tokens.reserveCoinId].map(
-          (id) => [id, 0n] as const
-        )
-      : []
-  );
+  const venues = computed(() => (sigmaUsd.value ? [sigmaUsdVenue(sigmaUsd.value)] : []));
+  const listed = computed(() => {
+    const bank = sigmaUsd.value;
+    if (!bank) return [];
+    const { stableCoinId, reserveCoinId } = SIGMA_USD_PARAMETERS.tokens;
+    const depth = (coin: CoinType) => (bankAllows(bank, "buy", coin) ? bank.baseReserves : 0n);
+    return [
+      [stableCoinId, depth("stable")],
+      [reserveCoinId, depth("reserve")]
+    ] as const;
+  });
   const loading = computed(() => bank.loading.value || oracle.loading.value);
   return { venues, listed, loading };
 }
@@ -158,7 +167,10 @@ function useHodlErg() {
   );
   const bank = computed(() => box.value && parseHodlErgBank(box.value));
   const venues = computed(() => (bank.value ? [hodlErgVenue(bank.value)] : []));
-  const listed = computed(() => (bank.value ? [[HODLERG_TOKEN_ID, 0n] as const] : []));
+  // it mints whatever its reserve of coins allows
+  const listed = computed(() =>
+    bank.value ? [[HODLERG_TOKEN_ID, bank.value.nanoErgs] as const] : []
+  );
   return { venues, listed, loading };
 }
 

@@ -1,18 +1,29 @@
+import { SIGMA_USD_PARAMETERS } from "@fleet-sdk/ageusd-plugin";
 import type { Amount, Box } from "@fleet-sdk/common";
+import { SLong } from "@fleet-sdk/serializer";
 import { describe, expect, it, vi } from "vitest";
 import { nextTick, reactive } from "vue";
 import { uniqueByName, useSwapSources } from "./useSwapSources";
 import ergoDexBox from "@/chains/ergo/swap/venues/fixtures/ergoDexSigUsdPool.json";
+import hodlErgBankBox from "@/chains/ergo/swap/venues/fixtures/hodlErgBankBeforeMint.json";
 import litBox from "@/chains/ergo/swap/venues/fixtures/lithosLitPool.json";
+import { HODLERG_BANK_NFT, HODLERG_TOKEN_ID } from "@/chains/ergo/dex/hodlErg";
+import sigmaUsd from "../../tests/e2e/fixtures/data/sigmausd.json";
 
 const ERGODEX_SIGUSD_NFT = ergoDexBox.assets[0].tokenId;
 const LITHOS_LIT_NFT = litBox.assets[0].tokenId;
 const LIT = litBox.assets[1].tokenId;
+const SIGUSD = ergoDexBox.assets[2].tokenId;
+const { stableCoinId, reserveCoinId, nftId: SIGMAUSD_NFT } = SIGMA_USD_PARAMETERS.tokens;
 
 const mocks = vi.hoisted(() => ({
   wallet: { type: "standard" },
   /** Each subscribed key's pools, as the relay sends them. */
-  pools: new Map<string, Box<Amount>[]>()
+  pools: new Map<string, Box<Amount>[]>(),
+  /** The box `useRelayBox` finds for each singleton token. */
+  boxes: new Map<string, object>(),
+  /** Whether each `useRelayBox` is still waiting on its first read. */
+  boxesLoading: false
 }));
 
 vi.mock("@/stores/walletStore", () => ({ useWalletStore: () => mocks.wallet }));
@@ -27,12 +38,19 @@ vi.mock("@/stores/relayStore", () => ({
   })
 }));
 vi.mock("@/composables/useRelayBox", async () => {
-  const { ref } = await import("vue");
-  return { useRelayBox: () => ({ box: ref(), loading: ref(false) }) };
+  const { shallowRef, ref } = await import("vue");
+  return {
+    useRelayBox: (tokenId: string) => ({
+      box: shallowRef(mocks.boxes.get(tokenId)),
+      loading: ref(mocks.boxesLoading)
+    })
+  };
 });
 
 describe("useSwapSources", () => {
-  async function sources() {
+  async function sources(boxes: Record<string, object> = {}, boxesLoading = false) {
+    mocks.boxes = new Map(Object.entries(boxes));
+    mocks.boxesLoading = boxesLoading;
     const { ERGODEX_POOLS_KEY, LITHOS_POOLS_KEY } =
       await import("@/chains/ergo/services/assetPricingService");
     mocks.pools.set(JSON.stringify(ERGODEX_POOLS_KEY), [ergoDexBox]);
@@ -58,6 +76,45 @@ describe("useSwapSources", () => {
     mocks.wallet.type = "standard";
     await nextTick();
     expect(venues.value.map((v) => v.kind)).toEqual(["ergodex", "lithos"]);
+  });
+
+  it("lists nothing until the banks have loaded too", async () => {
+    mocks.wallet = reactive({ type: "standard" });
+    const { venues, listed, loading } = await sources({}, true);
+
+    expect(loading.value).toBe(true);
+    expect(venues.value).toHaveLength(2);
+    expect(listed.value.size).toBe(0);
+  });
+
+  it("ranks hodlERG by the ERG its bank holds", async () => {
+    mocks.wallet = reactive({ type: "standard" });
+    const { listed } = await sources({ [HODLERG_BANK_NFT]: hodlErgBankBox });
+
+    expect(listed.value.get(HODLERG_TOKEN_ID)).toBe(BigInt(hodlErgBankBox.value));
+  });
+
+  it("ranks a SigmaUSD coin by the bank's reserves only while the bank mints it", async () => {
+    mocks.wallet = reactive({ type: "standard" });
+    const pool = BigInt(ergoDexBox.value);
+    const bank = (rate: string) => ({
+      [SIGMAUSD_NFT]: sigmaUsd.bank,
+      [SIGMA_USD_PARAMETERS.oracle.nftId]: {
+        ...sigmaUsd.oracle,
+        additionalRegisters: { ...sigmaUsd.oracle.additionalRegisters, R4: rate }
+      }
+    });
+
+    // at the snapshot's 308% the bank mints SigRSV but not SigUSD, left to its pool
+    let { listed } = await sources(bank(sigmaUsd.oracle.additionalRegisters.R4));
+    expect(SIGUSD).toBe(stableCoinId);
+    expect(listed.value.get(stableCoinId)).toBe(pool);
+    expect(listed.value.get(reserveCoinId)).toBeGreaterThan(pool);
+
+    // at about 500% it mints both, its reserves deeper than the pool
+    ({ listed } = await sources(bank(SLong(1_850_000_000n).toHex())));
+    expect(listed.value.get(stableCoinId)).toBe(listed.value.get(reserveCoinId));
+    expect(listed.value.get(stableCoinId)).toBeGreaterThan(pool);
   });
 });
 
