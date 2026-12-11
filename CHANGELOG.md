@@ -1,5 +1,33 @@
 # nautilus-wallet
 
+## 2.2.0-beta.0
+
+### Minor Changes
+
+- Move token burning to Send, available in developer mode, where tokens can be burned alone or along with a payment. ([#451](https://github.com/nautls/nautilus-wallet/pull/451)) Thanks [@arobsn](https://github.com/arobsn)!
+- Flag scam and NSFW tokens in transaction history, and mask web addresses in token names. ([#455](https://github.com/nautls/nautilus-wallet/pull/455)) Thanks [@arobsn](https://github.com/arobsn)!
+- Move Send, Swap and Receive to buttons on the home screen, and Home and Activity to the header. Read-only wallets show only Receive. ([#451](https://github.com/nautls/nautilus-wallet/pull/451)) Thanks [@arobsn](https://github.com/arobsn)!
+- Name ErgoDEX pools, the SigmaUSD bank, Babel Fee contracts and the Nautilus service fee when reviewing a transaction. ([#453](https://github.com/nautls/nautilus-wallet/pull/453)) Thanks [@arobsn](https://github.com/arobsn)!
+- Remove token minting and the dApps tab. ([#451](https://github.com/nautls/nautilus-wallet/pull/451)) Thanks [@arobsn](https://github.com/arobsn)!
+- Remove the SigmaUSD dApp, as Swap now mints and redeems SigUSD and SigRSV and shows the bank's reserve ratio. ([#451](https://github.com/nautls/nautilus-wallet/pull/451)) Thanks [@arobsn](https://github.com/arobsn)!
+- Show what a transaction takes from and adds to your wallet as one list of signed amounts when reviewing it, and name where each output goes in plainer words. ([#453](https://github.com/nautls/nautilus-wallet/pull/453)) Thanks [@arobsn](https://github.com/arobsn)!
+- Redesign Send with labeled fields and a section per recipient, and let a removed recipient be restored. ([#454](https://github.com/nautls/nautilus-wallet/pull/454)) Thanks [@arobsn](https://github.com/arobsn)!
+- Add Swap, which trades at the best price across ErgoDEX, SigmaUSD, LithosDex and hodlERG. ([#448](https://github.com/nautls/nautilus-wallet/pull/448)) Thanks [@arobsn](https://github.com/arobsn)!
+- Use new wallet avatars. Each wallet's avatar changes once with this update. ([#451](https://github.com/nautls/nautilus-wallet/pull/451)) Thanks [@arobsn](https://github.com/arobsn)!
+- Move the wallet optimizer from the dApps tab to the wallet settings. ([#451](https://github.com/nautls/nautilus-wallet/pull/451)) Thanks [@arobsn](https://github.com/arobsn)!
+
+### Patch Changes
+
+- Search assets inline from the tab row, by name or token ID. ([#455](https://github.com/nautls/nautilus-wallet/pull/455)) Thanks [@arobsn](https://github.com/arobsn)!
+- Show the tokens a transaction pays its network fee with when reviewing it, instead of a Babel Fee swap. ([#453](https://github.com/nautls/nautilus-wallet/pull/453)) Thanks [@arobsn](https://github.com/arobsn)!
+- Fix change being shown as sent to your address when reviewing a transaction. Change is now left out, unless it carries assets you receive, where it shows the address they go to. ([#453](https://github.com/nautls/nautilus-wallet/pull/453)) Thanks [@arobsn](https://github.com/arobsn)!
+- Show only what a transaction adds to or takes from a contract it spends, instead of the contract's whole balance, when reviewing it. ([#453](https://github.com/nautls/nautilus-wallet/pull/453)) Thanks [@arobsn](https://github.com/arobsn)!
+- Fix a light flash when opening the wallet in dark mode on a light system theme. ([#451](https://github.com/nautls/nautilus-wallet/pull/451)) Thanks [@arobsn](https://github.com/arobsn)!
+- Fix the network fee resetting to the minimum when its settings are opened in Swap. ([#448](https://github.com/nautls/nautilus-wallet/pull/448)) Thanks [@arobsn](https://github.com/arobsn)!
+- Round fiat values in amount fields to the nearest digit instead of up. ([#448](https://github.com/nautls/nautilus-wallet/pull/448)) Thanks [@arobsn](https://github.com/arobsn)!
+- Fix the empty space below the action buttons in some Android browsers. ([#449](https://github.com/nautls/nautilus-wallet/pull/449)) Thanks [@arobsn](https://github.com/arobsn)!
+- Rename the wallet optimizer to wallet health. ([#455](https://github.com/nautls/nautilus-wallet/pull/455)) Thanks [@arobsn](https://github.com/arobsn)!
+
 ## 2.1.0
 
 ### Minor Changes
