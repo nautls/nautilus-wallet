@@ -311,7 +311,9 @@
       "pool": "Pool fee",
       "poolDesc": "Goes to the pool's liquidity providers.",
       "protocol": "Protocol fee",
-      "protocolDesc": "Goes to the SigmaUSD bank reserves.",
+      "protocolDesc": "Stays in the bank's reserves.",
+      "creator": "Creator fee",
+      "creatorDesc": "Goes to the protocol creators.",
       "service": "Service fee",
       "serviceDesc": "Goes to Nautilus to fund its development."
     },

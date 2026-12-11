@@ -51,7 +51,7 @@ const NOTABLE_PRICE_IMPACT = 0.01;
 const ERROR_ID = "swap-error";
 /** The smallest share a percentage shows with two decimals. */
 const MIN_SHOWN_PERCENT = 0.0001;
-const QUICK_PICKS = 6;
+const QUICK_PICKS = 8;
 const SHOWN_DECIMALS = 4;
 
 const wallet = useWalletStore();
@@ -579,7 +579,7 @@ function udec(amount: BigNumber, decimals: number): bigint {
                       >
                         <InfoIcon class="size-3.5" />
                       </TooltipTrigger>
-                      <TooltipContent :collision-padding="16" class="max-w-60 text-pretty">
+                      <TooltipContent :collision-padding="16" class="max-w-80">
                         {{ t(`swap.fees.${fee.kind}Desc`) }}
                       </TooltipContent>
                     </Tooltip>

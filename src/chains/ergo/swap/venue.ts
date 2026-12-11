@@ -68,7 +68,7 @@ export interface SwapVenue {
 
 /** `share` is of the trade, as the venue charges it: 0 when it's waived. */
 export type SwapFee = {
-  kind: "pool" | "protocol" | "service";
+  kind: "pool" | "protocol" | "creator" | "service";
   share: number;
   nanoErgs: bigint;
 };
@@ -83,4 +83,26 @@ export function ergPair(
   if (fromTokenId === toTokenId) return;
   if (fromTokenId === ERG_TOKEN_ID) return { tokenId: toTokenId, buying: true };
   if (toTokenId === ERG_TOKEN_ID) return { tokenId: fromTokenId, buying: false };
+}
+
+/**
+ * The least amount up to `max` that `pays`, searched by doubling then halving. A bank's fees round
+ * down apart, so one unit more can pay a little less: the amount found pays, but a smaller one may
+ * too. Undefined when nothing up to `max` pays.
+ */
+export function leastPaying(pays: (amount: bigint) => boolean, max: bigint): bigint | undefined {
+  let low = 1n;
+  let high = 1n;
+  while (!pays(high)) {
+    if (high >= max) return;
+    low = high + 1n;
+    high = high * 2n < max ? high * 2n : max;
+  }
+
+  while (low < high) {
+    const mid = (low + high) / 2n;
+    if (pays(mid)) high = mid;
+    else low = mid + 1n;
+  }
+  return high;
 }

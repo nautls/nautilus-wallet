@@ -13,7 +13,7 @@ import {
   IMPLEMENTOR_FEE,
   mintableFor
 } from "@/chains/ergo/sigmaUsd/quotes";
-import { ergPair, type NoRouteReason, type SwapQuote, type SwapVenue } from "../venue";
+import { ergPair, leastPaying, type NoRouteReason, type SwapQuote, type SwapVenue } from "../venue";
 
 const PROTOCOL_FEE = 0.02;
 const { stableCoinId, reserveCoinId } = SIGMA_USD_PARAMETERS.tokens;
@@ -129,17 +129,5 @@ function inputFor(
 
   // redeeming pays whole coins' worth, so search the fewest coins that pay enough
   const pays = (coins: bigint) => ergAmountFor(bank, "redeeming", coin, coins, txFee) >= amountOut;
-  let high = 1n;
-  while (!pays(high)) {
-    high *= 2n;
-    if (high > bank.circulatingStableCoins + bank.circulatingReserveCoins) return;
-  }
-
-  let low = high / 2n + 1n;
-  while (low < high) {
-    const mid = (low + high) / 2n;
-    if (pays(mid)) high = mid;
-    else low = mid + 1n;
-  }
-  return high;
+  return leastPaying(pays, bank.circulatingStableCoins + bank.circulatingReserveCoins);
 }
