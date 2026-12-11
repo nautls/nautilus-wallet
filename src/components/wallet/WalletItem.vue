@@ -35,7 +35,7 @@ const props = defineProps<{
 const { t } = useI18n();
 
 const avatar = computed(() => {
-  const seed = blake2b(hex.decode(props.wallet.publicKey), AVATAR_HASH_PARAMS).toHex();
+  const seed = hex.encode(blake2b(hex.decode(props.wallet.publicKey), AVATAR_HASH_PARAMS));
   return new Avatar(wavesStyle, { seed, backgroundColor: AVATAR_BACKGROUNDS }).toDataUri();
 });
 
