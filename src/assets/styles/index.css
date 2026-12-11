@@ -284,7 +284,12 @@ html[data-slide]::view-transition-group(over-header) {
   overflow: clip;
 }
 
-html[data-slide]::view-transition-old(root),
+/* per spec the old and new root are blended with plus-lighter even when they don't animate (Chromium
+   only does it inside its own fade), which doubles the brightness of the app header for the slide */
+html[data-slide]::view-transition-old(root) {
+  display: none;
+}
+
 html[data-slide]::view-transition-new(root),
 html[data-slide]::view-transition-old(base),
 html[data-slide]::view-transition-new(base),
