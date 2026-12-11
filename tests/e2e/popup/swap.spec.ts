@@ -4,6 +4,7 @@ import type { Page } from "@playwright/test";
 import { parse } from "@fleet-sdk/serializer";
 import {
   addErgoDexPool,
+  addHodlErgBank,
   addLithosPool,
   addSigmaUsdBoxes,
   expect,
@@ -161,6 +162,63 @@ test.describe("swap", () => {
     expect(BigInt(bought?.amount ?? 0)).toBe(
       BigInt(pool.assets[1].amount) - BigInt(tx.outputs[0].assets[1].amount)
     );
+  });
+
+  test("mints hodlERG from its bank, with no fee but the service fee", async ({ popup, chain }) => {
+    const bank = addHodlErgBank(chain);
+    chain.addToken({ tokenId: bank.assets[1].tokenId, name: "hodlERG3", decimals: 9 });
+    await popup.navigate("swap");
+    const page = popup.page;
+
+    await pickToAsset(page, /hodlERG3/);
+    await page.getByPlaceholder("0").first().fill("1");
+    await openDetails(page);
+    await expect(page.locator("[data-swap-route]")).toHaveAttribute("data-route-kind", "hodlerg");
+    await expect(page.locator("[data-swap-route]")).toHaveText("via hodlERG");
+    await expect(page.locator("[data-swap-fee]")).toHaveCount(1);
+    await expect(page.locator("[data-swap-fee=service]")).toContainText("0.22%");
+
+    await signSwap(page);
+    await expect(popup.toast("Transaction sent")).toBeVisible();
+
+    const [tx] = chain.submitted;
+    expect(tx.inputs[0].boxId).toBe(bank.boxId);
+    expect(tx.outputs[0].ergoTree).toBe(bank.ergoTree);
+    const net = ERG - NETWORK_FEE;
+    expect(BigInt(tx.outputs[0].value)).toBe(BigInt(bank.value) + net - (net * 22n) / 10_000n);
+  });
+
+  test("burns hodlERG at its bank, paying the creator fee third", async ({ popup, chain }) => {
+    const bank = addHodlErgBank(chain);
+    const hodlErg = bank.assets[1].tokenId;
+    chain.addToken({ tokenId: hodlErg, name: "hodlERG3", decimals: 9 });
+    chain.fund(await addressOf(WALLET_A, 0), {
+      nanoErgs: 1_000_000n,
+      tokens: [{ tokenId: hodlErg, amount: (10n * ERG).toString() }]
+    });
+    await popup.navigate("swap");
+    const page = popup.page;
+
+    await page.getByRole("button", { name: "ERG" }).first().click();
+    await page.getByRole("option", { name: /hodlERG3/ }).click();
+    await expect(page.getByRole("option")).toHaveCount(0);
+    await page.getByPlaceholder("0").first().fill("10");
+    await openDetails(page);
+    await expect(page.locator("[data-swap-route]")).toHaveAttribute("data-route-kind", "hodlerg");
+    await expect(page.locator("[data-swap-fee=protocol]")).toContainText("3%");
+    await expect(page.locator("[data-swap-fee=creator]")).toContainText("0.3%");
+    await expect(page.locator("[data-swap-fee=service]")).toContainText("0.22%");
+
+    await signSwap(page);
+    await expect(popup.toast("Transaction sent")).toBeVisible();
+
+    const [tx] = chain.submitted;
+    expect(tx.outputs[0].ergoTree).toBe(bank.ergoTree);
+    expect(BigInt(tx.outputs[0].assets[1].amount)).toBe(BigInt(bank.assets[1].amount) + 10n * ERG);
+    const ownTree = ErgoAddress.decode(await addressOf(WALLET_A, 0)).ergoTree;
+    expect(tx.outputs[1].ergoTree).toBe(ownTree);
+    // the bank checks the developers' box by the hash of the fee contract's tree
+    expect(tx.outputs[2].ergoTree).toMatch(/^101705000400/);
   });
 
   test("buys an exact amount of SigUSD typed in the receiving field", async ({ popup, chain }) => {

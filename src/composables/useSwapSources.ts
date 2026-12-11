@@ -1,21 +1,28 @@
 import { computed, type Ref, shallowRef, watch } from "vue";
-import { SIGMA_USD_PARAMETERS } from "@fleet-sdk/ageusd-plugin";
+import { type AgeUSDBankBox, type OracleBox, SIGMA_USD_PARAMETERS } from "@fleet-sdk/ageusd-plugin";
 import type { Amount, Box } from "@fleet-sdk/common";
 import type { Key } from "@hergmes/sdk";
 import { useRelayStore } from "@/stores/relayStore";
 import { useWalletStore } from "@/stores/walletStore";
 import { ERGODEX_POOLS_KEY, LITHOS_POOLS_KEY } from "@/chains/ergo/services/assetPricingService";
 import { parseErgoDexPool } from "@/chains/ergo/dex/ergoDex";
+import {
+  HODLERG_BANK_NFT,
+  HODLERG_BANK_TREE,
+  HODLERG_TOKEN_ID,
+  parseHodlErgBank
+} from "@/chains/ergo/dex/hodlErg";
 import { parseLithosPool } from "@/chains/ergo/dex/lithos";
 import { deepestPools, MIN_POOL_NANOERGS, type PoolReserves } from "@/chains/ergo/dex/pools";
 import { ergoDexVenue } from "@/chains/ergo/swap/venues/ergoDex";
+import { hodlErgVenue } from "@/chains/ergo/swap/venues/hodlErg";
 import { lithosVenue } from "@/chains/ergo/swap/venues/lithos";
 import { sigmaUsdVenue } from "@/chains/ergo/swap/venues/sigmaUsd";
 import { canSignV3 } from "@/chains/ergo/transaction/blindSigning";
 import type { SwapVenue } from "@/chains/ergo/swap/venue";
 import { ERG_TOKEN_ID } from "@/constants/ergo";
 import { createBank } from "@/chains/ergo/sigmaUsd/quotes";
-import { useSigmaUsdBoxes } from "@/composables/useSigmaUsdBoxes";
+import { useRelayBox } from "@/composables/useRelayBox";
 import { assetIconMap } from "@/mappers/assetIconMap";
 
 /** Tokens the wallet ships an icon for: they keep their names against any other token. */
@@ -29,7 +36,8 @@ export function useSwapSources(): {
   venues: Ref<SwapVenue[]>;
   /**
    * Tokens to offer for swapping with ERG, each with the ERG its deepest confirmed pool holds:
-   * the SigmaUSD coins, which the bank can always fill, and tokens with a deep enough pool.
+   * the SigmaUSD coins and hodlERG, which their banks can always fill, and tokens with a deep
+   * enough pool.
    */
   listed: Ref<Map<string, bigint>>;
   loading: Ref<boolean>;
@@ -39,12 +47,12 @@ export function useSwapSources(): {
     usePools(ERGODEX_POOLS_KEY, parseErgoDexPool, ergoDexVenue),
     usePools(LITHOS_POOLS_KEY, parseLithosPool, lithosVenue)
   ];
-  const sigmaUsd = useSigmaUsdBank();
+  const banks = [useSigmaUsdBank(), useHodlErg()];
 
   const signable = (venue: SwapVenue) => !venue.requiresV3 || canSignV3(wallet.type);
   const venues = computed(() => [
     ...pools.flatMap((source) => source.venues.value).filter(signable),
-    ...sigmaUsd.venues.value
+    ...banks.flatMap((source) => source.venues.value)
   ]);
   const listed = computed(() => {
     const confirmed = pools
@@ -53,13 +61,11 @@ export function useSwapSources(): {
       .map(({ pool }) => pool);
     const deepest = deepestPools(confirmed, MIN_POOL_NANOERGS);
     return new Map([
-      ...sigmaUsd.listed,
+      ...banks.flatMap((source) => source.listed.value),
       ...[...deepest].map(([id, pool]) => [id, pool.nanoErgs] as const)
     ]);
   });
-  const loading = computed(
-    () => pools.some((source) => source.loading.value) || sigmaUsd.loading.value
-  );
+  const loading = computed(() => [...pools, ...banks].some((source) => source.loading.value));
 
   return { venues, listed, loading };
 }
@@ -116,18 +122,43 @@ function usePools<P extends PoolReserves>(
 
 type ParsedPool = { pool: PoolReserves; venue: SwapVenue } | undefined;
 
+/**
+ * A tx chains on a pending bank box, and reads a pending oracle box as a data input, which the
+ * node accepts: the tx then fails only if that oracle update does, not whenever the update
+ * confirms first.
+ */
 function useSigmaUsdBank() {
-  const { bankBox, oracleBox, loading } = useSigmaUsdBoxes();
+  const bank = useRelayBox<AgeUSDBankBox>(SIGMA_USD_PARAMETERS.tokens.nftId, (view) =>
+    view.spendable.find((box) => box.ergoTree === SIGMA_USD_PARAMETERS.contract)
+  );
+  const oracle = useRelayBox<OracleBox>(
+    SIGMA_USD_PARAMETERS.oracle.nftId,
+    (view) => view.spendable[0]
+  );
   const venues = computed(() =>
-    bankBox.value && oracleBox.value
-      ? [sigmaUsdVenue(createBank(bankBox.value, oracleBox.value))]
+    bank.box.value && oracle.box.value
+      ? [sigmaUsdVenue(createBank(bank.box.value, oracle.box.value))]
       : []
   );
   // the bank fills any amount it allows, whatever its reserves
-  const listed = [
-    SIGMA_USD_PARAMETERS.tokens.stableCoinId,
-    SIGMA_USD_PARAMETERS.tokens.reserveCoinId
-  ].map((id) => [id, 0n] as const);
+  const listed = computed(() =>
+    venues.value.length
+      ? [SIGMA_USD_PARAMETERS.tokens.stableCoinId, SIGMA_USD_PARAMETERS.tokens.reserveCoinId].map(
+          (id) => [id, 0n] as const
+        )
+      : []
+  );
+  const loading = computed(() => bank.loading.value || oracle.loading.value);
+  return { venues, listed, loading };
+}
+
+function useHodlErg() {
+  const { box, loading } = useRelayBox(HODLERG_BANK_NFT, (view) =>
+    view.spendable.find((box) => box.ergoTree === HODLERG_BANK_TREE)
+  );
+  const bank = computed(() => box.value && parseHodlErgBank(box.value));
+  const venues = computed(() => (bank.value ? [hodlErgVenue(bank.value)] : []));
+  const listed = computed(() => (bank.value ? [[HODLERG_TOKEN_ID, 0n] as const] : []));
   return { venues, listed, loading };
 }
 

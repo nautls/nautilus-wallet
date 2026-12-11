@@ -195,6 +195,15 @@ export function addLithosPool(chain: MockChain): MockBox {
   return box;
 }
 
+/** Adds the mainnet hodlERG3 bank. */
+export function addHodlErgBank(chain: MockChain): MockBox {
+  const box = JSON.parse(
+    readFileSync(path.resolve(import.meta.dirname, "data/hodlerg.json"), "utf8")
+  ) as MockBox;
+  chain.addBox(box);
+  return box;
+}
+
 /**
  * Adds the mainnet ERG/SigUSD ErgoDEX pool, or, given `reserves`, a pool with the same contract
  * and its own NFT trading ERG against `reserves.tokenId`. Returns the pool box.
