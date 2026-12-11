@@ -1,6 +1,8 @@
 {
   "common": {
     "cancel": "Batalke",
+    "undo": "Wangsulaken",
+    "backTo": "Wangsul dhateng {page}",
     "search": "Goleki",
     "copy": "Salin",
     "copied": "Disalin",
@@ -92,30 +94,41 @@
       "waiting": "Relay nembe sibuk lan nyuwun supados dicobi malih mangke. Saldo saged mboten paling anyar.",
       "noRelay": "Dereng wonten server relay ingkang dipuntetepaken. Tetepaken ing {link}.",
       "outdated": "Relay ngagem versi {version}, nanging versi Nautilus punika mbetahaken {required} utawi ingkang langkung enggal. Sawetawis fitur saged mboten lumampah. Pilih relay sanès ing {link}.",
-      "tooManyBoxes": "Dompet punika gadhah box kathah sanget ngantos relay mboten saged ngetut. Konsolidasi kanthi {link}.",
-      "walletHealth": "Optimalisasi Dompet",
+      "tooManyBoxes": "Dompet punika gadhah box kathah sanget ngantos relay mboten saged ngetut. Konsolidasi wonten ing {link}.",
+      "walletHealth": "Kesehatan dompet",
       "settings": "setelan",
       "refused": "Relay mboten saged ngetut dompet punika. Saldo saged mboten paling anyar."
     },
     "nav": {
-      "activity": "Riwayat",
+      "home": "Beranda",
+      "activity": "Aktivitas",
       "receive": "Tampa",
-      "send": "Kirimke"
+      "send": "Kirimke",
+      "swap": "Ijol"
     },
     "menu": {
       "noWalletsFound": "Mboten wonten dompet kapanggihaken.",
-      "newWallet": "Dompet enggal",
+      "newWallet": "Tambah dompet",
       "settings": "Setelan",
-      "about": "Babagan",
-      "showBalances": "Tampilake saldo",
-      "hideBalances": "Delikake saldo",
+      "about": "Babagan Nautilus",
+      "showBalances": "Tampilake jumlah",
+      "hideBalances": "Dhelikaken jumlah",
       "lightMode": "Ganti menyang mode padhang",
       "darkMode": "Ganti menyang mode peteng",
       "openSidePanel": "Bukak ing panel pinggir",
-      "openPopup": "Bukak ing popup"
+      "openPopup": "Bukak ing popup",
+      "more": "Pilihan sanesipun",
+      "lock": "Kunci Nautilus",
+      "unlock": "Bikak kunci Nautilus"
     }
   },
   "asset": {
+    "actions": "Tindakan dompet",
+    "newFeature": "Enggal",
+    "flagged": {
+      "scam": "Dipuntandhani minangka penipuan",
+      "nsfw": "Dipuntandhani minangka NSFW"
+    },
     "totalBalance": "Duwit dompet",
     "totalBalanceNoRate": "Duwit dompet ing ERG, kurs {currency} mboten wonten",
     "balanceHidden": "Duwit dipun dhelikaken",
@@ -125,6 +138,12 @@
     "noConversionRate": "Mboten wonten kurs konversi",
     "add": "Tambah aset",
     "noAssetsFound": "Mboten wonten aset kapanggihaken.",
+    "search": {
+      "open": "Pados aset",
+      "label": "Pados aset",
+      "placeholder": "Pados miturut nami utawi ID token",
+      "close": "Tutup pados"
+    },
     "pending": {
       "includes": "Kalebet {amount} pending",
       "includesAsset": "Kalebet {amount} {asset} pending",
@@ -187,11 +206,19 @@
   "transaction": {
     "history": {
       "txState": "Pending | {count} konfirmasi | {count} konfirmasi",
+      "unconfirmed": "Dereng dipunkonfirmasi",
       "received": "Dipuntampi",
       "sent": "Dipunkintun",
       "swapped": "Dipunijolaken",
       "mixed": "Dipunkintun lan dipuntampi",
       "noChange": "Mboten wonten ewahipun saldo",
+      "pending": {
+        "received": "Nampi",
+        "sent": "Ngirimaken",
+        "swapped": "Ngijolaken",
+        "mixed": "Ngirimaken lan nampi",
+        "noChange": "Mboten wonten ewahipun saldo"
+      },
       "empty": "Panjenengan dereng gadhah riwayat transaksi.",
       "nextPage": "Muat langkung kathah transaksi",
       "today": "Dinten punika",
@@ -210,6 +237,7 @@
       "recipientN": "Panampi {n}",
       "addRecipient": "Tambah panampi",
       "removeRecipient": "Busak panampi",
+      "recipientRemoved": "{name} dipunbusak",
       "assets": "Aset",
       "addAllAssets": "Tambah sedaya aset",
       "addAllAssetsDesc": "Tambah sedaya aset dhateng dhaptar kirim.",
@@ -225,13 +253,28 @@
       "nsfwTokens": "Tambah sedaya token NSFW",
       "nsfwTokensDesc": "Panjenengan mboten gadhah token NSFW ing daftar ireng. | Tambah token NSFW ing daftar ireng ingkang panjenengan gadhahi. | Tambah {count} token NSFW ing daftar ireng ingkang panjenengan gadhahi.",
       "noSelectedTokensToBurnError": "Mangga pilih paling mboten setunggal token kangge dipunbakar",
-      "burn": "Bakar"
+      "burn": "Bakar",
+      "removeBurnRow": "Busak pembakaran token"
     },
     "sign": {
-      "sendingToYourAddress": "Nirimaken dhateng alamat panjenengan",
+      "sendingToYourAddress": "Mindhahaken dhateng alamat panjenengan",
+      "arrivingAtYourAddress": "Dumugi ing alamat panjenengan",
       "sendingToContract": "Nirimaken dhateng kontrak",
-      "sendingToScriptHash": "Ngirimaken dhateng hash skrip",
-      "sendingToExternalAddress": "Nirimaken dhateng alamat eksternal",
+      "withdrawingFromContract": "Mundhut saking kontrak",
+      "swappingWithContract": "Ngijolaken kaliyan kontrak",
+      "updatingContract": "Nganyari kontrak",
+      "sendingToNamed": "Ngirimaken dhateng {name}",
+      "swappingWithNamed": "Ngijolaken kaliyan {name}",
+      "withdrawingFromNamed": "Mundhut saking {name}",
+      "updatingNamed": "Nganyari {name}",
+      "contracts": {
+        "babelFee": "Kontrak Babel Fee",
+        "ergoDexPool": "Pool ErgoDEX",
+        "sigmaUsdBank": "Bank SigmaUSD"
+      },
+      "sendingToScriptHash": "Ngirimaken dhateng kontrak ingkang dipundhelikaken",
+      "sendingToExternalAddress": "Ngirimaken dhateng dompet sanes",
+      "donatingToNautilus": "Nyumbang dhateng Nautilus",
       "broadcastError": "Transmisi transaksi gagal",
       "newToken": "Token enggal",
       "newTokenDesc": "Token punika badhe dipun-mint ing transaksi punika.",
@@ -239,17 +282,58 @@
       "burning": "Bakar",
       "burningDesc": "Aset ing ngandhap punika badhe ical. Cekapaken kemawon menawi panjenengan mangertos persis menapa ingkang panjenengan lampahi.",
       "burningConfirm": "Bakar token kanthi permanen",
-      "totalOutput": "Total aset ingkang medal saking dompet panjenengan",
-      "totalInput": "Total aset ingkang mlebet dhateng dompet panjenengan",
-      "details": "Rincian transaksi",
+      "totalOutput": "Ngirimaken",
+      "totalInput": "Nampi",
+      "totalChange": "Ngirimaken lan nampi",
+      "details": "Rincian",
       "scriptHash": "Hash skrip",
       "networkFee": "Biaya jaringan",
+      "serviceFee": "Biaya layanan Nautilus",
       "reviewTx": "Review transaksi",
       "reviewTxDesc": "Review transaksi sadurunge nggunakake tanda tangan.",
       "buildError": "Nggawe transaksi gagal",
       "success": "Transaksi sampun kakirim",
+      "donationThanks": "Matur nuwun sampun nyengkuyung Nautilus",
+      "viewInActivity": "Tingali ing aktivitas",
       "signError": "Tanda tangan transaksi gagal"
     }
+  },
+  "swap": {
+    "youPay": "Panjenengan mbayar",
+    "youReceive": "Panjenengan nampi",
+    "reverse": "Walik arah",
+    "selectToken": "Pilih token",
+    "enterAmount": "Lebetaken jumlah",
+    "swapAnyway": "Tetep ijolaken",
+    "via": "lumantar {venue}",
+    "popular": "Populer",
+    "fees": {
+      "pool": "Biaya pool",
+      "poolDesc": "Dipunparingaken dhateng panyedhiya likuiditas pool.",
+      "protocol": "Biaya protokol",
+      "protocolDesc": "Tetep wonten ing cadhangan bank.",
+      "creator": "Biaya pangripta",
+      "creatorDesc": "Dipunparingaken dhateng pangripta protokol.",
+      "service": "Biaya layanan",
+      "serviceDesc": "Dipunparingaken dhateng Nautilus kangge mbiayai pangembanganipun."
+    },
+    "priceImpact": "Dampak rega",
+    "priceImpactDesc": "Sepinten ageng transaksi panjenengan ngewahi rega pool, tanpa biaya. Transaksi ingkang langkung ageng ngewahi langkung kathah.",
+    "reserveRatio": "Rasio cadhangan",
+    "reserveRatioDesc": "Cadhangan ERG bank dipuntandhingaken kaliyan SigUSD ingkang beredar. Nyithak SigUSD lan nebus SigRSV mbetahaken {min} utawi langkung, lan nyithak SigRSV {max} utawi kirang.",
+    "largePriceDifference": "Bentenipun rega ageng ({percent})",
+    "totalFees": "Biaya",
+    "noRoute": "Lebetaken jumlah sanes utawi pilih aset sanes",
+    "maxPay": "Panjenengan saged mbayar ngantos {max}",
+    "maxReceive": "Panjenengan saged nampi ngantos {max}",
+    "minPay": "Panjenengan kedah mbayar paling sekedhik {min}",
+    "minPayOrFee": "Panjenengan kedah mbayar paling sekedhik {min} utawi nyudo biaya jaringan",
+    "minReceive": "Panjenengan kedah nampi paling sekedhik {min}",
+    "minReceiveOrFee": "Panjenengan kedah nampi paling sekedhik {min} utawi nyudo biaya jaringan",
+    "amountTooSmall": "Lebetaken jumlah ingkang langkung ageng",
+    "amountTooSmallForFee": "Lebetaken jumlah ingkang langkung ageng utawi sudo biaya jaringan",
+    "amountTooLarge": "Lebetaken jumlah ingkang langkung alit",
+    "priceChanged": "Reganipun ewah. Priksa penawaran enggal lan cobi malih."
   },
   "wallet": {
     "masterPassword": "Sandi utama",
@@ -428,7 +512,7 @@
     "wallet": {
       "walletNameDesc": "Setel jeneng kangge dompet panjenengan.",
       "maintenance": "Serep lan pangopènan",
-      "maintenanceDesc": "Ekspor, serep, utawa sinkronaken malih dompet iki.",
+      "maintenanceDesc": "Ekspor, serep, optimalaken, utawa sinkronaken malih dompet iki.",
       "xPubKeyDesc": "Gunakaken pilihan punika kangge ngekspor kunci publik ingkang dipunwiyaraken saking dompet panjenengan.",
       "walletPasswordDesc": "Sandi sing mbukak dompet iki.",
       "mnemonicBackupDesc": "Tampilake lan serep frasa pemulihan dompet iki.",
@@ -491,7 +575,8 @@
   "about": {
     "nautilusWallet": "Nautilus Wallet",
     "quote": "Dipunbangun kanthi rahasia, sumber bagean saking sumber ingkang mboten dipunsebutaken jenengipun. Njelajahi sagara ing ngajeng panguwaos pamarentahan ing dharatan.",
-    "donation": "Dukung pangembangan Nautilus Wallet kanthi nyumbang."
+    "donation": "Nautilus punika gratis lan open source. Sumbangan mbiyantu supados tetep lelayaran.",
+    "donate": "Nyumbang"
   },
   "connector": {
     "notSecure": "Mboten aman",
@@ -592,8 +677,8 @@
     }
   },
   "walletHealth": {
-    "title": "Optimalisasi Dompet",
-    "summary": "Damel dompet panjenengan langkung cepet lan ngindhari demurrage kanthi nggabungaken UTxO.",
+    "title": "Kesehatan dompet",
+    "summary": "Priksa UTxO panjenengan lan gabungaken supados dompet langkung cepet lan nyingkiri demurrage.",
     "description": "Gunakaken piranti punika kangge nggabungaken UTxO panjenengan, ningkataken kinerja lan ngindhari biaya {demurrage}.",
     "demurrage": "demurrage",
     "utxoCount": "Cacahipun UTxO",

@@ -1,6 +1,8 @@
 {
   "common": {
     "cancel": "Cancelar",
+    "undo": "Desfazer",
+    "backTo": "Voltar para {page}",
     "search": "Pesquisar",
     "copy": "Copiar",
     "copied": "Copiado",
@@ -92,30 +94,41 @@
       "waiting": "O relay está ocupado e pediu para tentar novamente mais tarde. Os saldos podem estar desatualizados.",
       "noRelay": "Nenhum servidor relay está definido. Defina um nas {link}.",
       "outdated": "O relay usa a versão {version}, mas esta versão do Nautilus precisa da {required} ou mais recente. Alguns recursos podem não funcionar. Escolha outro relay nas {link}.",
-      "tooManyBoxes": "Esta carteira tem caixas demais para o relay acompanhar. Consolide-as com a {link}.",
-      "walletHealth": "Otimização de Carteira",
+      "tooManyBoxes": "Esta carteira tem caixas demais para o relay acompanhar. Consolide-as em {link}.",
+      "walletHealth": "Saúde da carteira",
       "settings": "configurações",
       "refused": "O relay não consegue acompanhar esta carteira. Os saldos podem estar desatualizados."
     },
     "nav": {
-      "activity": "Histórico",
+      "home": "Início",
+      "activity": "Atividade",
       "receive": "Receber",
-      "send": "Enviar"
+      "send": "Enviar",
+      "swap": "Trocar"
     },
     "menu": {
       "noWalletsFound": "Nenhuma carteira encontrada.",
-      "newWallet": "Nova carteira",
+      "newWallet": "Adicionar carteira",
       "settings": "Configurações",
-      "about": "Sobre",
-      "showBalances": "Mostrar saldos",
-      "hideBalances": "Ocultar saldos",
+      "about": "Sobre o Nautilus",
+      "showBalances": "Mostrar valores",
+      "hideBalances": "Ocultar valores",
       "lightMode": "Mudar para o modo claro",
       "darkMode": "Mudar para o modo escuro",
       "openSidePanel": "Abrir no painel lateral",
-      "openPopup": "Abrir no pop-up"
+      "openPopup": "Abrir no pop-up",
+      "more": "Mais opções",
+      "lock": "Bloquear o Nautilus",
+      "unlock": "Desbloquear o Nautilus"
     }
   },
   "asset": {
+    "actions": "Ações da carteira",
+    "newFeature": "Novo",
+    "flagged": {
+      "scam": "Marcado como golpe",
+      "nsfw": "Marcado como NSFW"
+    },
     "totalBalance": "Saldo da carteira",
     "totalBalanceNoRate": "Saldo da carteira em ERG, cotação em {currency} indisponível",
     "balanceHidden": "Saldo oculto",
@@ -125,6 +138,12 @@
     "noConversionRate": "Sem taxa de conversão",
     "add": "Adicionar ativo",
     "noAssetsFound": "Nenhum ativo encontrado.",
+    "search": {
+      "open": "Pesquisar ativos",
+      "label": "Pesquisar ativos",
+      "placeholder": "Pesquise por nome ou ID do token",
+      "close": "Fechar pesquisa"
+    },
     "pending": {
       "includes": "Inclui {amount} pendente",
       "includesAsset": "Inclui {amount} {asset} pendente",
@@ -187,11 +206,19 @@
   "transaction": {
     "history": {
       "txState": "Pendente | {count} confirmação | {count} confirmações",
+      "unconfirmed": "Não confirmada",
       "received": "Recebido",
       "sent": "Enviado",
       "swapped": "Trocado",
       "mixed": "Enviado e recebido",
       "noChange": "Sem alteração de saldo",
+      "pending": {
+        "received": "Recebendo",
+        "sent": "Enviando",
+        "swapped": "Trocando",
+        "mixed": "Enviando e recebendo",
+        "noChange": "Sem alteração de saldo"
+      },
       "empty": "Você ainda não tem histórico de transações.",
       "nextPage": "Carregar mais transações",
       "today": "Hoje",
@@ -210,6 +237,7 @@
       "recipientN": "Destinatário {n}",
       "addRecipient": "Adicionar destinatário",
       "removeRecipient": "Remover destinatário",
+      "recipientRemoved": "{name} removido",
       "assets": "Ativos",
       "addAllAssets": "Adicionar todos os ativos",
       "addAllAssetsDesc": "Adicione todos os ativos à lista de envio.",
@@ -225,13 +253,28 @@
       "nsfwTokens": "Adicionar todos os tokens NSFW",
       "nsfwTokensDesc": "Você não possui nenhum token NSFW da lista negra. | Adicionar o token NSFW da lista negra que você possui. | Adicionar os {count} tokens NSFW da lista negra que você possui.",
       "noSelectedTokensToBurnError": "Selecione pelo menos um token para queimar",
-      "burn": "Queimar"
+      "burn": "Queimar",
+      "removeBurnRow": "Remover queima de tokens"
     },
     "sign": {
-      "sendingToYourAddress": "Enviando para seu endereço",
+      "sendingToYourAddress": "Movendo para seu endereço",
+      "arrivingAtYourAddress": "Chegando ao seu endereço",
       "sendingToContract": "Enviando para contrato",
-      "sendingToScriptHash": "Enviando para hash de script",
-      "sendingToExternalAddress": "Enviando para endereço externo",
+      "withdrawingFromContract": "Sacando do contrato",
+      "swappingWithContract": "Trocando com contrato",
+      "updatingContract": "Atualizando contrato",
+      "sendingToNamed": "Enviando para {name}",
+      "swappingWithNamed": "Trocando com {name}",
+      "withdrawingFromNamed": "Sacando de {name}",
+      "updatingNamed": "Atualizando {name}",
+      "contracts": {
+        "babelFee": "Contrato Babel Fee",
+        "ergoDexPool": "Pool da ErgoDEX",
+        "sigmaUsdBank": "Banco do SigmaUSD"
+      },
+      "sendingToScriptHash": "Enviando para contrato oculto",
+      "sendingToExternalAddress": "Enviando para outra carteira",
+      "donatingToNautilus": "Doando para o Nautilus",
       "broadcastError": "Falha ao transmitir a transação",
       "newToken": "Novo token",
       "newTokenDesc": "Este token será emitido nesta transação.",
@@ -239,17 +282,58 @@
       "burning": "Queima",
       "burningDesc": "Os ativos listados abaixo serão perdidos. Apenas continue se souber exatamente o que está fazendo.",
       "burningConfirm": "Queimar tokens permanentemente",
-      "totalOutput": "Total saindo da sua carteira",
-      "totalInput": "Total entrando na sua carteira",
-      "details": "Detalhes da transação",
+      "totalOutput": "Enviando",
+      "totalInput": "Recebendo",
+      "totalChange": "Enviando e recebendo",
+      "details": "Detalhamento",
       "scriptHash": "Hash de script",
       "networkFee": "Taxa de rede",
+      "serviceFee": "Taxa de serviço do Nautilus",
       "reviewTx": "Revisão da transação",
       "reviewTxDesc": "Revise a transação antes de assinar.",
       "buildError": "Falha ao montar a transação",
       "success": "Transação enviada",
+      "donationThanks": "Obrigado por apoiar o Nautilus",
+      "viewInActivity": "Ver em atividade",
       "signError": "Falha ao assinar a transação"
     }
+  },
+  "swap": {
+    "youPay": "Você paga",
+    "youReceive": "Você recebe",
+    "reverse": "Inverter direção",
+    "selectToken": "Selecione um token",
+    "enterAmount": "Insira um valor",
+    "swapAnyway": "Trocar mesmo assim",
+    "via": "via {venue}",
+    "popular": "Populares",
+    "fees": {
+      "pool": "Taxa do pool",
+      "poolDesc": "Vai para os provedores de liquidez do pool.",
+      "protocol": "Taxa do protocolo",
+      "protocolDesc": "Fica nas reservas do banco.",
+      "creator": "Taxa dos criadores",
+      "creatorDesc": "Vai para os criadores do protocolo.",
+      "service": "Taxa de serviço",
+      "serviceDesc": "Vai para o Nautilus para financiar seu desenvolvimento."
+    },
+    "priceImpact": "Impacto no preço",
+    "priceImpactDesc": "Quanto sua troca move o preço do pool, sem contar as taxas. Trocas maiores o movem mais.",
+    "reserveRatio": "Taxa de reserva",
+    "reserveRatioDesc": "As reservas de ERG do banco em relação ao SigUSD em circulação. Cunhar SigUSD e resgatar SigRSV exigem {min} ou mais, e cunhar SigRSV, {max} ou menos.",
+    "largePriceDifference": "Grande diferença de preço ({percent})",
+    "totalFees": "Taxas",
+    "noRoute": "Insira outro valor ou selecione outro ativo",
+    "maxPay": "Você pode pagar até {max}",
+    "maxReceive": "Você pode receber até {max}",
+    "minPay": "Você precisa pagar pelo menos {min}",
+    "minPayOrFee": "Você precisa pagar pelo menos {min} ou reduzir a taxa de rede",
+    "minReceive": "Você precisa receber pelo menos {min}",
+    "minReceiveOrFee": "Você precisa receber pelo menos {min} ou reduzir a taxa de rede",
+    "amountTooSmall": "Insira um valor maior",
+    "amountTooSmallForFee": "Insira um valor maior ou reduza a taxa de rede",
+    "amountTooLarge": "Insira um valor menor",
+    "priceChanged": "O preço mudou. Confira a nova cotação e tente novamente."
   },
   "wallet": {
     "masterPassword": "Senha mestra",
@@ -428,7 +512,7 @@
     "wallet": {
       "walletNameDesc": "Defina um nome para sua carteira.",
       "maintenance": "Backup e manutenção",
-      "maintenanceDesc": "Exporte, faça backup ou ressincronize esta carteira.",
+      "maintenanceDesc": "Exporte, faça backup, otimize ou ressincronize esta carteira.",
       "xPubKeyDesc": "Use esta opção para exportar a chave pública estendida da sua carteira.",
       "walletPasswordDesc": "A senha que desbloqueia esta carteira.",
       "mnemonicBackupDesc": "Revele e faça backup da frase de recuperação desta carteira.",
@@ -491,7 +575,8 @@
   "about": {
     "nautilusWallet": "Nautilus Wallet",
     "quote": "Construído em segredo, obtendo peças de fontes não nomeadas. Navega pelos mares além do alcance de governos terrestres.",
-    "donation": "Apoie o desenvolvimento da Nautilus Wallet com uma doação."
+    "donation": "O Nautilus é gratuito e de código aberto. As doações ajudam a mantê-lo navegando.",
+    "donate": "Doar"
   },
   "connector": {
     "notSecure": "Não seguro",
@@ -592,8 +677,8 @@
     }
   },
   "walletHealth": {
-    "title": "Otimização de Carteira",
-    "summary": "Acelere sua carteira e evite a sobrestadia consolidando UTxOs.",
+    "title": "Saúde da carteira",
+    "summary": "Verifique seus UTxOs e consolide-os para acelerar sua carteira e evitar a sobrestadia.",
     "description": "Use esta ferramenta para consolidar os seus UTxOs, aumentando o desempenho e evitando a taxa de {demurrage}.",
     "demurrage": "sobrestadia",
     "utxoCount": "Quantidade de UTxOs",

@@ -1,6 +1,8 @@
 {
   "common": {
     "cancel": "Abbrechen",
+    "undo": "Rückgängig",
+    "backTo": "Zurück zu {page}",
     "search": "Suchen",
     "copy": "Kopieren",
     "copied": "Kopiert",
@@ -92,30 +94,41 @@
       "waiting": "Das Relay ist ausgelastet und bittet, es später erneut zu versuchen. Guthaben sind möglicherweise nicht aktuell.",
       "noRelay": "Es ist kein Relay-Server festgelegt. Leg einen in den {link} fest.",
       "outdated": "Das Relay verwendet Version {version}, diese Version von Nautilus benötigt aber {required} oder neuer. Einige Funktionen funktionieren möglicherweise nicht. Wähle in den {link} ein anderes Relay.",
-      "tooManyBoxes": "Diese Wallet hat zu viele Boxen, als dass das Relay ihr folgen könnte. Konsolidiere sie mit dem {link}.",
-      "walletHealth": "Wallet-Optimierer",
+      "tooManyBoxes": "Diese Wallet hat zu viele Boxen, als dass das Relay ihr folgen könnte. Konsolidiere sie unter {link}.",
+      "walletHealth": "Wallet-Zustand",
       "settings": "Einstellungen",
       "refused": "Das Relay kann dieser Wallet nicht folgen. Guthaben sind möglicherweise nicht aktuell."
     },
     "nav": {
-      "activity": "Verlauf",
+      "home": "Start",
+      "activity": "Aktivität",
       "receive": "Empfangen",
-      "send": "Senden"
+      "send": "Senden",
+      "swap": "Tauschen"
     },
     "menu": {
       "noWalletsFound": "Keine Wallets gefunden.",
-      "newWallet": "Neue Wallet",
+      "newWallet": "Wallet hinzufügen",
       "settings": "Einstellungen",
-      "about": "Info",
-      "showBalances": "Guthaben anzeigen",
-      "hideBalances": "Guthaben ausblenden",
+      "about": "Über Nautilus",
+      "showBalances": "Beträge anzeigen",
+      "hideBalances": "Beträge ausblenden",
       "lightMode": "Zum hellen Modus wechseln",
       "darkMode": "Zum dunklen Modus wechseln",
       "openSidePanel": "In Seitenleiste öffnen",
-      "openPopup": "Im Popup öffnen"
+      "openPopup": "Im Popup öffnen",
+      "more": "Weitere Optionen",
+      "lock": "Nautilus sperren",
+      "unlock": "Nautilus entsperren"
     }
   },
   "asset": {
+    "actions": "Wallet-Aktionen",
+    "newFeature": "Neu",
+    "flagged": {
+      "scam": "Als Scam markiert",
+      "nsfw": "Als NSFW markiert"
+    },
     "totalBalance": "Wallet-Guthaben",
     "totalBalanceNoRate": "Wallet-Guthaben in ERG, {currency}-Kurs nicht verfügbar",
     "balanceHidden": "Guthaben ausgeblendet",
@@ -125,6 +138,12 @@
     "noConversionRate": "Kein Umrechnungskurs",
     "add": "Asset hinzufügen",
     "noAssetsFound": "Keine Assets gefunden.",
+    "search": {
+      "open": "Assets suchen",
+      "label": "Assets suchen",
+      "placeholder": "Nach Name oder Token-ID suchen",
+      "close": "Suche schließen"
+    },
     "pending": {
       "includes": "Enthält {amount} ausstehend",
       "includesAsset": "Enthält {amount} {asset} ausstehend",
@@ -187,11 +206,19 @@
   "transaction": {
     "history": {
       "txState": "Ausstehend | {count} Bestätigung | {count} Bestätigungen",
+      "unconfirmed": "Unbestätigt",
       "received": "Empfangen",
       "sent": "Gesendet",
       "swapped": "Getauscht",
       "mixed": "Gesendet und empfangen",
       "noChange": "Keine Guthabenänderung",
+      "pending": {
+        "received": "Wird empfangen",
+        "sent": "Wird gesendet",
+        "swapped": "Wird getauscht",
+        "mixed": "Wird gesendet und empfangen",
+        "noChange": "Keine Guthabenänderung"
+      },
       "empty": "Du hast noch keine Transaktionshistorie.",
       "nextPage": "Weitere Transaktionen laden",
       "today": "Heute",
@@ -210,6 +237,7 @@
       "recipientN": "Empfänger {n}",
       "addRecipient": "Empfänger hinzufügen",
       "removeRecipient": "Empfänger entfernen",
+      "recipientRemoved": "{name} entfernt",
       "assets": "Assets",
       "addAllAssets": "Alle Assets hinzufügen",
       "addAllAssetsDesc": "Alle Assets zur Sendliste hinzufügen.",
@@ -225,13 +253,28 @@
       "nsfwTokens": "Alle NSFW-Token hinzufügen",
       "nsfwTokensDesc": "Du besitzt keine als NSFW gelisteten Token. | Den als NSFW gelisteten Token hinzufügen, den du besitzt. | Die {count} als NSFW gelisteten Token hinzufügen, die du besitzt.",
       "noSelectedTokensToBurnError": "Wähle mindestens einen Token zum Verbrennen aus",
-      "burn": "Verbrennen"
+      "burn": "Verbrennen",
+      "removeBurnRow": "Token-Verbrennung entfernen"
     },
     "sign": {
-      "sendingToYourAddress": "Senden an deine Adresse",
+      "sendingToYourAddress": "Wird zu deiner Adresse verschoben",
+      "arrivingAtYourAddress": "Kommt an deiner Adresse an",
       "sendingToContract": "Senden an Vertrag",
-      "sendingToScriptHash": "Senden an Script-Hash",
-      "sendingToExternalAddress": "Senden an externe Adresse",
+      "withdrawingFromContract": "Abheben vom Vertrag",
+      "swappingWithContract": "Tauschen mit Vertrag",
+      "updatingContract": "Vertrag wird aktualisiert",
+      "sendingToNamed": "Senden an {name}",
+      "swappingWithNamed": "Tauschen mit {name}",
+      "withdrawingFromNamed": "Abheben von {name}",
+      "updatingNamed": "{name} wird aktualisiert",
+      "contracts": {
+        "babelFee": "Babel-Fee-Vertrag",
+        "ergoDexPool": "ErgoDEX-Pool",
+        "sigmaUsdBank": "SigmaUSD-Bank"
+      },
+      "sendingToScriptHash": "Senden an verborgenen Vertrag",
+      "sendingToExternalAddress": "Senden an eine andere Wallet",
+      "donatingToNautilus": "Spende an Nautilus",
       "broadcastError": "Senden der Transaktion fehlgeschlagen",
       "newToken": "Neuer Token",
       "newTokenDesc": "Dieser Token wird erstellt.",
@@ -239,17 +282,58 @@
       "burning": "Verbrennen",
       "burningDesc": "Die unten aufgeführten Assets gehen verloren. Fahr nur fort, wenn du genau weißt, was du tust.",
       "burningConfirm": "Token dauerhaft verbrennen",
-      "totalOutput": "Gesamte Assets, die deine Wallet verlassen",
-      "totalInput": "Gesamte Assets, die deine Wallet erreichen",
-      "details": "Transaktionsdetails",
+      "totalOutput": "Senden",
+      "totalInput": "Empfangen",
+      "totalChange": "Senden und empfangen",
+      "details": "Aufschlüsselung",
       "scriptHash": "Script-Hash",
       "networkFee": "Netzwerkgebühr",
+      "serviceFee": "Nautilus-Servicegebühr",
       "reviewTx": "Transaktion überprüfen",
       "reviewTxDesc": "Überprüf die Transaktion, bevor du sie signierst.",
       "buildError": "Transaktion konnte nicht erstellt werden",
       "success": "Transaktion gesendet",
+      "donationThanks": "Danke, dass du Nautilus unterstützt",
+      "viewInActivity": "In Aktivität anzeigen",
       "signError": "Signieren der Transaktion fehlgeschlagen"
     }
+  },
+  "swap": {
+    "youPay": "Du zahlst",
+    "youReceive": "Du erhältst",
+    "reverse": "Richtung umkehren",
+    "selectToken": "Token auswählen",
+    "enterAmount": "Betrag eingeben",
+    "swapAnyway": "Trotzdem tauschen",
+    "via": "über {venue}",
+    "popular": "Beliebt",
+    "fees": {
+      "pool": "Pool-Gebühr",
+      "poolDesc": "Geht an die Liquiditätsanbieter des Pools.",
+      "protocol": "Protokollgebühr",
+      "protocolDesc": "Bleibt in den Reserven der Bank.",
+      "creator": "Entwicklergebühr",
+      "creatorDesc": "Geht an die Entwickler des Protokolls.",
+      "service": "Servicegebühr",
+      "serviceDesc": "Geht an Nautilus, um die Entwicklung zu finanzieren."
+    },
+    "priceImpact": "Preisauswirkung",
+    "priceImpactDesc": "Wie stark dein Tausch den Preis des Pools bewegt, ohne Gebühren. Größere Tauschvorgänge bewegen ihn stärker.",
+    "reserveRatio": "Reservequote",
+    "reserveRatioDesc": "Die ERG-Reserven der Bank im Verhältnis zu den umlaufenden SigUSD. Das Prägen von SigUSD und das Einlösen von SigRSV erfordern {min} oder mehr, das Prägen von SigRSV {max} oder weniger.",
+    "largePriceDifference": "Große Preisdifferenz ({percent})",
+    "totalFees": "Gebühren",
+    "noRoute": "Gib einen anderen Betrag ein oder wähle ein anderes Asset aus",
+    "maxPay": "Du kannst bis zu {max} zahlen",
+    "maxReceive": "Du kannst bis zu {max} erhalten",
+    "minPay": "Du musst mindestens {min} zahlen",
+    "minPayOrFee": "Du musst mindestens {min} zahlen oder die Netzwerkgebühr senken",
+    "minReceive": "Du musst mindestens {min} erhalten",
+    "minReceiveOrFee": "Du musst mindestens {min} erhalten oder die Netzwerkgebühr senken",
+    "amountTooSmall": "Gib einen höheren Betrag ein",
+    "amountTooSmallForFee": "Gib einen höheren Betrag ein oder senke die Netzwerkgebühr",
+    "amountTooLarge": "Gib einen niedrigeren Betrag ein",
+    "priceChanged": "Der Preis hat sich geändert. Prüfe das neue Angebot und versuche es erneut."
   },
   "wallet": {
     "masterPassword": "Master-Passwort",
@@ -428,7 +512,7 @@
     "wallet": {
       "walletNameDesc": "Gib deiner Wallet einen Namen.",
       "maintenance": "Sicherung und Wartung",
-      "maintenanceDesc": "Exportiere, sichere oder synchronisiere diese Wallet neu.",
+      "maintenanceDesc": "Exportiere, sichere, optimiere oder synchronisiere diese Wallet neu.",
       "xPubKeyDesc": "Verwende diese Option, um den erweiterten öffentlichen Schlüssel deiner Wallet zu exportieren.",
       "walletPasswordDesc": "Das Passwort, das diese Wallet entsperrt.",
       "mnemonicBackupDesc": "Zeige die Wiederherstellungsphrase dieser Wallet an und sichere sie.",
@@ -491,7 +575,8 @@
   "about": {
     "nautilusWallet": "Nautilus-Wallet",
     "quote": "Im Verborgenen erschaffen, aus Funden, die kein Auge je suchte. Streift durch ferne Wasser, fernab der Macht irdischer Reiche.",
-    "donation": "Unterstütze die Entwicklung der Nautilus-Wallet mit einer Spende."
+    "donation": "Nautilus ist kostenlos und Open Source. Spenden halten es auf Kurs.",
+    "donate": "Spenden"
   },
   "connector": {
     "notSecure": "Nicht sicher",
@@ -592,8 +677,8 @@
     }
   },
   "walletHealth": {
-    "title": "Wallet-Optimierer",
-    "summary": "Beschleunige deine Wallet und vermeide Demurrage, indem du UTxOs zusammenführst.",
+    "title": "Wallet-Zustand",
+    "summary": "Prüfe deine UTxOs und führe sie zusammen, um deine Wallet zu beschleunigen und Demurrage zu vermeiden.",
     "description": "Nutze dieses Tool, um deine UTxOs zusammenzuführen, die Leistung zu steigern und die {demurrage}-Gebühr zu vermeiden.",
     "demurrage": "Demurrage",
     "utxoCount": "UTxO-Anzahl",

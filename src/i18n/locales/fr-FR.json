@@ -1,6 +1,8 @@
 {
   "common": {
     "cancel": "Annuler",
+    "undo": "Annuler",
+    "backTo": "Retour à {page}",
     "search": "Rechercher",
     "copy": "Copier",
     "copied": "Copié",
@@ -92,30 +94,41 @@
       "waiting": "Le relais est occupé et demande de réessayer plus tard. Les soldes peuvent ne pas être à jour.",
       "noRelay": "Aucun serveur relais n'est défini. Définissez-en un dans les {link}.",
       "outdated": "Le relais utilise la version {version}, mais cette version de Nautilus nécessite la version {required} ou ultérieure. Certaines fonctionnalités peuvent ne pas fonctionner. Choisissez un autre relais dans les {link}.",
-      "tooManyBoxes": "Ce portefeuille contient trop de boîtes pour que le relais puisse le suivre. Consolidez-les avec l'{link}.",
-      "walletHealth": "Optimiseur de portefeuille",
+      "tooManyBoxes": "Ce portefeuille contient trop de boîtes pour que le relais puisse le suivre. Consolidez-les dans {link}.",
+      "walletHealth": "Santé du portefeuille",
       "settings": "paramètres",
       "refused": "Le relais ne peut pas suivre ce portefeuille. Les soldes peuvent ne pas être à jour."
     },
     "nav": {
-      "activity": "Historique",
+      "home": "Accueil",
+      "activity": "Activité",
       "receive": "Recevoir",
-      "send": "Envoyer"
+      "send": "Envoyer",
+      "swap": "Échanger"
     },
     "menu": {
       "noWalletsFound": "Aucun portefeuille trouvé.",
-      "newWallet": "Nouveau portefeuille",
+      "newWallet": "Ajouter un portefeuille",
       "settings": "Paramètres",
-      "about": "À propos",
-      "showBalances": "Afficher les soldes",
-      "hideBalances": "Masquer les soldes",
+      "about": "À propos de Nautilus",
+      "showBalances": "Afficher les montants",
+      "hideBalances": "Masquer les montants",
       "lightMode": "Passer au mode clair",
       "darkMode": "Passer au mode sombre",
       "openSidePanel": "Ouvrir dans le panneau latéral",
-      "openPopup": "Ouvrir dans la fenêtre contextuelle"
+      "openPopup": "Ouvrir dans la fenêtre contextuelle",
+      "more": "Plus d'options",
+      "lock": "Verrouiller Nautilus",
+      "unlock": "Déverrouiller Nautilus"
     }
   },
   "asset": {
+    "actions": "Actions du portefeuille",
+    "newFeature": "Nouveau",
+    "flagged": {
+      "scam": "Signalé comme arnaque",
+      "nsfw": "Signalé comme NSFW"
+    },
     "totalBalance": "Solde du portefeuille",
     "totalBalanceNoRate": "Solde du portefeuille en ERG, taux {currency} indisponible",
     "balanceHidden": "Solde masqué",
@@ -125,6 +138,12 @@
     "noConversionRate": "Aucun taux de conversion",
     "add": "Ajouter un actif",
     "noAssetsFound": "Aucun actif trouvé.",
+    "search": {
+      "open": "Rechercher des actifs",
+      "label": "Rechercher des actifs",
+      "placeholder": "Rechercher par nom ou ID de jeton",
+      "close": "Fermer la recherche"
+    },
     "pending": {
       "includes": "Dont {amount} en attente",
       "includesAsset": "Dont {amount} {asset} en attente",
@@ -187,11 +206,19 @@
   "transaction": {
     "history": {
       "txState": "En attente | {count} confirmation | {count} confirmations",
+      "unconfirmed": "Non confirmée",
       "received": "Reçu",
       "sent": "Envoyé",
       "swapped": "Échangé",
       "mixed": "Envoyé et reçu",
       "noChange": "Aucune variation de solde",
+      "pending": {
+        "received": "Réception",
+        "sent": "Envoi",
+        "swapped": "Échange",
+        "mixed": "Envoi et réception",
+        "noChange": "Aucune variation de solde"
+      },
       "empty": "Vous n'avez pas encore d'historique de transactions.",
       "nextPage": "Charger plus de transactions",
       "today": "Aujourd'hui",
@@ -210,6 +237,7 @@
       "recipientN": "Destinataire {n}",
       "addRecipient": "Ajouter un destinataire",
       "removeRecipient": "Supprimer le destinataire",
+      "recipientRemoved": "{name} supprimé",
       "assets": "Actifs",
       "addAllAssets": "Ajouter tous les actifs",
       "addAllAssetsDesc": "Ajouter tous les actifs à la liste des envois.",
@@ -225,13 +253,28 @@
       "nsfwTokens": "Ajouter tous les jetons NSFW",
       "nsfwTokensDesc": "Vous ne détenez aucun jeton NSFW sur liste noire. | Ajouter le jeton NSFW sur liste noire que vous détenez. | Ajouter les {count} jetons NSFW sur liste noire que vous détenez.",
       "noSelectedTokensToBurnError": "Sélectionnez au moins un jeton à brûler",
-      "burn": "Brûler"
+      "burn": "Brûler",
+      "removeBurnRow": "Supprimer la destruction de jetons"
     },
     "sign": {
-      "sendingToYourAddress": "Envoi à votre adresse",
+      "sendingToYourAddress": "Déplacement vers votre adresse",
+      "arrivingAtYourAddress": "Arrivée à votre adresse",
       "sendingToContract": "Envoi au contrat",
-      "sendingToScriptHash": "Envoi au hachage de script",
-      "sendingToExternalAddress": "Envoi à une adresse externe",
+      "withdrawingFromContract": "Retrait du contrat",
+      "swappingWithContract": "Échange avec un contrat",
+      "updatingContract": "Mise à jour du contrat",
+      "sendingToNamed": "Envoi à {name}",
+      "swappingWithNamed": "Échange avec {name}",
+      "withdrawingFromNamed": "Retrait de {name}",
+      "updatingNamed": "Mise à jour de {name}",
+      "contracts": {
+        "babelFee": "Contrat Babel Fee",
+        "ergoDexPool": "Pool ErgoDEX",
+        "sigmaUsdBank": "Banque SigmaUSD"
+      },
+      "sendingToScriptHash": "Envoi à un contrat masqué",
+      "sendingToExternalAddress": "Envoi à un autre portefeuille",
+      "donatingToNautilus": "Don à Nautilus",
       "broadcastError": "Échec de la diffusion de la transaction",
       "newToken": "Nouveau jeton",
       "newTokenDesc": "Ce jeton sera frappé dans cette transaction.",
@@ -239,17 +282,58 @@
       "burning": "Brûler",
       "burningDesc": "Les actifs listés ci-dessous seront perdus. Continuez uniquement si vous savez exactement ce que vous faites.",
       "burningConfirm": "Brûler les jetons définitivement",
-      "totalOutput": "Total des actifs quittant votre portefeuille",
-      "totalInput": "Total des actifs entrant dans votre portefeuille",
-      "details": "Détails de la transaction",
+      "totalOutput": "Envoi",
+      "totalInput": "Réception",
+      "totalChange": "Envoi et réception",
+      "details": "Détail",
       "scriptHash": "Hachage de script",
       "networkFee": "Frais de réseau",
+      "serviceFee": "Frais de service Nautilus",
       "reviewTx": "Revoir la transaction",
       "reviewTxDesc": "Revoir la transaction avant de signer.",
       "buildError": "Échec de la construction de la transaction",
       "success": "Transaction envoyée",
+      "donationThanks": "Merci de soutenir Nautilus",
+      "viewInActivity": "Voir dans l'activité",
       "signError": "Échec de la signature de la transaction"
     }
+  },
+  "swap": {
+    "youPay": "Vous payez",
+    "youReceive": "Vous recevez",
+    "reverse": "Inverser le sens",
+    "selectToken": "Sélectionnez un jeton",
+    "enterAmount": "Saisissez un montant",
+    "swapAnyway": "Échanger quand même",
+    "via": "via {venue}",
+    "popular": "Populaires",
+    "fees": {
+      "pool": "Frais du pool",
+      "poolDesc": "Reviennent aux fournisseurs de liquidité du pool.",
+      "protocol": "Frais du protocole",
+      "protocolDesc": "Restent dans les réserves de la banque.",
+      "creator": "Frais des créateurs",
+      "creatorDesc": "Reviennent aux créateurs du protocole.",
+      "service": "Frais de service",
+      "serviceDesc": "Reviennent à Nautilus pour financer son développement."
+    },
+    "priceImpact": "Impact sur le prix",
+    "priceImpactDesc": "Dans quelle mesure votre échange fait bouger le prix du pool, hors frais. Plus l'échange est grand, plus il le fait bouger.",
+    "reserveRatio": "Ratio de réserve",
+    "reserveRatioDesc": "Les réserves d'ERG de la banque par rapport aux SigUSD en circulation. Frapper des SigUSD et racheter des SigRSV exigent {min} ou plus, et frapper des SigRSV {max} ou moins.",
+    "largePriceDifference": "Écart de prix important ({percent})",
+    "totalFees": "Frais",
+    "noRoute": "Saisissez un autre montant ou sélectionnez un autre actif",
+    "maxPay": "Vous pouvez payer jusqu'à {max}",
+    "maxReceive": "Vous pouvez recevoir jusqu'à {max}",
+    "minPay": "Vous devez payer au moins {min}",
+    "minPayOrFee": "Vous devez payer au moins {min} ou réduire les frais de réseau",
+    "minReceive": "Vous devez recevoir au moins {min}",
+    "minReceiveOrFee": "Vous devez recevoir au moins {min} ou réduire les frais de réseau",
+    "amountTooSmall": "Saisissez un montant plus élevé",
+    "amountTooSmallForFee": "Saisissez un montant plus élevé ou réduisez les frais de réseau",
+    "amountTooLarge": "Saisissez un montant moins élevé",
+    "priceChanged": "Le prix a changé. Vérifiez la nouvelle cotation et réessayez."
   },
   "wallet": {
     "masterPassword": "Mot de passe principal",
@@ -428,7 +512,7 @@
     "wallet": {
       "walletNameDesc": "Définissez un nom pour votre portefeuille.",
       "maintenance": "Sauvegarde et maintenance",
-      "maintenanceDesc": "Exportez, sauvegardez ou resynchronisez ce portefeuille.",
+      "maintenanceDesc": "Exportez, sauvegardez, optimisez ou resynchronisez ce portefeuille.",
       "xPubKeyDesc": "Utilisez cette option pour exporter la clé publique étendue de votre portefeuille.",
       "walletPasswordDesc": "Le mot de passe qui déverrouille ce portefeuille.",
       "mnemonicBackupDesc": "Affichez et sauvegardez la phrase de récupération de ce portefeuille.",
@@ -491,7 +575,8 @@
   "about": {
     "nautilusWallet": "Portefeuille Nautilus",
     "quote": "Construit en secret, en se procurant des pièces auprès de sources inconnues. Parcourt les mers au-delà de la portée des gouvernements terrestres.",
-    "donation": "Soutenez le développement du portefeuille Nautilus en faisant un don."
+    "donation": "Nautilus est gratuit et open source. Les dons l'aident à garder le cap.",
+    "donate": "Faire un don"
   },
   "connector": {
     "notSecure": "Non sécurisé",
@@ -592,8 +677,8 @@
     }
   },
   "walletHealth": {
-    "title": "Optimiseur de portefeuille",
-    "summary": "Accélérez votre portefeuille et évitez la dépréciation en fusionnant vos UTxO.",
+    "title": "Santé du portefeuille",
+    "summary": "Vérifiez vos UTxOs et fusionnez-les pour accélérer votre portefeuille et éviter la dépréciation.",
     "description": "Utilisez cet outil pour fusionner vos UTxO, améliorer les performances et éviter les frais de {demurrage}.",
     "demurrage": "dépréciation",
     "utxoCount": "Nombre d'UTxO",
