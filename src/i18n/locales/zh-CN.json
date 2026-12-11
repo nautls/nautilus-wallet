@@ -1,6 +1,8 @@
 {
   "common": {
     "cancel": "取消",
+    "undo": "撤销",
+    "backTo": "返回{page}",
     "search": "搜索",
     "copy": "复制",
     "copied": "已复制",
@@ -92,30 +94,41 @@
       "waiting": "中继繁忙，要求稍后重试。余额可能不是最新的。",
       "noRelay": "未设置中继服务器。请在{link}中设置。",
       "outdated": "中继运行的版本为 {version}，但此版本的 Nautilus 需要 {required} 或更高版本。部分功能可能无法使用。请在{link}中选择其他中继。",
-      "tooManyBoxes": "此钱包的 box 过多，中继无法跟踪。请使用{link}合并它们。",
-      "walletHealth": "钱包优化器",
+      "tooManyBoxes": "此钱包的 box 过多，中继无法跟踪。请在{link}中合并它们。",
+      "walletHealth": "钱包健康",
       "settings": "设置",
       "refused": "中继无法跟踪此钱包。余额可能不是最新的。"
     },
     "nav": {
-      "activity": "历史",
+      "home": "首页",
+      "activity": "活动",
       "receive": "接收",
-      "send": "发送"
+      "send": "发送",
+      "swap": "交换"
     },
     "menu": {
       "noWalletsFound": "未找到钱包。",
-      "newWallet": "新建钱包",
+      "newWallet": "添加钱包",
       "settings": "设置",
-      "about": "关于",
-      "showBalances": "显示余额",
-      "hideBalances": "隐藏余额",
+      "about": "关于 Nautilus",
+      "showBalances": "显示金额",
+      "hideBalances": "隐藏金额",
       "lightMode": "切换到浅色模式",
       "darkMode": "切换到深色模式",
       "openSidePanel": "在侧边栏中打开",
-      "openPopup": "在弹出窗口中打开"
+      "openPopup": "在弹出窗口中打开",
+      "more": "更多选项",
+      "lock": "锁定 Nautilus",
+      "unlock": "解锁 Nautilus"
     }
   },
   "asset": {
+    "actions": "钱包操作",
+    "newFeature": "新",
+    "flagged": {
+      "scam": "已标记为诈骗",
+      "nsfw": "已标记为 NSFW"
+    },
     "totalBalance": "钱包余额",
     "totalBalanceNoRate": "钱包余额（ERG），{currency} 兑换率不可用",
     "balanceHidden": "余额已隐藏",
@@ -125,6 +138,12 @@
     "noConversionRate": "无兑换率",
     "add": "添加资产",
     "noAssetsFound": "未找到资产。",
+    "search": {
+      "open": "搜索资产",
+      "label": "搜索资产",
+      "placeholder": "按名称或代币 ID 搜索",
+      "close": "关闭搜索"
+    },
     "pending": {
       "includes": "含 {amount} 待确认",
       "includesAsset": "含 {amount} {asset} 待确认",
@@ -187,11 +206,19 @@
   "transaction": {
     "history": {
       "txState": "待处理 | {count} 次确认 | {count} 次确认",
+      "unconfirmed": "未确认",
       "received": "已收到",
       "sent": "已发送",
       "swapped": "已交换",
       "mixed": "已发送和收到",
       "noChange": "余额无变化",
+      "pending": {
+        "received": "接收中",
+        "sent": "发送中",
+        "swapped": "交换中",
+        "mixed": "发送和接收中",
+        "noChange": "余额无变化"
+      },
       "empty": "您尚无交易历史。",
       "nextPage": "加载更多交易",
       "today": "今天",
@@ -210,6 +237,7 @@
       "recipientN": "接收者 {n}",
       "addRecipient": "添加接收者",
       "removeRecipient": "移除接收者",
+      "recipientRemoved": "已移除{name}",
       "assets": "资产",
       "addAllAssets": "添加所有资产",
       "addAllAssetsDesc": "将所有资产添加到发送列表。",
@@ -225,13 +253,28 @@
       "nsfwTokens": "添加所有 NSFW 代币",
       "nsfwTokensDesc": "您没有持有任何列入黑名单的 NSFW 代币。 | 添加您持有的 1 个列入黑名单的 NSFW 代币。 | 添加您持有的 {count} 个列入黑名单的 NSFW 代币。",
       "noSelectedTokensToBurnError": "请至少选择一个要销毁的代币",
-      "burn": "销毁"
+      "burn": "销毁",
+      "removeBurnRow": "移除代币销毁"
     },
     "sign": {
-      "sendingToYourAddress": "发送到您的地址",
+      "sendingToYourAddress": "转移到您的地址",
+      "arrivingAtYourAddress": "到达您的地址",
       "sendingToContract": "发送到合约",
-      "sendingToScriptHash": "发送到脚本哈希",
-      "sendingToExternalAddress": "发送到外部地址",
+      "withdrawingFromContract": "从合约提取",
+      "swappingWithContract": "与合约交换",
+      "updatingContract": "更新合约",
+      "sendingToNamed": "发送到{name}",
+      "swappingWithNamed": "与{name}交换",
+      "withdrawingFromNamed": "从{name}提取",
+      "updatingNamed": "更新{name}",
+      "contracts": {
+        "babelFee": "Babel Fee 合约",
+        "ergoDexPool": "ErgoDEX 资金池",
+        "sigmaUsdBank": "SigmaUSD 银行"
+      },
+      "sendingToScriptHash": "发送到隐藏合约",
+      "sendingToExternalAddress": "发送到其他钱包",
+      "donatingToNautilus": "捐赠给 Nautilus",
       "broadcastError": "交易广播失败",
       "newToken": "新代币",
       "newTokenDesc": "此交易将铸造该代币。",
@@ -239,17 +282,58 @@
       "burning": "销毁",
       "burningDesc": "以下列出的资产将丢失。仅在完全了解后继续。",
       "burningConfirm": "永久销毁代币",
-      "totalOutput": "离开您钱包的资产总额",
-      "totalInput": "进入您钱包的资产总额",
-      "details": "交易详情",
+      "totalOutput": "发送",
+      "totalInput": "接收",
+      "totalChange": "发送和接收",
+      "details": "明细",
       "scriptHash": "脚本哈希",
       "networkFee": "网络费用",
+      "serviceFee": "Nautilus 服务费",
       "reviewTx": "交易审核",
       "reviewTxDesc": "在签署前审核交易。",
       "buildError": "交易构建失败",
       "success": "交易已发送",
+      "donationThanks": "感谢您支持 Nautilus",
+      "viewInActivity": "在活动中查看",
       "signError": "交易签署失败"
     }
+  },
+  "swap": {
+    "youPay": "您支付",
+    "youReceive": "您收到",
+    "reverse": "反转方向",
+    "selectToken": "选择代币",
+    "enterAmount": "输入金额",
+    "swapAnyway": "仍然交换",
+    "via": "通过 {venue}",
+    "popular": "热门",
+    "fees": {
+      "pool": "资金池费用",
+      "poolDesc": "支付给资金池的流动性提供者。",
+      "protocol": "协议费用",
+      "protocolDesc": "留在银行储备中。",
+      "creator": "创建者费用",
+      "creatorDesc": "支付给协议创建者。",
+      "service": "服务费",
+      "serviceDesc": "支付给 Nautilus，用于资助其开发。"
+    },
+    "priceImpact": "价格影响",
+    "priceImpactDesc": "不计费用时，您的交易使资金池价格变动的幅度。交易越大，变动越大。",
+    "reserveRatio": "储备率",
+    "reserveRatioDesc": "银行的 ERG 储备与流通中 SigUSD 的比率。铸造 SigUSD 和赎回 SigRSV 需要 {min} 或更高，铸造 SigRSV 需要 {max} 或更低。",
+    "largePriceDifference": "价格差异较大（{percent}）",
+    "totalFees": "费用",
+    "noRoute": "请输入其他金额或选择其他资产",
+    "maxPay": "您最多可以支付 {max}",
+    "maxReceive": "您最多可以收到 {max}",
+    "minPay": "您至少需要支付 {min}",
+    "minPayOrFee": "您至少需要支付 {min}，或降低网络费用",
+    "minReceive": "您至少需要收到 {min}",
+    "minReceiveOrFee": "您至少需要收到 {min}，或降低网络费用",
+    "amountTooSmall": "请输入更大的金额",
+    "amountTooSmallForFee": "请输入更大的金额或降低网络费用",
+    "amountTooLarge": "请输入更小的金额",
+    "priceChanged": "价格已变动。请查看新报价后重试。"
   },
   "wallet": {
     "masterPassword": "主密码",
@@ -428,7 +512,7 @@
     "wallet": {
       "walletNameDesc": "为您的钱包设置一个名称。",
       "maintenance": "备份和维护",
-      "maintenanceDesc": "导出、备份或重新同步此钱包。",
+      "maintenanceDesc": "导出、备份、优化或重新同步此钱包。",
       "xPubKeyDesc": "使用此选项导出您的钱包扩展公钥。",
       "walletPasswordDesc": "用于解锁此钱包的密码。",
       "mnemonicBackupDesc": "显示并备份此钱包的恢复短语。",
@@ -491,7 +575,8 @@
   "about": {
     "nautilusWallet": "Nautilus 钱包",
     "quote": "秘密构建，从未命名的来源采购零件。航行在超越陆地政府范围的海洋。",
-    "donation": "通过捐赠支持 Nautilus 钱包开发。"
+    "donation": "Nautilus 免费且开源。您的捐赠让它继续航行。",
+    "donate": "捐赠"
   },
   "connector": {
     "notSecure": "不安全",
@@ -592,8 +677,8 @@
     }
   },
   "walletHealth": {
-    "title": "钱包优化器",
-    "summary": "通过合并 UTxO 提升钱包速度并避免滞纳费用。",
+    "title": "钱包健康",
+    "summary": "检查您的 UTxO 并将其合并，以提升钱包速度并避免滞纳费用。",
     "description": "使用此工具合并您的 UTxO，提升性能并避免 {demurrage} 费用。",
     "demurrage": "滞纳费用",
     "utxoCount": "UTxO 数量",

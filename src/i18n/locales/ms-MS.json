@@ -1,6 +1,8 @@
 {
   "common": {
     "cancel": "Batal",
+    "undo": "Buat asal",
+    "backTo": "Kembali ke {page}",
     "search": "Cari",
     "copy": "Salin",
     "copied": "Disalin",
@@ -92,30 +94,41 @@
       "waiting": "Relay sedang sibuk dan meminta untuk mencuba lagi kemudian. Baki mungkin tidak terkini.",
       "noRelay": "Tiada pelayan relay ditetapkan. Tetapkan satu dalam {link}.",
       "outdated": "Relay menjalankan versi {version}, tetapi versi Nautilus ini memerlukan {required} atau lebih baharu. Sesetengah ciri mungkin tidak berfungsi. Pilih relay lain dalam {link}.",
-      "tooManyBoxes": "Dompet ini mempunyai terlalu banyak box untuk diikuti oleh relay. Gabungkannya dengan {link}.",
-      "walletHealth": "Pengoptimum Dompet",
+      "tooManyBoxes": "Dompet ini mempunyai terlalu banyak box untuk diikuti oleh relay. Gabungkannya di {link}.",
+      "walletHealth": "Kesihatan dompet",
       "settings": "tetapan",
       "refused": "Relay tidak dapat mengikuti dompet ini. Baki mungkin tidak terkini."
     },
     "nav": {
-      "activity": "Sejarah",
+      "home": "Utama",
+      "activity": "Aktiviti",
       "receive": "Terima",
-      "send": "Hantar"
+      "send": "Hantar",
+      "swap": "Tukar"
     },
     "menu": {
       "noWalletsFound": "Tiada dompet ditemui.",
-      "newWallet": "Dompet baharu",
+      "newWallet": "Tambah dompet",
       "settings": "Tetapan",
-      "about": "Tentang",
-      "showBalances": "Tunjukkan baki",
-      "hideBalances": "Sembunyikan baki",
+      "about": "Perihal Nautilus",
+      "showBalances": "Tunjukkan jumlah",
+      "hideBalances": "Sembunyikan jumlah",
       "lightMode": "Tukar ke mod terang",
       "darkMode": "Tukar ke mod gelap",
       "openSidePanel": "Buka dalam panel sisi",
-      "openPopup": "Buka dalam pop timbul"
+      "openPopup": "Buka dalam pop timbul",
+      "more": "Lagi pilihan",
+      "lock": "Kunci Nautilus",
+      "unlock": "Buka kunci Nautilus"
     }
   },
   "asset": {
+    "actions": "Tindakan dompet",
+    "newFeature": "Baharu",
+    "flagged": {
+      "scam": "Ditandai sebagai penipuan",
+      "nsfw": "Ditandai sebagai NSFW"
+    },
     "totalBalance": "Baki dompet",
     "totalBalanceNoRate": "Baki dompet dalam ERG, kadar {currency} tidak tersedia",
     "balanceHidden": "Baki disembunyikan",
@@ -125,6 +138,12 @@
     "noConversionRate": "Tiada kadar penukaran",
     "add": "Tambah aset",
     "noAssetsFound": "Tiada aset ditemui.",
+    "search": {
+      "open": "Cari aset",
+      "label": "Cari aset",
+      "placeholder": "Cari mengikut nama atau ID token",
+      "close": "Tutup carian"
+    },
     "pending": {
       "includes": "Termasuk {amount} menunggu",
       "includesAsset": "Termasuk {amount} {asset} menunggu",
@@ -187,11 +206,19 @@
   "transaction": {
     "history": {
       "txState": "Menunggu | {count} pengesahan | {count} pengesahan",
+      "unconfirmed": "Belum disahkan",
       "received": "Diterima",
       "sent": "Dihantar",
       "swapped": "Ditukar",
       "mixed": "Dihantar dan diterima",
       "noChange": "Tiada perubahan baki",
+      "pending": {
+        "received": "Menerima",
+        "sent": "Menghantar",
+        "swapped": "Menukar",
+        "mixed": "Menghantar dan menerima",
+        "noChange": "Tiada perubahan baki"
+      },
       "empty": "Anda belum mempunyai sejarah transaksi lagi.",
       "nextPage": "Muat lebih banyak transaksi",
       "today": "Hari ini",
@@ -210,6 +237,7 @@
       "recipientN": "Penerima {n}",
       "addRecipient": "Tambah penerima",
       "removeRecipient": "Buang penerima",
+      "recipientRemoved": "{name} dialih keluar",
       "assets": "Aset",
       "addAllAssets": "Tambah semua aset",
       "addAllAssetsDesc": "Tambah semua aset ke senarai penghantaran.",
@@ -225,13 +253,28 @@
       "nsfwTokens": "Tambah semua token NSFW",
       "nsfwTokensDesc": "Anda tidak memegang sebarang token NSFW dalam senarai hitam. | Tambah token NSFW dalam senarai hitam yang anda pegang. | Tambah {count} token NSFW dalam senarai hitam yang anda pegang.",
       "noSelectedTokensToBurnError": "Pilih sekurang-kurangnya satu token untuk dibakar",
-      "burn": "Bakar"
+      "burn": "Bakar",
+      "removeBurnRow": "Alih keluar pembakaran token"
     },
     "sign": {
-      "sendingToYourAddress": "Menghantar ke alamat anda",
+      "sendingToYourAddress": "Memindahkan ke alamat anda",
+      "arrivingAtYourAddress": "Tiba di alamat anda",
       "sendingToContract": "Menghantar ke kontrak",
-      "sendingToScriptHash": "Menghantar ke hash skrip",
-      "sendingToExternalAddress": "Menghantar ke alamat luaran",
+      "withdrawingFromContract": "Mengeluarkan dari kontrak",
+      "swappingWithContract": "Menukar dengan kontrak",
+      "updatingContract": "Mengemas kini kontrak",
+      "sendingToNamed": "Menghantar ke {name}",
+      "swappingWithNamed": "Menukar dengan {name}",
+      "withdrawingFromNamed": "Mengeluarkan dari {name}",
+      "updatingNamed": "Mengemas kini {name}",
+      "contracts": {
+        "babelFee": "Kontrak Babel Fee",
+        "ergoDexPool": "Pool ErgoDEX",
+        "sigmaUsdBank": "Bank SigmaUSD"
+      },
+      "sendingToScriptHash": "Menghantar ke kontrak tersembunyi",
+      "sendingToExternalAddress": "Menghantar ke dompet lain",
+      "donatingToNautilus": "Menderma kepada Nautilus",
       "broadcastError": "Siaran transaksi gagal",
       "newToken": "Token baharu",
       "newTokenDesc": "Token ini akan dicetak dalam transaksi ini.",
@@ -239,17 +282,58 @@
       "burning": "Pembakaran",
       "burningDesc": "Aset yang disenaraikan di bawah akan hilang. Teruskan hanya jika anda tahu apa yang anda lakukan.",
       "burningConfirm": "Bakar token secara kekal",
-      "totalOutput": "Jumlah aset yang keluar dari dompet anda",
-      "totalInput": "Jumlah aset yang masuk ke dompet anda",
-      "details": "Butiran transaksi",
+      "totalOutput": "Menghantar",
+      "totalInput": "Menerima",
+      "totalChange": "Menghantar dan menerima",
+      "details": "Pecahan",
       "scriptHash": "Hash skrip",
       "networkFee": "Bayaran rangkaian",
+      "serviceFee": "Bayaran perkhidmatan Nautilus",
       "reviewTx": "Semakan transaksi",
       "reviewTxDesc": "Semak transaksi sebelum menandatanganinya.",
       "buildError": "Pembinaan transaksi gagal",
       "success": "Transaksi dihantar",
+      "donationThanks": "Terima kasih kerana menyokong Nautilus",
+      "viewInActivity": "Lihat dalam aktiviti",
       "signError": "Penandatanganan transaksi gagal"
     }
+  },
+  "swap": {
+    "youPay": "Anda bayar",
+    "youReceive": "Anda terima",
+    "reverse": "Terbalikkan arah",
+    "selectToken": "Pilih token",
+    "enterAmount": "Masukkan jumlah",
+    "swapAnyway": "Tukar juga",
+    "via": "melalui {venue}",
+    "popular": "Popular",
+    "fees": {
+      "pool": "Bayaran pool",
+      "poolDesc": "Diberikan kepada penyedia kecairan pool.",
+      "protocol": "Bayaran protokol",
+      "protocolDesc": "Kekal dalam rizab bank.",
+      "creator": "Bayaran pencipta",
+      "creatorDesc": "Diberikan kepada pencipta protokol.",
+      "service": "Bayaran perkhidmatan",
+      "serviceDesc": "Diberikan kepada Nautilus untuk membiayai pembangunannya."
+    },
+    "priceImpact": "Kesan harga",
+    "priceImpactDesc": "Sejauh mana dagangan anda menggerakkan harga pool, tidak termasuk bayaran. Dagangan yang lebih besar menggerakkannya lebih jauh.",
+    "reserveRatio": "Nisbah rizab",
+    "reserveRatioDesc": "Rizab ERG bank berbanding SigUSD dalam edaran. Mencetak SigUSD dan menebus SigRSV memerlukan {min} atau lebih, dan mencetak SigRSV {max} atau kurang.",
+    "largePriceDifference": "Perbezaan harga yang besar ({percent})",
+    "totalFees": "Bayaran",
+    "noRoute": "Masukkan jumlah lain atau pilih aset lain",
+    "maxPay": "Anda boleh membayar sehingga {max}",
+    "maxReceive": "Anda boleh menerima sehingga {max}",
+    "minPay": "Anda perlu membayar sekurang-kurangnya {min}",
+    "minPayOrFee": "Anda perlu membayar sekurang-kurangnya {min} atau kurangkan bayaran rangkaian",
+    "minReceive": "Anda perlu menerima sekurang-kurangnya {min}",
+    "minReceiveOrFee": "Anda perlu menerima sekurang-kurangnya {min} atau kurangkan bayaran rangkaian",
+    "amountTooSmall": "Masukkan jumlah yang lebih besar",
+    "amountTooSmallForFee": "Masukkan jumlah yang lebih besar atau kurangkan bayaran rangkaian",
+    "amountTooLarge": "Masukkan jumlah yang lebih kecil",
+    "priceChanged": "Harga telah berubah. Semak sebut harga baharu dan cuba lagi."
   },
   "wallet": {
     "masterPassword": "Kata laluan induk",
@@ -428,7 +512,7 @@
     "wallet": {
       "walletNameDesc": "Tetapkan nama untuk dompet anda.",
       "maintenance": "Sandaran dan penyelenggaraan",
-      "maintenanceDesc": "Eksport, sandarkan atau segerak semula dompet ini.",
+      "maintenanceDesc": "Eksport, sandarkan, optimumkan atau segerak semula dompet ini.",
       "xPubKeyDesc": "Gunakan pilihan ini untuk mengeksport kunci awam lanjutan dompet anda.",
       "walletPasswordDesc": "Kata laluan yang membuka kunci dompet ini.",
       "mnemonicBackupDesc": "Paparkan dan sandarkan frasa pemulihan dompet ini.",
@@ -491,7 +575,8 @@
   "about": {
     "nautilusWallet": "Nautilus Wallet",
     "quote": "Dibina secara rahsia, mendapatkan bahagian daripada sumber yang tidak dinamakan. Mengembara di lautan di luar jangkauan kerajaan berasaskan darat.",
-    "donation": "Sokong pembangunan Nautilus Wallet dengan menderma."
+    "donation": "Nautilus adalah percuma dan sumber terbuka. Derma membantu ia terus belayar.",
+    "donate": "Derma"
   },
   "connector": {
     "notSecure": "Tidak selamat",
@@ -592,8 +677,8 @@
     }
   },
   "walletHealth": {
-    "title": "Pengoptimum Dompet",
-    "summary": "Percepatkan dompet anda dan elakkan demurrage dengan menggabungkan UTxO.",
+    "title": "Kesihatan dompet",
+    "summary": "Semak UTxO anda dan gabungkannya untuk mempercepatkan dompet dan mengelakkan demurrage.",
     "description": "Gunakan alat ini untuk menggabungkan UTxOs anda, meningkatkan prestasi dan mengelakkan bayaran {demurrage}.",
     "demurrage": "demurrage",
     "utxoCount": "Kiraan UTxO",

@@ -148,11 +148,12 @@ async function fund(chain: MockChain) {
 
   // a pool per token, holding ERG and token at the token's price
   const pool = ErgoAddress.fromErgoTree(ERGODEX_POOL_TREE).encode();
-  for (const t of TOKENS) {
+  for (const [i, t] of TOKENS.entries()) {
     chain.fund(pool, {
       nanoErgs: BigInt(POOL_ERGS) * 10n ** 9n,
       tokens: [
-        { tokenId: "a".repeat(64), amount: "1" },
+        // the pool NFT, which tells pools apart
+        { tokenId: String(i).padStart(64, "a"), amount: "1" },
         { tokenId: "b".repeat(64), amount: "1000" },
         {
           tokenId: t.tokenId,
@@ -203,10 +204,10 @@ for (const scheme of ["dark", "light"] as const) {
       await expect(page.getByRole("tabpanel")).toContainText("SigUSD");
       await shot(page, `${scheme}-assets`);
 
-      await popup.walletSwitcher.click();
+      await popup.openWalletSwitcher();
       await expect(page.getByRole("option", { name: /^Cold storage/ })).toBeVisible();
       await shot(page, `${scheme}-wallets`);
-      await popup.walletSwitcher.click({ force: true });
+      await popup.walletSwitcher.click({ position: { x: 80, y: 12 }, force: true });
       await expect(page.getByRole("option")).toHaveCount(0);
 
       await popup.navigate("activity");
@@ -228,6 +229,17 @@ for (const scheme of ["dark", "light"] as const) {
       await amounts.last().fill("150");
       await page.locator("#recipient-0").blur();
       await shot(page, `${scheme}-send`);
+
+      await popup.navigate("swap");
+      await page.getByRole("button", { name: "Select", exact: true }).click();
+      await page.getByRole("option", { name: /SigUSD/ }).click();
+      await expect(page.getByRole("option")).toHaveCount(0);
+      const [ergAmount, usdAmount] = await page.getByPlaceholder("0").all();
+      await ergAmount.fill("25");
+      await expect(usdAmount).not.toHaveValue("");
+      await expect(page.locator("[data-swap-route]")).toHaveText("via ErgoDEX");
+      await ergAmount.blur();
+      await shot(page, `${scheme}-swap`);
     });
 
     test("connector screens", async () => {
