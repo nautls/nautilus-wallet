@@ -78,7 +78,7 @@ describe("keystore", () => {
       expect(isHex(encrypted.iv, 12)).toBe(true);
       expect(isHex(encrypted.wrappedKey.ciphertext, 32 + 16)).toBe(true); // key + GCM tag
       expect(isHex(encrypted.ciphertext)).toBe(true);
-      expect(JSON.stringify(encrypted)).not.toContain("fade");
+      expect(JSON.stringify(encrypted)).not.toContain("weasel");
       expect(needsUpgrade(encrypted)).toBe(false);
     });
 
